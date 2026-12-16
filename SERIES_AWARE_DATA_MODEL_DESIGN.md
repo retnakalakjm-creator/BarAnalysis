@@ -1,6 +1,6 @@
 # Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 3.3, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarifies it and overrides section 15 where they differ.
+Status: **design revision 3.4, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) overrides sections 15 and 16 where they differ.
 Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
 revision; its contradictions are listed in section 0.
 No code has changed and the database is unchanged. Freeze happens after review of this revision.
@@ -588,3 +588,104 @@ This keeps the evidence needed to revisit the 0.5 pp row threshold, or the 1% fi
 - Open identity or series conflicts, and what they block (revision 3.1).
 - The migration failure and recovery contract (revision 3.1).
 - Confirmation by the owner of the provisional values in section 16.0.
+
+## 17. Clarifications before freeze (revision 3.4)
+
+Section 17 overrides sections 15 and 16 where they differ.
+
+### 17.1 Rate alert versus sample size (corrects section 16.2 and test 43)
+
+The 1% alert is evaluated only when a file has at least 500 comparable rows. Below that, the rate is **reported but not evaluated**.
+
+A file's reasons are therefore recorded as follows:
+
+- Below 500 comparable rows: record `insufficient_sample` and `rate_not_evaluable`. The observed rate is stored for information. `rate_above_threshold` is **not** recorded, because the alert was not evaluated.
+- At or above 500 comparable rows: record `rate_above_threshold` if the rate exceeds 1%, and record no rate reason otherwise.
+- Duplicate keys: record `duplicate_key` regardless of sample size, as section 16.1 requires.
+
+Corrected test 43: a file with 300 comparable rows and an observed 5% rate records `insufficient_sample` and `rate_not_evaluable`, stores the observed 5% for information, and does **not** record `rate_above_threshold`. The file is withheld. The same file with 600 rows at 5% records `rate_above_threshold` and is withheld.
+
+### 17.2 Zero comparable rows
+
+A file with zero comparable rows has no defined disagreement rate. The rule:
+
+- `disagreement_rate` is stored as **NULL**, with `comparable_rows = 0` and the reason `no_comparable_rows`.
+- The file is withheld as insufficient. This applies regardless of how many rows were not comparable, and regardless of the rate threshold.
+- A zero rate is never inferred from an empty sample.
+
+### 17.3 Field-level activation for delivery-only corrections (refines section 16.5)
+
+Every bar's analytical data is grouped into **field groups**, each with its own active source version:
+
+| Field group | Fields | Active source version |
+|---|---|---|
+| Price | open, high, low, close, prev_close | `price_active_run_id` |
+| Volume | traded quantity | `volume_active_run_id` |
+| Delivery | deliv_qty, deliv_pct, delivery_status | `delivery_active_run_id` |
+| Identity and series | series, isin | `identity_active_run_id` |
+
+A correction names the field groups it changes. Activation changes **only** the active run for those groups. The others keep their current
+pointer.
+
+A **delivery-only** correction sets `delivery_active_run_id` and nothing else. Price and volume continue to resolve to their existing runs, even
+when the replacement file's price or volume values differ from the original. Such a difference is recorded as evidence and is **not** activated.
+A difference in a non-delivery field requires a separate correction for that group, with its own reconciliation and approval.
+
+Recomputed outputs under a delivery-only correction use the unchanged price and volume runs, so they cannot silently switch the price source.
+
+### 17.4 Coexisting reasons: integrity and ordinary coverage (refines sections 16.4 and 16.5)
+
+An integrity-withheld session and an ordinary coverage shortfall can occur in the same window. The rule:
+
+- If **any** session in the window is integrity-withheld, record `delivery_integrity_withheld`. This applies even when the ordinary delivery coverage also falls below 16 of 20.
+- If the ordinary coverage also falls below the threshold, **also** record `delivery_baseline_insufficient` (or `delivery_250_insufficient`).
+- Both reasons are retained for audit. Neither hides the other.
+
+The output shows the integrity reason first, because it is the reason that governs the withholding.
+
+### 17.5 Post-transition window and delivery coverage (refines section 4 and section 16.4)
+
+Two requirements apply together and are independent:
+
+1. **Time window.** The window must contain the required number of **eligible post-transition sessions**: 20 clean sessions for a daily ratio, as section 4 states. A window that reaches back across the transition does not satisfy it.
+2. **Delivery availability within that window.** Of those eligible post-transition sessions, the ordinary delivery coverage rule applies: at least 16 of 20 carry delivery for the daily ratio, and at least 80% for the 250-session percentile.
+
+A daily ratio is published only when **both** hold. Failing either withholds it, with the reason for the failing requirement recorded. The two reasons are:
+
+- `post_transition_window_insufficient` for requirement 1;
+- `delivery_baseline_insufficient` for requirement 2.
+
+Both can be recorded together.
+
+### 17.6 Correction workflow: staging and evidence retention
+
+The sequence is:
+
+1. The replacement is ingested as a new run with its own integrity check and evidence. It is **staged**: stored, but not referenced by any active pointer.
+2. An independent reconciliation reference is recorded. Internal consistency alone is not sufficient.
+3. The owner approves. Approval changes no pointer.
+4. Activation sets only the pointers for the field groups named in the correction (section 17.3), together with the new data version, in one transaction.
+5. Prior runs, evidence and data versions are retained. Nothing is deleted.
+
+A staged replacement that is never approved leaves every active pointer unchanged.
+
+### 17.7 Tests
+
+Tests 32 to 48 remain as specified in section 16, except as amended below.
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 43 (corrected) | Rate below sample minimum | 300 comparable rows at 5%: records `insufficient_sample` and `rate_not_evaluable`, stores 5% for information, does **not** record `rate_above_threshold`, is withheld. 600 rows at 5%: records `rate_above_threshold`, withheld |
+| 49 | Zero comparable rows | Zero comparable rows: `disagreement_rate` is NULL, `comparable_rows = 0`, reason `no_comparable_rows`, withheld; no zero rate is inferred |
+| 50 | Delivery-only activation | A delivery-only correction sets `delivery_active_run_id` only; `price_active_run_id` and `volume_active_run_id` are unchanged |
+| 51 | Delivery-only replacement with differing price fields | A replacement whose delivery fields are correct but whose OHLC values differ from the original: the difference is stored as evidence; the active price fields for every bar are unchanged; recomputed price-based outputs are identical to the pre-correction outputs |
+| 52 | Coexisting integrity and coverage reasons | A window with one integrity-withheld session and ordinary coverage below 16 of 20 records both `delivery_integrity_withheld` and `delivery_baseline_insufficient`, with the integrity reason listed first |
+| 53 | Window and coverage both required | A daily ratio with 20 eligible post-transition sessions and 15 delivery-bearing sessions is withheld with `delivery_baseline_insufficient`; a ratio with 16 delivery-bearing sessions but only 18 eligible post-transition sessions is withheld with `post_transition_window_insufficient` |
+| 54 | Staged replacement inert | A staged, unapproved replacement changes no active pointer and no output |
+
+### 17.8 Still open before freeze
+
+- Transitions with an unknown interval (revision 3.1).
+- Open identity or series conflicts, and what they block (revision 3.1).
+- The migration failure and recovery contract (revision 3.1).
+- The owner's confirmation of the provisional values in section 16.0.

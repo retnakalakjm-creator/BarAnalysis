@@ -853,3 +853,13 @@ single placeholder is treated as a partial row; ordinary unavailability and inte
 activation is atomic and moves a data-version pointer last; and every comparable row records its actual difference. Tests 32 (amended) and
 42 to 48 are specified. The design remains unfrozen, pending the transition, conflict and migration-recovery questions and the owner's
 confirmation of the provisional values. No code or database change has been made.
+
+## 18. Revision 3.4: clarifications before freeze (16 December 2026)
+
+`SERIES_AWARE_DATA_MODEL_DESIGN.md` section 17 overrides sections 15 and 16 where they differ. The 1% alert is evaluated only with at
+least 500 comparable rows; below that the rate is reported but not evaluated, and test 43 is corrected accordingly. A zero-row file has a
+NULL rate and is withheld. Corrections activate by field group, so a delivery-only correction cannot change price or volume sources.
+Integrity and ordinary coverage reasons can coexist and are both retained. A daily ratio requires both the eligible post-transition window
+and the 16-of-20 delivery coverage, each with its own reason. Staged replacements are inert until approved. Tests 49 to 54 are specified.
+The design remains unfrozen pending transition intervals, identity and series conflicts, migration recovery, and the owner's confirmation of
+the provisional values. No code or database change has been made.
