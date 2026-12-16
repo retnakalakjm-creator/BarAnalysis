@@ -886,3 +886,15 @@ reproducible, not as requiring one source run per window. Tests 59 (amended) and
 
 Still open before freeze: unknown transition intervals; open identity or series conflicts; migration failure and recovery; and the owner's confirmation
 of the provisional values and the counting rule. No code or database change has been made.
+
+## 21. Revision 3.7: exact evidence references and manifest integrity (16 December 2026)
+
+`SERIES_AWARE_DATA_MODEL_DESIGN.md` section 20 replaces run-level references in manifests with `evidence_id`s. Each field group points to one
+exact evidence record, including the placeholder record for `not_reported` delivery, the enrichment record for an ISIN enriched from a
+reference, and the replacement's record for an approved correction. The evidence table is append-only and forms a hash chain. The manifest
+hash is defined over evidence content hashes, with canonical serialization and fixed ordering, and a verification procedure is specified.
+The design states what the hash proves and what it does not: it detects change, but does not establish authenticity without external signing
+or write-once storage, which is an owner decision. Tests 66 to 71 are specified.
+
+Still open before freeze: unknown transition intervals; open identity or series conflicts; the migration failure and recovery contract; and the
+owner's decision on external signing. No code or database change has been made.

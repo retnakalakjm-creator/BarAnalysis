@@ -1,6 +1,6 @@
 # Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 3.6, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) followed. Revision 3.5 (section 18) followed. Revision 3.6 (section 19) overrides earlier sections where they differ.
+Status: **design revision 3.7, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) followed. Revision 3.5 (section 18) followed. Revision 3.6 (section 19) followed. Revision 3.7 (section 20) overrides earlier sections where they differ.
 Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
 revision; its contradictions are listed in section 0.
 No code has changed and the database is unchanged. Freeze happens after review of this revision.
@@ -860,3 +860,105 @@ require one run across the window. It requires that the approved correction, wit
 - Open identity or series conflicts, and what they block (revision 3.1).
 - The migration failure and recovery contract (revision 3.1).
 - The owner's confirmation of the provisional values in section 16.0 and the counting rule in section 18.2.
+
+## 20. Exact evidence references and manifest integrity (revision 3.7)
+
+Section 20 overrides earlier sections where they differ.
+
+### 20.1 Evidence identifier
+
+Every source record examined is stored once in `bar_source_evidence` with a unique `evidence_id`. The key is
+`(run_id, source_row_number)`, so two records for the same `(symbol, date)` in one run are distinct rows with distinct IDs. A duplicate-key
+file (section 16.1) keeps every record with its own `evidence_id`. The duplicate reason withholds them; it does not merge them.
+
+A run ID plus `(symbol, date)` is **not** sufficient to identify evidence. Every manifest reference is an `evidence_id`.
+
+### 20.2 Manifest fields by field group
+
+Each manifest row points to one evidence record per field group:
+
+| Field group | Reference column | What the reference resolves to |
+|---|---|---|
+| Price | `price_evidence_id` | The source row supplying OHLC for the bar |
+| Volume | `volume_evidence_id` | The source row supplying traded quantity |
+| Delivery | `delivery_evidence_id` | The source row supplying delivery fields. Where the source reports `-`, this is the **placeholder evidence row**, which records the token. |
+| Identity | `identity_evidence_id` | The source row supplying series and ISIN, or the `enrichment_log` entry that supplied an ISIN, or the reference row used for a series-provenance upgrade |
+
+**NULL is not used as a reference.** A `not_reported` delivery result still has a `delivery_evidence_id`, pointing to the placeholder evidence row.
+The reason, the raw token and the source file are therefore traceable from the manifest.
+
+**Enrichment.** An ISIN enriched from a reference (section 3.3 of revision 3) is referenced through its `enrichment_log` entry, which is itself stored
+as an evidence record with an `evidence_id`. The enrichment record points to the reference row it used.
+
+**Approved correction.** The replacement's rows have their own `evidence_id`s. A manifest that adopts a corrected field group references the replacement's
+`evidence_id`, never the original's. The correction record is referenced from the new data version.
+
+### 20.3 Evidence protection
+
+The evidence table is **append-only**:
+
+- Rows are inserted and never updated or deleted. Database triggers reject `UPDATE` and `DELETE` on it. A correction is a new row, not an edit.
+- Each evidence row stores `evidence_content_hash`, the SHA-256 of its canonical content (20.4), computed at insert.
+- Each evidence row also stores `prev_evidence_hash`, the content hash of the previous evidence row in `evidence_id` order. This forms a hash chain, so removing or
+  reordering a row is detectable even if its own hash is recomputed.
+
+These controls detect later change. They do not prove who wrote the evidence. Authenticity needs write-once or externally signed storage, which is an
+owner decision (section 20.7).
+
+### 20.4 Canonical serialization
+
+**Evidence content hash.** The fields, in this fixed order, are serialised as UTF-8 JSON with sorted keys, no insignificant whitespace, and all numbers
+written as fixed-precision decimal strings. Missing values are written as `null`. The fields are: `evidence_id`, `run_id`, `source_row_number`, `symbol`,
+`date`, `series`, `isin`, `close`, `volume`, `deliv_qty_raw`, `deliv_pct_raw`, `delivery_status`, `source_row_sha256`. The hash is SHA-256 of that string.
+
+**Row hash (manifest row).** The manifest row's fields are serialised the same way: `data_version_id`, `symbol`, `date`, the four `*_evidence_id` values
+and the four corresponding `*_evidence_content_hash` values. The hash is SHA-256 of that string.
+
+**Manifest hash.** Manifest rows are ordered by `(symbol, date)` using byte-wise comparison of the UTF-8 strings, then by `data_version_id`. The manifest hash
+is SHA-256 over the concatenation of the row hashes in that order, each as lowercase hexadecimal, with no separator. Ordering is therefore independent of
+insertion order.
+
+### 20.5 What the manifest hash proves, and how it is verified
+
+The manifest hash is computed over `evidence_content_hash` values, not over bare run IDs. Hashing run IDs alone would not reveal a change to the evidence
+they point to. The manifest hash therefore changes whenever any referenced evidence changes.
+
+Verification of a data version recomputes, in order:
+
+1. the `evidence_content_hash` of every referenced evidence row, from its stored fields, and checks that it equals the stored value;
+2. the `prev_evidence_hash` chain across the evidence table, at least for the referenced rows and their predecessors;
+3. each manifest row hash;
+4. the manifest hash, and checks it against the value stored with the data version and the value cited by any result.
+
+Any mismatch fails verification and identifies the first row that differs.
+
+### 20.6 Limits
+
+- The hash chain detects removal, reordering and editing of evidence, under the assumption that the verifier has an uncompromised copy of the latest chain head.
+- A result citing a `data_version_id` is only as trustworthy as the stored manifest hash it cites. The manifest hash should be recorded outside the database
+  (for example in the ingestion log or a signed record) to resist an attacker who can rewrite the database.
+- None of this establishes that a source value is correct. It establishes that the stored value is the one that was ingested and used.
+
+### 20.7 Owner decision needed
+
+Whether to require external signing or write-once storage for the manifest hash and chain head. The design recommends it for any result that is published
+or relied on outside the project. It is not required for internal reproducibility.
+
+### 20.8 Tests added in revision 3.7
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 66 | Duplicates in one run | Two records for the same `(symbol, date)` in one run receive distinct `evidence_id`s; a manifest referencing one resolves to exactly that record |
+| 67 | NULL delivery run replaced | A `not_reported` bar's manifest has a `delivery_evidence_id` pointing to the placeholder evidence row, with the raw token; no NULL reference |
+| 68 | Enrichment referenced | An ISIN enriched from a reference is referenced through its `enrichment_log` evidence record, which points to the reference row |
+| 69 | Tampered evidence detected | Editing any referenced evidence field changes its recomputed `evidence_content_hash`; verification fails and names the row |
+| 70 | Deterministic manifest hash | Inserting manifest rows in different orders produces the same manifest hash |
+| 71 | Append-only enforcement | An `UPDATE` or `DELETE` on the evidence table is rejected by the database |
+
+### 20.9 Still open before freeze
+
+- Transitions with an unknown interval (revision 3.1).
+- Open identity or series conflicts, and what they block (revision 3.1).
+- The migration failure and recovery contract (revision 3.1).
+- The owner's decisions: the provisional values and counting rule (sections 16.0 and 18.2), which you have now confirmed as owner, and the external-signing
+  decision in section 20.7.
