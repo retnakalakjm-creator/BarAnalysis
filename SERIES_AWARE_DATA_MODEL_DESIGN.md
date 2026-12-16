@@ -1,6 +1,6 @@
 # Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 3, 16 December 2026. Not frozen.**
+Status: **design revision 3.2, 16 December 2026. Not frozen.** Revision 3.2 specifies the delivery integrity contract (section 15).
 Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
 revision; its contradictions are listed in section 0.
 No code has changed and the database is unchanged. Freeze happens after review of this revision.
@@ -354,3 +354,115 @@ Calibration v2 and the database stay unchanged until step 8 is reconciled.
 |---|---|---|
 | 32 | Delivery placeholder | A `-` in DELIV_QTY or DELIV_PER is stored as NULL with `delivery_status = 'source_placeholder'`, never as zero, and the raw token is kept in `bar_source_evidence` |
 | 33 | Daily delivery integrity | A file whose recomputed delivery ratio disagrees with DELIV_PER beyond the threshold is marked `internally_inconsistent`, and its delivery values are excluded from every baseline; a clean file is unaffected |
+
+## 15. Delivery integrity contract (revision 3.2)
+
+This section specifies the daily delivery integrity check that section 10 introduced. Two thresholds are fixed here, both proposed
+before implementation, and both to be confirmed by the owner before freeze.
+
+### 15.1 Eligible rows
+
+A row enters the check only if all of these hold:
+
+- `SERIES` is in the set of series with a numeric delivery field in the file. BE and BZ are excluded by their placeholder, not by
+  name. A row whose delivery fields are the placeholder is classed `not_reported`, not compared.
+- `TTL_TRD_QNTY` is numeric and strictly positive.
+- `DELIV_QTY` and `DELIV_PER` are numeric. `DELIV_QTY` is non-negative and no greater than `TTL_TRD_QNTY`. `DELIV_PER` is in [0, 100].
+- The `(SYMBOL, SERIES)` key appears once in the file. A duplicated key excludes every row with that key and marks the file
+  `duplicate_key`.
+
+Rows outside these rules are classed `not_comparable_row`, with the reason recorded. They are neither clean nor failed.
+
+### 15.2 Two thresholds
+
+**Row threshold (per-row disagreement).** A comparable row disagrees if
+|DELIV_PER − DELIV_QTY / TTL_TRD_QNTY × 100| > **0.5 percentage points**. The source supplies `DELIV_PER` to two decimals, so a
+consistent row differs by at most about 0.005 pp of rounding. The 63 files that passed the source check had no EQ rows above 0.5 pp
+(section 4 of the findings). The row threshold is therefore supported by the sample but is not calibrated against other markets or
+periods.
+
+**File threshold (disagreement rate).** A file is `internally_inconsistent` if the share of its comparable rows that disagree is
+**above 1%**. The sample is consistent with this: the 11 September file disagrees on about 95% of rows, and the clean files on none. The
+1% value is a proposal. Its sensitivity to other files should be checked when more files are available.
+
+### 15.3 Minimum sample
+
+A file needs at least **500 comparable rows** to receive a verified status. The market files in the sample have about 2,600 EQ rows, so
+this is well within normal range. A file below the minimum is `unverified_insufficient_sample`. It is **never** treated as clean because
+it had few failures.
+
+### 15.4 File status
+
+| File status | Condition | Effect on delivery |
+|---|---|---|
+| `verified` | Sample meets the minimum, and disagreement rate is at or below 1% | Delivery usable subject to the row rule |
+| `internally_inconsistent` | Disagreement rate above 1% | Withheld for every row in the file (section 15.6) |
+| `unverified_insufficient_sample` | Fewer than 500 comparable rows | Withheld |
+| `duplicate_key` | Any duplicated `(SYMBOL, SERIES)` | Withheld for the affected rows; file unverified |
+
+### 15.5 Individual bad rows in a verified file
+
+A file can pass the file threshold while still containing rows that disagree. Each such row is **withheld individually** even when the file
+is `verified`. The row is classed `row_mismatch`, its delivery-derived fields are withheld, and its raw values are kept in
+`bar_source_evidence`. This prevents an isolated bad value from entering a baseline because the file as a whole passed.
+
+### 15.6 Scope of withholding
+
+For a file that is `internally_inconsistent`, or for any row that is `row_mismatch`:
+
+- **Retained as evidence:** `DELIV_QTY`, `DELIV_PER` and `TTL_TRD_QNTY` as supplied, in `bar_source_evidence`.
+- **Withheld from use:** both delivery-derived measures, namely the delivery percentage and the delivery quantity ratio, and every
+  delivery percentile or baseline statistic that uses them.
+- **Still usable:** price (open, high, low, close), volume and range, unless a separate check withholds them. The 11 September
+  finding does not show a price or volume problem.
+
+Consequences by output:
+
+| Output | Treatment |
+|---|---|
+| Daily result for the affected session | Delivery-derived fields shown as withheld, with the reason. Price and volume results remain. |
+| Weekly aggregate containing the affected session | Delivery-derived weekly fields withheld. Weekly price and volume aggregates remain, with a flag. |
+| Subsequent delivery baselines (20-session ratio, 250-session percentile) | Any window containing the affected session is **withheld, not silently shortened.** Shortening would change the window length without saying so. |
+| Volume and range baselines | Unaffected. |
+
+### 15.7 Corrections and replay
+
+A reconciled replacement is never written over the original. The procedure is:
+
+1. **Record the correction** in a `source_corrections` table: `correction_id`, `original_run_id`, `original_file_sha256`, `replacement_file_name`,
+   `replacement_sha256`, `reconciliation_reference` (the NSE original or independent reference used), `status`
+   (`proposed`, `approved`, `rejected`, `superseded`), `approved_by`, `approved_at`.
+2. **Ingest the replacement as a new run** with its own `run_id`. It goes through the same integrity check. A replacement that itself
+   fails is not approved.
+3. **Approve explicitly.** Only an `approved` correction changes which evidence is active. Approval is an owner action, recorded.
+4. **Keep the original.** Original `bar_source_evidence` rows are retained with their hashes. The replacement's evidence is added beside
+   them. The active evidence for each affected bar points to the approved run.
+5. **Recompute affected outputs** by replay under the approved evidence, recording a new data version. Earlier outputs remain stored
+   against their original data version, so the earlier result is traceable and not erased.
+6. A correction that is later superseded keeps its `superseded` status and its evidence. Nothing is deleted.
+
+### 15.8 What this contract does not establish
+
+- It does not establish which field is correct for 11 September 2026. That needs the NSE original or an independent reference.
+- The placeholder evidence supports `not_reported` for the 64 files supplied. It does not prove that every NSE file, date or product
+  always omits delivery for BE or BZ. The policy should be re-verified whenever a new source period is ingested.
+- The circular-based `confirmed` status for series transitions is separate from the observed transitions in the supplied files.
+
+### 15.9 Tests added in revision 3.2
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 34 | Two thresholds distinct | A row at 0.4 pp is not a disagreement; a row at 0.6 pp is. A file at 1% disagreement is verified; at 1.1% it is inconsistent |
+| 35 | Insufficient sample | A file with 499 comparable rows is `unverified_insufficient_sample`, never clean, even with zero disagreements |
+| 36 | Duplicate key | A duplicated `(SYMBOL, SERIES)` excludes those rows and marks the file `duplicate_key` |
+| 37 | Isolated bad row | In a verified file, one row at 2 pp is `row_mismatch`, withheld individually; the other rows remain usable |
+| 38 | Withholding scope | On an inconsistent day, price and volume results remain; delivery fields are withheld; a 20-session delivery baseline containing that day is withheld, not shortened; volume baseline unaffected |
+| 39 | Correction keeps evidence | An approved replacement adds evidence and leaves the original `bar_source_evidence` rows intact with their hashes |
+| 40 | Unapproved replacement inactive | A proposed or failing replacement changes no active evidence and no output |
+| 41 | Replay under correction | Recomputed outputs carry a new data version; earlier outputs remain stored against the original version |
+
+### 15.10 Still open before freeze
+
+- The 1% file threshold and the 500-row minimum are proposals. The owner should confirm them, or set others, before implementation.
+- Series transitions with an unknown interval, open identity or series conflicts, and the migration failure and recovery contract remain
+  open, as recorded in revision 3.1.

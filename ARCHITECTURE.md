@@ -835,3 +835,11 @@ session is withheld pending an NSE original. A daily delivery integrity check is
 Still open before freeze: the settlement meaning of BE/BZ delivery; the 11 September values; the review's boundary and failure
 decisions (metric windows at transitions with unknown intervals, open identity or series conflicts, and migration failure
 contract). No code or database change has been made.
+
+## 16. Revision 3.2: delivery integrity contract (16 December 2026)
+
+`SERIES_AWARE_DATA_MODEL_DESIGN.md` section 15 specifies the daily delivery integrity check: eligible rows, a per-row threshold of 0.5
+percentage points, a file-level threshold of 1% disagreement, a minimum of 500 comparable rows, individual withholding of mismatched rows
+in verified files, withholding that does not silently shorten baselines, and corrections recorded as new runs that keep the original
+evidence. Eight tests are specified (34 to 41). The 1% and 500 values are proposals for owner confirmation before freeze. Still open: transition
+intervals of unknown length, open identity or series conflicts, and the migration failure contract. No code or database change has been made.
