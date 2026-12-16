@@ -843,3 +843,13 @@ percentage points, a file-level threshold of 1% disagreement, a minimum of 500 c
 in verified files, withholding that does not silently shorten baselines, and corrections recorded as new runs that keep the original
 evidence. Eight tests are specified (34 to 41). The 1% and 500 values are proposals for owner confirmation before freeze. Still open: transition
 intervals of unknown length, open identity or series conflicts, and the migration failure contract. No code or database change has been made.
+
+## 17. Revision 3.3: clarifications before freeze (16 December 2026)
+
+`SERIES_AWARE_DATA_MODEL_DESIGN.md` section 16 clarifies the delivery integrity contract and overrides section 15 where they differ:
+the 1% and 500-row values are provisional operating thresholds, not calibrated; duplicate keys withhold every delivery row in the file;
+all applicable file reasons are recorded and the most restrictive eligibility applies; each delivery field is classified separately, and a
+single placeholder is treated as a partial row; ordinary unavailability and integrity withholding use separate reason codes; correction
+activation is atomic and moves a data-version pointer last; and every comparable row records its actual difference. Tests 32 (amended) and
+42 to 48 are specified. The design remains unfrozen, pending the transition, conflict and migration-recovery questions and the owner's
+confirmation of the provisional values. No code or database change has been made.

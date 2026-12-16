@@ -1,6 +1,6 @@
 # Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 3.2, 16 December 2026. Not frozen.** Revision 3.2 specifies the delivery integrity contract (section 15).
+Status: **design revision 3.3, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarifies it and overrides section 15 where they differ.
 Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
 revision; its contradictions are listed in section 0.
 No code has changed and the database is unchanged. Freeze happens after review of this revision.
@@ -466,3 +466,125 @@ A reconciled replacement is never written over the original. The procedure is:
 - The 1% file threshold and the 500-row minimum are proposals. The owner should confirm them, or set others, before implementation.
 - Series transitions with an unknown interval, open identity or series conflicts, and the migration failure and recovery contract remain
   open, as recorded in revision 3.1.
+
+## 16. Clarifications before freeze (revision 3.3)
+
+Section 16 overrides section 15 where they differ. The thresholds are provisional operating values (section 16.0), not empirically
+calibrated.
+
+### 16.0 Status of the thresholds
+
+- **1% file disagreement rate:** an initial alert boundary for whole-market daily files. It separates the 11 September 2026 file from the
+  other 63 files examined. How often a rate near 1% occurs, and whether it signals a file-wide fault, is unknown.
+- **500 comparable rows:** adequate for the whole-market files reviewed (about 2,600 comparable EQ rows). A smaller extract stays
+  unverified. A different product or a filtered file needs its own validation approach, defined before it is ingested.
+- **0.5 pp row threshold:** a conservative mismatch alert. Rounding to two decimals explains about 0.005 pp, so differences between that and
+  0.5 pp are not evidence of correctness. The audit records the actual difference for every comparable row (section 16.6), so the threshold
+  can be revisited without re-ingesting.
+
+### 16.1 Duplicate keys
+
+A file containing any duplicated `(SYMBOL, SERIES)` key is `duplicate_key`. **All delivery rows in that file are withheld**, not only the
+duplicated rows, until the duplicate is resolved. The reason: a duplicate indicates the file is not a reliable one-row-per-instrument
+extract, so none of its delivery values can be attributed with confidence. This is consistent with the insufficient-sample rule.
+
+### 16.2 Status precedence
+
+A file can have several conditions at once. The file records **every applicable reason**, and eligibility is the most restrictive outcome:
+
+| Condition | Reason recorded | Eligibility |
+|---|---|---|
+| Duplicate key | `duplicate_key` | Withheld (all delivery rows) |
+| Fewer than 500 comparable rows | `insufficient_sample` | Withheld (all delivery rows) |
+| More than 1% of comparable rows disagree | `rate_above_threshold` | Withheld (all delivery rows) |
+| Individual row disagrees, file otherwise passes | `row_mismatch` | Withheld for that row only |
+
+The disagreement rate is always computed and reported with its sample size. The 1% alert is evaluated only when the minimum sample is met.
+Where the sample is too small, the rate is reported but labelled not evaluable. It does not determine the status. A file below 500 rows
+therefore cannot be `verified`, even if its rate is zero.
+
+### 16.3 Field-level handling
+
+Each delivery field is classified separately, for each row:
+
+| Field state | Examples | Row treatment |
+|---|---|---|
+| `numeric` | `12.5`, `1,234` | Usable for comparison |
+| `placeholder` | `-` | Not comparable. Stored as NULL. Token kept. |
+| `invalid` | unparseable text, non-finite value | Not comparable. Raw token and reason kept. |
+| `negative` | `DELIV_QTY < 0`, `DELIV_PER < 0` | Not comparable. Raw value and reason kept. |
+| `out_of_range` | `DELIV_PER > 100` | Not comparable. Raw value and reason kept. |
+| `exceeds_volume` | `DELIV_QTY > TTL_TRD_QNTY` | Not comparable. Raw values and reason kept. |
+
+A row enters the consistency check only when **both** delivery fields are `numeric` and the row meets the rules in section 15.1.
+
+**Single placeholder.** If one delivery field is `placeholder` and the other is `numeric`, the row is `partial_placeholder`. The numeric
+field is stored as evidence but is **not** used for any delivery-derived measure, because the pair cannot be checked. Test 32 is amended
+accordingly: a placeholder in either field stores that field as NULL. The other field's raw value is kept in evidence and is not used.
+
+Only when both fields are placeholders is the row `not_reported`.
+
+### 16.4 Two kinds of delivery unavailability
+
+Two different situations must not share a reason code:
+
+| Kind | Cause | Rule | Reason code |
+|---|---|---|---|
+| Ordinary unavailability | Source reports no delivery (`not_reported`), or a row is not comparable because of its own field values | The existing coverage rules apply: at least 16 of the 20 baseline sessions carry delivery for a daily ratio, and at least 80% for the 250-session percentile | `delivery_baseline_insufficient` or `delivery_250_insufficient` |
+| Integrity withholding | The session's file is `internally_inconsistent`, `duplicate_key` or `insufficient_sample`, or the row is `row_mismatch` | Any delivery window containing an affected session is withheld. This is a provenance exclusion, not a coverage count. | `delivery_integrity_withheld` |
+
+Integrity withholding does not change the coverage rule for ordinary unavailability. An ordinary gap is not treated as an integrity failure, and
+an integrity failure is not counted as an ordinary gap.
+
+### 16.5 Atomic correction handoff
+
+A correction moves through these states. Each step is recorded:
+
+1. **Proposed.** The replacement file is ingested as a new run, with its own integrity check and its own `bar_source_evidence`. Nothing active changes.
+2. **Reconciled.** A reference independent of the two files is recorded in `reconciliation_reference`: the NSE original or an independent
+   source. Agreement between the two fields **within one file is not sufficient** to approve a correction. A replacement that is internally
+   consistent but has no independent reference stays `proposed`.
+3. **Approved.** The owner approves. Approval is recorded with `approved_by` and `approved_at`.
+4. **Activated, in one transaction.** The following happen together, or none happens:
+   - the active run for each affected `(symbol, date)` is set to the approved run;
+   - `delivery_status` is recomputed for those rows;
+   - for each field where the replacement differs from the existing value, an `ingest_conflicts` row is written with status
+     `resolved_replace`, referencing the correction. A difference that is not resolved this way blocks the activation;
+   - outputs are recomputed under a **new data version**, which is written but not yet made active;
+   - when the recomputation completes, the data version pointer moves to the new version.
+
+   The pointer move is the last step. Until it happens, the previous data version remains active, so readers never see a mixed state.
+5. **Superseded.** The prior data version is marked `superseded` and kept. Nothing is deleted.
+
+**Which fields change.** A delivery correction changes only the delivery fields and their derived measures. Price or volume fields change
+only under a separately approved correction for those fields. A delivery correction does not imply a price correction.
+
+### 16.6 Recorded difference
+
+For every comparable row, `bar_source_evidence` (or a `delivery_check` table linked to it) stores:
+
+- the recomputed delivery percentage, `DELIV_QTY / TTL_TRD_QNTY × 100`, at full precision;
+- the stored `DELIV_PER`;
+- the signed difference and its absolute value, in percentage points.
+
+This keeps the evidence needed to revisit the 0.5 pp row threshold, or the 1% file threshold, without re-ingesting the files.
+
+### 16.7 Tests added in revision 3.3
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 32 (amended) | Partial placeholder | A placeholder in one delivery field is stored as NULL; the other field is kept as evidence and not used; the row is `partial_placeholder`, not `not_reported` |
+| 42 | Duplicate withholds the whole file | A duplicated key withholds every delivery row in the file, not only the duplicated rows |
+| 43 | Status precedence | A file with duplicates, 300 comparable rows and a 5% rate records all three reasons, is withheld, and its rate is labelled not evaluable |
+| 44 | Invalid and out-of-range fields | A negative value, a value above 100 and a quantity above volume are each classed correctly, excluded from the check, and their raw values kept |
+| 45 | Two kinds of unavailability | Ordinary unavailability produces `delivery_baseline_insufficient` under the 16-of-20 rule; an integrity withholding produces `delivery_integrity_withheld`, not a coverage count |
+| 46 | Atomic activation | If one conflict is unresolved, activation fails and the previous data version remains active; no bar changes |
+| 47 | Correction requires independent reference | An internally consistent replacement with no `reconciliation_reference` stays `proposed` and changes nothing active |
+| 48 | Recorded difference | Every comparable row's signed and absolute difference is stored at full precision |
+
+### 16.8 Still open before freeze
+
+- Transitions with an unknown interval (revision 3.1).
+- Open identity or series conflicts, and what they block (revision 3.1).
+- The migration failure and recovery contract (revision 3.1).
+- Confirmation by the owner of the provisional values in section 16.0.
