@@ -806,16 +806,19 @@ decisions (ISIN-keyed stock list, rationale, survivorship and ticker-change note
 supplied. With no band file, `band_records_missing` is the full lookback and `ohlc_missing_or_invalid` is the true count of
 absent or invalid OHLC bars. The Stage 4b decision is unchanged. Tests: 38 in test_eq_eligibility.py, all passing.
 
-## 14. Series-aware ingestion: design stage, revision 2 (16 December 2026)
+## 14. Series-aware ingestion: design stage, revision 3 (16 December 2026)
 
-Revision 1 of `SERIES_AWARE_DATA_MODEL_DESIGN.md` is kept as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md`. Revision 2 settles
-four review points: the key stays `(symbol, date)` with explicit re-import conflict handling and nothing silently overwritten;
-series and ISIN are carried on every historical bar, with baseline compatibility checked per observation and a series
-transition treated as a baseline break; provenance is recorded separately for series, ISIN and instrument class, with an
-`ingest_runs` table; and every insert uses named columns, with an upgraded-database test. The owner's four decisions are
-recorded (BE/BZ `not_comparable` with raw fields kept; PGINVIT as `invit_unit` in a separate baseline group; re-import of the
-100 selected instruments; the sec_bhavdata_full field mapping). Eighteen regression tests are specified.
+Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is superseded; it carries a superseded banner.
+Revision 2 is superseded by revision 3 (`SERIES_AWARE_DATA_MODEL_DESIGN.md`).
 
-Not frozen. Before the tests are written the owner must answer three questions in section 11: the closing status for a
-candidate that spans a transition, the baseline reset length, and whether the DIACABS source rows may be shared for the
-delivery-field check. No code or database change has been made.
+Revision 3 corrects the review findings. ISIN is filled by a separate, logged enrichment that runs only after verified
+reference mappings exist and never overwrites an established value; NULL-versus-value is not a conflict. Row-level evidence
+is kept in `bar_source_evidence`. Reset rules follow each metric's own window (daily 20 clean post-transition sessions, weekly
+20 complete post-transition weeks with the transition week excluded and labelled, 250-session percentiles and beta with their
+existing coverage). Layer 2 processes a transition before the usability check and closes every active unconfirmed candidate
+that crosses it. `series_transitions` has a specified schema and derivation contract. Calibration excludes transition-censored
+candidates from resolved outcomes and censors baseline observations by the same forward-window rule. Thirty-one tests are
+specified.
+
+Not frozen. Pending before freeze: the DIACABS source rows (62 BE and a representative EQ set, with original columns and file
+names) and the 3 November 2026 file. No code or database change has been made.

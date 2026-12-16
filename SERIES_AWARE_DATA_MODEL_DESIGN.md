@@ -1,262 +1,337 @@
-# Series-Aware Data Model and Migration Design, Revision 2
+# Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 2, 16 December 2026. Not frozen.** Revision 1 is kept as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md`.
-No code has changed and the database is unchanged. The design is frozen only after the review of this revision, and before
-the regression tests in section 10 are written.
+Status: **design revision 3, 16 December 2026. Not frozen.**
+Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
+revision; its contradictions are listed in section 0.
+No code has changed and the database is unchanged. Freeze happens after review of this revision.
 
-## 0. Summary of changes from revision 1
+## 0. What changed from revision 2
 
-| Review point | Revision 2 position |
+| Review finding | Revision 3 position |
 |---|---|
-| Primary key vs re-import matching | Key stays `(symbol, date)`. Re-import looks up by `(symbol, date)`, compares, inserts or reports a conflict. Nothing is overwritten (section 3). |
-| Historical series not available to `load_bars()` | Every bar carries its own series and ISIN. Metrics and Layer 2 check compatibility per observation (section 4). |
-| Provenance incomplete | Series, ISIN and instrument class each have their own provenance. An ingestion-run table records file name, SHA-256, timestamp and parser version (section 5). |
-| Positional inserts in `app.py` | All inserts use named columns. The change ships with an upgraded-database test (section 6). |
-| Owner decisions | Recorded (section 8). |
-| Source field names | Mapping fixed from the supplied header (section 9). |
+| Existing rows have NULL ISIN; the conflict rule would flag NULL against a resolved ISIN | Separate **enrichment** (NULL to a verified value, with provenance) from **conflict** (established value differs). Enrichment never overwrites an established value (section 3.3). |
+| Reference tables populated after the re-import that needs them | Step order changed: references are built and validated first (section 7). |
+| Corroborating files lack a row-level link | New `bar_source_evidence` table keyed by (symbol, date, run) (section 3.4). |
+| Blanket 20-session reset does not match the metric windows | Reset rules are per metric, following each metric's existing lookback and coverage requirements (section 4). |
+| Layer 2 transition precedence unspecified | Transition processing runs before the usability check and closes every active unconfirmed candidate whose lifecycle crosses it (section 5). |
+| `series_transitions` schema and derivation undefined | Specified in section 6. |
+| Calibration treatment of transitions not decided | Decided: transition-censored candidates excluded from resolved outcomes and reported separately; baseline observations censored by the same forward-window rule (section 7). |
 
 ## 1. Problem (unchanged)
 
 `bars` is keyed by `(symbol, date)` and holds no series or ISIN. `ingest()` keeps only EQ rows. The owner's workflow
-therefore discarded DIACABS's 62 BE sessions and PGINVIT's 257 IV sessions. `load_context()` defaults the series to `"EQ"`.
-Removing the filter without a series column would let BE and IV rows be analysed as EQ, and their delivery fields read as EQ.
+discarded DIACABS's 62 BE sessions and PGINVIT's 257 IV sessions. `load_context()` defaults the series to `"EQ"`.
 
 ## 2. Requirements (unchanged)
 
 1. Each stored bar records the NSE series it was traded under.
 2. Each instrument records its ISIN and instrument class.
 3. A selected instrument keeps its history across series and ticker changes, linked by ISIN.
-4. Delivery and baseline metrics follow the series and class of each observation, not of the symbol.
-5. Nothing is backfilled silently. Each stored value records how it was established.
+4. Delivery and baseline metrics follow the series and class of each observation.
+5. Nothing is backfilled or overwritten silently. Each stored value records how it was established.
 6. The migration is backed up, transactional, verified and reversible.
 
-## 3. Keys and re-import conflict handling
+## 3. Keys, enrichment, conflicts and evidence
 
 ### 3.1 Key
 
-`bars` keeps `PRIMARY KEY (symbol, date)` for this migration. A separate `(symbol, date, series)` key would still be
-rejected by SQLite whenever the same symbol and date already exist, so it would not express the intended rule. Changing the
-key to `(isin, date)` is a later step, after the migration has been verified.
+`bars` keeps `PRIMARY KEY (symbol, date)` for this migration. Changing the key to `(isin, date)` is a later step.
 
-### 3.2 Re-import procedure
+### 3.2 Field-by-field comparison
 
-For each source record of a selected instrument, with key `(symbol, date)`:
+For each source record with key `(symbol, date)`, compare each field with the existing row (if any). A field is one of:
 
-1. **Look up** the existing row by `(symbol, date)`.
-2. **No row:** insert it, with `series`, `isin`, provenance and the ingestion-run id.
-3. **Row exists and is identical** on series, ISIN and all market values: record the source as corroborating. No write.
-4. **Row exists and differs** on any field: write a row in `ingest_conflicts` holding both values and the sources. The existing
-   row is not changed. The conflict is reviewed by the owner before any resolution.
+| Existing value | Source value | Outcome |
+|---|---|---|
+| NULL | NULL | No change. Not a conflict. |
+| NULL | value | **Enrichment** (section 3.3), if the reference and provenance rules are met. Otherwise recorded as an unenriched candidate in `bar_source_evidence`. |
+| value | NULL | No change. The source is silent on this field. Recorded as evidence only. |
+| value | same value | Corroboration. Recorded in `bar_source_evidence`. No write. |
+| value | different value | **Conflict.** Quarantined in `ingest_conflicts`. The existing value is kept. |
 
-Re-import never updates or deletes an existing `bars` row. This applies to the EQ-backfilled rows from step 4 of section 7 as well.
+A record with no existing row is inserted, with the source value and provenance for each field.
 
-### 3.3 `ingest_conflicts` (new)
+Market fields (prices, volume, delivery) are compared the same way. A price difference is a conflict, not an enrichment.
 
-`conflict_id`, `symbol`, `date`, `field`, `existing_value`, `source_value`, `existing_run_id`, `source_run_id`,
-`status` (`open`, `resolved_keep_existing`, `resolved_replace`), `resolved_by`, `resolved_at`. A conflict can be resolved only
-by an explicit owner action recorded here.
+### 3.3 Enrichment operation (ISIN and series)
 
-## 4. Series on every historical bar
+Enrichment is a controlled, separately logged operation. It runs only after the reference tables are built and validated (section 7).
 
-### 4.1 `load_bars()`
+Preconditions for enriching `isin` on an existing bar:
 
-`load_bars()` returns, for every historical row, `series`, `isin`, `series_source` and the delivery policy derived from them
-(section 4.3). Today `load_context()` returns one series for the requested date, and the daily baseline is built from prior rows
-with `prior[(~prior["special"]) & (prior["clean"])].tail(N)`. That construction must become series-aware.
+1. The bar's `isin` is NULL.
+2. Exactly one effective-dated reference mapping applies to `(symbol, date)`.
+3. The mapping's `source` is an NSE reference, and its validation status is `verified`.
+4. The enrichment does not create a duplicate ISIN for the symbol on that date.
 
-### 4.2 Compatibility of baseline observations
+If all four hold, set `isin` and `isin_source = 'reference_effective_dated'`, and write an `enrichment_log` row with the bar key,
+old value (NULL), new value, mapping id and operator. An established non-NULL `isin` is never replaced by enrichment. If the
+mapping disagrees with an established value, the disagreement goes to `ingest_conflicts`.
 
-A baseline observation is **compatible** with the current session only if:
+Enrichment of `series` follows the same rule. A bar with `series = 'EQ'` and `series_source = 'inferred_from_ingest_filter'`
+may have its provenance upgraded to `source_file` when a source file with `SERIES = EQ` for that exact `(symbol, date)` is
+matched. The value is unchanged. The upgrade is logged. A source file showing a different series is a conflict.
 
-- its `series` equals the current session's series, or both belong to the same policy group (section 4.3), and
-- its `isin` equals the current session's ISIN, or the ISIN link is established by `symbol_aliases` (section 5.4), and
-- no series transition lies between the observation and the current session.
+### 3.4 Row-level source evidence
 
-Incompatible observations are excluded from every baseline: volume, delivery, range, percentile and beta. The exclusion is
-reported as `baseline_excluded_series_transition` with a count, never silently applied.
+`bar_source_evidence` (new), one row per source record examined:
 
-### 4.3 Delivery policy (versioned)
-
-| Series | Instrument class | Delivery policy | Baseline group |
-|---|---|---|---|
-| EQ | ordinary_equity | `meaningful` | `EQ` |
-| BE, BZ | ordinary_equity | `not_comparable` | `TFT` (trade-for-trade) |
-| IV | invit_unit | `separate_baseline` | `IV` |
-| other or NULL | any | `unverified` | none |
-
-Raw delivery fields (`deliv_qty`, `deliv_pct`) are stored for every series and are never deleted or converted to zero. The policy
-governs interpretation and comparison only.
-
-### 4.4 Series transitions
-
-A series transition for an ISIN is a break in the baseline, handled like a corporate-action break:
-
-- every baseline (volume, delivery, range, percentile, beta) is reset for the next 20 usable sessions after the transition, and
-  the reset is reported;
-- no ratio or percentile is computed across the transition;
-- the forward price path is not treated as invalid. Prices on both sides describe the same security, but liquidity and delivery
-  regimes may differ, so outcome labels that span the transition carry a `series_transition_in_window` flag.
-
-### 4.5 Layer 2 (state engine)
-
-- A **candidate** open on the session before a transition cannot be evaluated across it. It is closed with status
-  `SERIES_TRANSITION`, which is neither CONFIRMED nor FAILED, and it yields no label in calibration.
-- A candidate **opened** after a transition uses only post-transition baselines. It is not opened until the 20-session reset
-  has completed, so its volume and delivery context are compatible with its own baseline.
-- Events are appended to the event log with the `series` and `isin` they were generated under. The event payload is not
-  rewritten when history is re-read.
-- Replays read series from `load_bars()`, so the same replay gives the same states whether or not a transition occurs
-  inside the history.
-
-This rule is a working proposal. The owner should confirm that `SERIES_TRANSITION` is the right closing status before the tests
-are written (section 11).
-
-## 5. Provenance
-
-### 5.1 Three independent provenance fields
-
-| Field | Records how the value was established |
+| Column | Meaning |
 |---|---|
-| `series_source` | `source_file` (read from the file's SERIES column), `inferred_from_ingest_filter` (row came through the EQ-only path and is therefore EQ), or `unknown` |
-| `isin_source` | `source_file` (ISIN present in the source row), `reference_effective_dated` (taken from an effective-dated security master for that date), `reference_snapshot` (taken from a non-effective-dated master, flagged), or `unknown` |
-| `instrument_class_source` | `reference_circular` (an NSE circular or filing naming the class), `reference_master`, `inferred_from_series` (for example, IV implies InvIT, and is flagged as an inference), or `unknown` |
+| `evidence_id` | Primary key |
+| `run_id` | The `ingest_runs` row (file) that supplied the record |
+| `symbol`, `date` | The `(symbol, date)` the record corroborates or conflicts with |
+| `source_row_number` | Line number in the source file |
+| `source_row_sha256` | Hash of the original row text, so the exact row can be re-identified |
+| `source_series`, `source_isin` | Values as read from the file (`source_isin` NULL where the file has no ISIN column) |
+| `source_close`, `source_volume`, `source_deliv_qty`, `source_deliv_pct` | Market values as read |
+| `match_status` | `inserted`, `corroborated`, `enriched`, `conflict`, `silent_on_field` |
+| `bar_rowid` | The `bars` row it refers to, when one exists |
 
-### 5.2 Backfill rule
+`bars.run_id` records only the run that created the row. All corroborating evidence is held in `bar_source_evidence`, so a
+row can be traced to every file that supports it. `ingest_runs` keeps the file-level metadata and counts, which are
+derived from this table.
 
-A historical row may be backfilled as EQ only if its origin in the EQ-only application path is established. For this
-migration, that means rows written by the `ingest()` path in the owner's workflow, and recorded as such in the ingestion-run
-table (section 5.3). Rows whose origin is not established keep `series = NULL` and `series_source = 'unknown'`. A NULL series is
-never read as EQ.
+### 3.5 `ingest_conflicts` and `enrichment_log`
 
-### 5.3 `ingest_runs` (new)
+`ingest_conflicts`: `conflict_id`, `symbol`, `date`, `field`, `existing_value`, `source_value`, `existing_run_id`,
+`source_run_id`, `status` (`open`, `resolved_keep_existing`, `resolved_replace`), `resolved_by`, `resolved_at`.
+A conflict is resolved only by an explicit owner action, recorded here. Replacing an existing value is never automatic.
 
-One row per file ingested: `run_id`, `file_name`, `file_sha256`, `file_bytes`, `trade_date_range`, `source_format`
-(`sec_bhavdata_full`, `bhavcopy_zip`), `parser_version`, `ingest_path` (`upload`, `nse_download`, `migration_backfill`,
-`migration_reimport`), `imported_at`, `row_count`, `rows_inserted`, `rows_matched`, `rows_conflicting`. Every `bars` row written
-after the migration carries `run_id`. Rows written before it carry `run_id = NULL` and `series_source` as in section 5.2.
+`enrichment_log`: `enrichment_id`, `symbol`, `date`, `field`, `old_value` (NULL), `new_value`, `mapping_id`, `applied_at`,
+`applied_by`.
 
-### 5.4 `symbol_aliases` and ISIN provenance
+### 3.6 Provenance fields
 
-`symbol_aliases(isin, symbol, valid_from, valid_to, source)`. An ISIN taken from a source row is `isin_source = source_file`.
-An ISIN taken from a reference for a symbol with no ISIN in its file is `reference_effective_dated` only when the reference is
-effective-dated for that date. A snapshot reference is flagged. Example: TATAMOTORS to TMPV, ISIN INE155A01022, effective
-24 October 2025, source CML70875. The alias is for traceability. It does not join pre-demerger and post-demerger prices into one
-continuous series.
+| Field | Values |
+|---|---|
+| `series_source` | `source_file`; `inferred_from_ingest_filter` (EQ-only path, provenance only); `unknown` |
+| `isin_source` | `source_file`; `reference_effective_dated`; `reference_snapshot` (flagged, not used for enrichment); `unknown` |
+| `instrument_class_source` | `reference_circular`; `reference_master`; `inferred_from_series` (flagged); `unknown` |
 
-### 5.5 Instrument class
+Each field has its own provenance. A series from a file and an ISIN from a reference can differ, and both are recorded.
 
-`instruments(isin, instrument_class, name, instrument_class_source, valid_from, valid_to)`. PGINVIT: `invit_unit`,
-ISIN INE0GGX23010, source the NSE-originated filing identified by the owner. Class is never inferred from the symbol alone.
+## 4. Metric-specific post-transition rules
 
-## 6. Application changes
+The transition session itself is **never an ordinary baseline observation** for any metric. It is excluded and flagged
+`series_transition_session`, until its handling is recorded.
 
-- Every `INSERT INTO bars` in `app.py` and in the ingestion code uses named columns. The positional form
-  `INSERT INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)` is removed. Its ten-column assumption breaks when the schema gains columns.
-- `ingest()` no longer applies the EQ-only filter. Each row is written with its series, ISIN and provenance, and an
-  `ingest_runs` row is written per file.
-- `load_context()` no longer defaults the series. The series comes from the bar.
-- The delivery and Layer 2 code paths read the policy from section 4.3 and the series from section 4.1.
+| Metric | Existing window | Post-transition rule |
+|---|---|---|
+| Daily ratios (volume, delivery, range) | 20-session baseline | Use only clean, compatible, post-transition sessions. Require the full 20-session baseline. If fewer are available, withhold the ratio and report `insufficient_post_transition_baseline`. |
+| Weekly ratios | 20-week baseline | Use only complete, verified, post-transition weeks. The **transition week** (the calendar week containing the transition session) is excluded from every baseline and is reported separately with its own flag. |
+| Transition week itself | n/a | Its weekly candle is computed from the sessions on each side. It is labelled `mixed_series_week`. Its ratios are withheld. Its close location and range may be shown descriptively, not as a baseline-compatible measurement. |
+| Percentiles | 250-session lookback | Never mix pre-transition observations. Require the applicable post-transition coverage. Otherwise withhold, as the existing coverage rule does. |
+| Beta | up to 60 paired observations, at least 20 valid | Use only post-transition paired observations. Keep the minimum of 20 and the maximum of 60 valid pairs. |
 
-## 7. Migration
+These rules replace the blanket 20-session reset in revision 2. Each follows the metric's own lookback and coverage requirement,
+which is the corporate-action principle applied per metric.
 
-Stop all application writes before the backup. Each step is verified before the next. Every step runs inside an explicit
-transaction, and the schema version is recorded.
+## 5. Layer 2 (state engine)
 
-1. **Stop writes and back up.** Use SQLite's online backup API to a dated file, not a plain file copy. Record the backup's
-   SHA-256 and the row counts of every table.
-2. **Schema version.** Add a `schema_version` table. The current version is 1. The migration moves it to 2 only after all steps
-   pass.
-3. **Add columns and tables** (`series`, `isin`, `series_source`, `isin_source`, `run_id`; `ingest_runs`, `ingest_conflicts`,
-   `instruments`, `symbol_aliases`, `series_transitions`). Existing rows get NULL.
-4. **Backfill with provenance.** Rows whose origin is established as the EQ-only path (section 5.2) get `series = 'EQ'`,
-   `series_source = 'inferred_from_ingest_filter'`, and a backfill `run_id`. All other rows stay NULL.
-5. **Re-import selected instruments** (decision 3, section 8): read the owner's original files for the 100 selected ISINs, all
-   series, through the conflict procedure in section 3.2. Record every run.
-6. **Populate reference tables** from effective-dated NSE references, each ISIN reconciled before it is used.
-7. **Integrity checks.** `PRAGMA integrity_check` returns `ok`. Foreign references resolve. Row counts per symbol match the
-   backup for every unselected symbol, which must be unchanged.
-8. **Reconcile.** Per selected instrument: session count, first and last date, series sequence, and missing sessions against
-   the expected calendar and the source files. Conflicts are listed, not resolved. Coverage audit re-run.
-9. **Retire the old assumption** only after steps 1 to 8 pass. The `"EQ"` default in `load_context()` is removed by section 6.
-   The EQ-only filter in `ingest()` is removed with the parser change.
+### 5.1 Processing order on every session
 
-Rollback: restore the backup from step 1 and reset `schema_version`. No column or row is dropped by the migration. Existing
-rows for unselected symbols are never modified.
+In `replay`, for each session in order:
 
-## 8. Owner decisions (recorded)
+1. **Transition processing first.** If the session is a transition session for the instrument's ISIN (section 6), it is processed
+   before any other step.
+2. **Close crossing candidates.** Every active unconfirmed candidate (status `CANDIDATE` or `CHALLENGED`) whose lifecycle crosses
+   the transition is closed with status `SERIES_TRANSITION`. This applies to any candidate opened before the transition and still
+   active on it, not only one opened on the preceding session.
+3. **Usability check.** Only then, `_usable(d)` is evaluated, and the usual price-action logic runs on usable sessions.
 
-1. **BE/BZ delivery: `not_comparable`** against the ordinary EQ baseline. Raw delivery fields are kept. Before the policy is
-   finalised, the DIACABS source rows must be inspected for `DELIV_QTY`, `DELIV_PER`, `TTL_TRD_QNTY`, and whether `DELIV_PER`
-   agrees with `DELIV_QTY / TTL_TRD_QNTY`. The sample validates field quality and observed behaviour. The settlement rules
-   establish the interpretation.
-2. **PGINVIT retained as `invit_unit`, series IV, separate baseline group.** Its calibration results are reported separately
-   from the ordinary-equity aggregate and remain descriptive, because the sample holds one InvIT.
-3. **Re-import scope: the 100 selected instruments**, full available source history, all series. Unrelated symbols are preserved.
-   The parser is series-aware for every instrument, so future uploads are not limited to the 100.
-4. **Source field mapping** (section 9).
+The order matters. In the current `state_engine.py`, replay skips a day when `_usable(d)` is false before candidate states are
+processed. A transition-day bar that is itself unusable would therefore leave a candidate open. Under this order the candidate is
+closed whether or not the transition-day bar is usable.
 
-## 9. sec_bhavdata_full field mapping
+### 5.2 Confirmed levels
+
+A confirmed level is not closed by a transition. Its later price events continue to be recorded. Baselines for any new event
+follow section 4. No new candidate opens until the post-transition baselines it needs are complete.
+
+### 5.3 Events and history
+
+Events are appended with the `series` and `isin` they were generated under. Event payloads are not rewritten when history is
+re-read. Replays read series from `load_bars()`, so a replay gives the same states whether or not the history contains a
+transition, given the same bars.
+
+## 6. `series_transitions`
+
+### 6.1 Schema
+
+| Column | Type | Meaning |
+|---|---|---|
+| `transition_id` | INTEGER PK | |
+| `isin` | TEXT NOT NULL | Security identity. Required. |
+| `symbol_before`, `symbol_after` | TEXT | Symbols on each side, if the ticker also changed |
+| `from_series`, `to_series` | TEXT NOT NULL | Series on each side |
+| `last_session_before` | DATE | Last observed session on `from_series` |
+| `transition_session` | DATE NOT NULL | First observed session on `to_series`. Unique per ISIN. |
+| `intervening_missing_sessions` | INTEGER | Expected sessions with no bar between the two observations |
+| `derivation` | TEXT NOT NULL | `observed_in_stored_bars` or `observed_in_source_files` |
+| `source_run_id` | INTEGER | The `ingest_runs` row that first showed the change |
+| `circular_ref` | TEXT | NSE circular confirming the change, if any |
+| `status` | TEXT NOT NULL | `observed_unconfirmed`, `confirmed` |
+| `detected_at` | TEXT NOT NULL | |
+
+Key: `UNIQUE (isin, transition_session)`.
+
+### 6.2 Derivation contract
+
+1. Restrict to bars with a non-NULL `isin`. A symbol with no ISIN on its bars is not used for derivation. Such a symbol produces
+   no transition row, and its series changes are reported as `series_transition_unresolved_no_isin`.
+2. Order each ISIN's observed bars by date. A transition exists where the `series` of consecutive observed bars differs.
+3. `transition_session` is the later bar's date. `last_session_before` is the earlier bar's date.
+4. `intervening_missing_sessions` counts expected calendar sessions strictly between the two dates with no stored bar. A non-zero
+   value is reported. It does not move the transition date.
+5. Bars with `series` NULL or `series_source = 'unknown'` do not drive derivation. Where a NULL series sits between two known series,
+   the transition is recorded as `observed_unconfirmed` with the gap flagged, not guessed.
+6. `status` is `confirmed` only when a circular is recorded in `circular_ref`. Otherwise `observed_unconfirmed`.
+   Calibration and downstream uses report the status.
+
+Example: DIACABS, `from_series` EQ, `to_series` BE, `transition_session` 2026-08-04, `last_session_before` 2026-08-03,
+`derivation` `observed_in_source_files` once the source rows are re-imported. The return to EQ on 2026-11-03 is a second row,
+`status` `observed_unconfirmed` until the 3 November file is checked (see the architecture record, Section 12).
+
+## 7. Application and migration
+
+### 7.1 Application changes
+
+- All `INSERT INTO bars` use named columns. The positional ten-column insert in `app.py` is removed.
+- `ingest()` no longer applies the EQ-only filter. Each record goes through the comparison in section 3.2 and writes an
+  `ingest_runs` row and `bar_source_evidence` rows.
+- `load_context()` no longer defaults the series. Series comes from the bar.
+- Replay applies section 5.1's order.
+
+### 7.2 Migration order
+
+Writes are stopped before the backup. Each step runs in an explicit transaction and is verified before the next.
+
+1. **Stop writes and back up** with SQLite's online backup API. Record the backup's SHA-256 and row counts of every table.
+2. **Schema version.** Add `schema_version` (current 1; moves to 2 only after all steps pass).
+3. **Add columns and tables**: `series`, `isin`, `series_source`, `isin_source`, `run_id` on `bars`; `ingest_runs`,
+   `bar_source_evidence`, `ingest_conflicts`, `enrichment_log`, `instruments`, `symbol_aliases`, `series_transitions`.
+4. **Backfill with provenance.** Rows whose origin is established as the EQ-only path get `series = 'EQ'` and
+   `series_source = 'inferred_from_ingest_filter'`. All other rows keep NULL. No ISIN is written here.
+5. **Build and validate the reference tables first.** Populate `instruments` and `symbol_aliases` from effective-dated NSE
+   references. Validate each mapping (`verified` status) before it can be used. This precedes any re-import or enrichment.
+6. **Re-import the selected 100 instruments** (all series, full available history) through section 3.2. Every record writes
+   `bar_source_evidence`. Inserts, corroborations, conflicts and silent fields are counted per run.
+7. **Enrich.** Apply section 3.3 to existing rows whose `isin` is NULL, where the verified mapping applies. Log each enrichment.
+8. **Derive `series_transitions`** from the reconciled bars (section 6.2). Review each row.
+9. **Integrity and reconciliation.** `PRAGMA integrity_check` returns `ok`. Row counts per unselected symbol match the backup.
+   Per selected instrument: session counts, series sequence, transitions, missing sessions against the calendar. Conflicts
+   are listed, not resolved. Coverage audit re-run.
+10. **Retire the old assumption** (the EQ-only filter in `ingest()`) only after steps 1 to 9 pass, with the parser change.
+
+Rollback: restore the backup from step 1 and reset `schema_version`. No column or row is dropped.
+
+## 8. Calibration treatment (proposed for protocol v2)
+
+Owner answer 1, adopted:
+
+- A candidate closed as `SERIES_TRANSITION` is a terminal status with **no confirmed or failed label**. It is excluded from the
+  resolved-outcome numerator and denominator, and from the minimum validation sample count (protocol v2, section 10 criterion 1).
+- These candidates are kept in the audit data. Their number and percentage of all candidates are reported separately as
+  transition-censored.
+- **Baseline censoring.** A baseline observation whose 10-usable-session forward window crosses a series transition for its ISIN
+  is censored, exactly as a candidate would be. The candidate group and the baseline group are then subject to the same
+  forward-horizon rule.
+
+Owner answer 2, adopted: the reset follows each metric's existing window (section 4), not a blanket 20 sessions.
+
+## 9. Field mapping (sec_bhavdata_full)
 
 | Bar field | Source column | Note |
 |---|---|---|
 | symbol | SYMBOL | |
-| series | SERIES | Preserved exactly as supplied. Not restricted to EQ. |
-| date | DATE1 | Format DD-MMM-YYYY, for example 14-Aug-2026 |
+| series | SERIES | Preserved as supplied, not restricted to EQ |
+| date | DATE1 | DD-MMM-YYYY, for example 14-Aug-2026 |
 | prev_close | PREV_CLOSE | |
 | open | OPEN_PRICE | |
 | high | HIGH_PRICE | |
 | low | LOW_PRICE | |
-| close | CLOSE_PRICE | The bar's close. Not LAST_PRICE or AVG_PRICE. |
+| close | CLOSE_PRICE | Not LAST_PRICE or AVG_PRICE |
 | volume | TTL_TRD_QNTY | |
-| deliv_qty | DELIV_QTY | Raw, stored for every series |
-| deliv_pct | DELIV_PER | Raw, stored for every series |
-| (not in file) | none | ISIN and instrument class come from an effective-dated reference (section 5) |
+| deliv_qty | DELIV_QTY | Raw; stored for every series |
+| deliv_pct | DELIV_PER | Raw; stored for every series |
+| isin | none in file | From an effective-dated reference (section 3.3). `isin_source` records it. |
 
-Other columns in the file (LAST_PRICE, AVG_PRICE, TURNOVER_LACS, NO_OF_TRADES) are retained only if the existing schema needs
-them. They are not part of this design's bar model.
+## 10. Delivery policy (versioned)
 
-## 10. Regression tests (required before implementation, written against synthetic data first)
+| Series | Instrument class | Delivery policy | Baseline group |
+|---|---|---|---|
+| EQ | ordinary_equity | `meaningful` | `EQ` |
+| BE, BZ | ordinary_equity | `not_comparable` | `TFT` |
+| IV | invit_unit | `separate_baseline` | `IV` |
+| other or NULL | any | `unverified` | none |
 
-Each test must fail against the current code before the change, then pass after it.
+Raw delivery fields are stored for every series and never deleted or converted to zero. The policy governs interpretation.
+Owner decision 1 is recorded: `not_comparable` for BE/BZ, pending the DIACABS row check (section 11).
+
+## 11. Owner decisions and pending inputs
+
+Recorded: BE/BZ `not_comparable` (raw fields kept); PGINVIT as `invit_unit`, IV, separate baseline group, descriptive; re-import
+of the 100 selected instruments; the field mapping in section 9.
+
+Answered and adopted: transition-censoring in calibration (section 8); metric-specific reset (section 4).
+
+Pending:
+
+1. **DIACABS source rows.** Share all 62 BE rows and a representative set of EQ rows immediately before 4 August 2026, with
+   original columns `SYMBOL, SERIES, DATE1, TTL_TRD_QNTY, DELIV_QTY, DELIV_PER`, the source filename for each row, and the
+   original files or a ZIP. This checks whether `DELIV_PER` agrees with `DELIV_QTY / TTL_TRD_QNTY × 100`, and whether values are
+   missing, invalid, zero or out of range. It establishes internal consistency only, not the settlement meaning of BE/BZ.
+2. **The 3 November 2026 DIACABS file**, to confirm the return to EQ (section 6.2 example).
+
+## 12. Regression tests
+
+Each test fails against the current code before implementation and passes after.
 
 | # | Test | Required behaviour |
 |---|---|---|
-| 1 | Series preserved | EQ, BE and IV bars on the same day are stored with their own series |
-| 2 | Re-import conflict | Same symbol and date with a different series or close: conflict recorded, existing row unchanged |
-| 3 | Re-import identical | Same symbol, date and values: corroborated, no write |
-| 4 | Transition handled | EQ to BE mid-window: baselines reset for 20 sessions, `baseline_excluded_series_transition` reported, no ratio spans the change |
-| 5 | Delivery policy | EQ `meaningful`; BE/BZ `not_comparable`; IV `separate_baseline`; NULL or unknown `unverified`. No path defaults to EQ |
-| 6 | Context default removed | `load_context()` and `load_bars()` on a BE bar report BE |
-| 7 | Upgraded database | A version-1 database opens, migrates to version 2, and named-column inserts succeed. Tested on an upgraded copy, not a fresh database |
-| 8 | Migration counts | Row counts per unselected symbol are unchanged; backfilled rows carry `inferred_from_ingest_filter` and a run id |
-| 9 | Provenance independence | Series and ISIN each carry their own source field, which can differ (for example, series from file, ISIN from reference) |
-| 10 | Idempotence | Running the migration twice changes nothing on the second run |
-| 11 | Alias | TATAMOTORS and TMPV rows with one ISIN resolve to one instrument; their price histories are not joined |
-| 12 | Instrument class | PGINVIT resolves to `invit_unit`, never `ordinary_equity` |
-| 13 | Ingestion path | `ingest()` admits EQ, BE and IV rows and writes an `ingest_runs` row |
-| 14 | Daily metrics across transition | Daily volume, delivery and range ratios exclude pre-transition observations |
-| 15 | Weekly metrics across transition | Weekly baseline and week-level delivery ratios respect the same exclusion |
-| 16 | Layer 2 replay across transition | A candidate open at a transition closes as `SERIES_TRANSITION`, yields no label, and an event opened after the reset uses only post-transition baselines |
-| 17 | Event history stability | Event payloads keep the series they were generated under when history is replayed |
-| 18 | Integrity check | Migration fails and rolls back when `integrity_check` is not `ok` |
+| 1 | Series preserved | EQ, BE, IV bars on one day stored with their own series |
+| 2 | Enrichment fills NULL | Existing ISIN NULL + verified reference: ISIN set, `isin_source` set, one `enrichment_log` row |
+| 3 | Enrichment never overwrites | Existing established ISIN + different reference: value unchanged, conflict recorded |
+| 4 | Enrichment needs verified reference | Unverified or ambiguous mapping: no enrichment, evidence row written |
+| 5 | Re-import NULL-vs-value is not a conflict | Existing NULL ISIN, source with ISIN: enrichment path, not `ingest_conflicts` |
+| 6 | Re-import conflict | Existing value differs from source value: conflict recorded, existing row unchanged |
+| 7 | Re-import corroboration | Identical values: `bar_source_evidence` row with `corroborated`; no write |
+| 8 | Row-level evidence | Two files supplying one `(symbol, date)` both appear in `bar_source_evidence` with their own row hashes |
+| 9 | Series provenance upgrade | `inferred_from_ingest_filter` upgraded to `source_file` on matching `SERIES = EQ`; value unchanged; logged |
+| 10 | Delivery policy | EQ `meaningful`; BE/BZ `not_comparable`; IV `separate_baseline`; NULL or unknown `unverified`. No default to EQ |
+| 11 | Daily baseline across transition | Pre-transition sessions excluded; ratio withheld when fewer than 20 post-transition clean sessions exist |
+| 12 | Weekly transition week | A week containing the transition session is labelled `mixed_series_week`, its ratios withheld, and it is excluded from the 20-week baseline |
+| 13 | Weekly candle with midweek transition | Candle computed from both sides; close location and range shown descriptively; not used as baseline |
+| 14 | Percentile across transition | 250-session percentile never mixes series; withheld when post-transition coverage is insufficient |
+| 15 | Beta across transition | Only post-transition pairs; minimum 20 and maximum 60 valid pairs preserved |
+| 16 | Transition session excluded | The transition session is not an ordinary baseline observation for any metric |
+| 17 | Transition-day bar unusable | Transition session with `_usable(d)` false: candidate still closed as `SERIES_TRANSITION`; no price-action evaluation on that day |
+| 18 | Crossing candidate, not only preceding | A candidate opened several sessions before the transition and still active is closed as `SERIES_TRANSITION` |
+| 19 | Transition precedence | With a usable transition-day bar showing a breakout, transition closure takes precedence and no confirmation is recorded |
+| 20 | Confirmed level not closed | A confirmed level survives a transition; its later events are recorded with series |
+| 21 | `series_transitions` derivation | An EQ-to-BE change derives one row with correct `transition_session`, `last_session_before`, `derivation`; a NULL series between two known series is flagged, not guessed |
+| 22 | Transition without ISIN | Series change on a symbol with NULL ISIN produces no row and is reported `series_transition_unresolved_no_isin` |
+| 23 | Calibration censoring | A `SERIES_TRANSITION` candidate is excluded from resolved outcomes and the minimum sample count, and reported as transition-censored |
+| 24 | Baseline censoring | A baseline observation whose forward window crosses a transition is censored |
+| 25 | Upgraded database | A version-1 database migrates to version 2 and named-column inserts succeed on the upgraded copy |
+| 26 | Migration counts | Per-symbol counts for unselected symbols unchanged; backfilled rows carry provenance |
+| 27 | Idempotence | Running the migration twice changes nothing on the second run |
+| 28 | Alias | TATAMOTORS and TMPV rows with one ISIN resolve to one instrument; their histories are not joined |
+| 29 | Instrument class | PGINVIT resolves to `invit_unit`, never `ordinary_equity` |
+| 30 | Ingestion path | `ingest()` admits EQ, BE and IV rows and writes `ingest_runs` and `bar_source_evidence` |
+| 31 | Integrity failure | Migration rolls back when `integrity_check` is not `ok` |
 
-## 11. Questions the owner should answer before the tests are written
+## 13. Sequence
 
-1. Is `SERIES_TRANSITION` the right status for a candidate closed by a transition, and should such candidates be excluded from
-   calibration outcome statistics entirely?
-2. Is a 20-session baseline reset right for a series transition, or should the reset length follow the corporate-action rule?
-3. For the DIACABS rows, may the source rows be shared so that the delivery-field check in decision 1 can be run?
-
-## 12. Sequence
-
-1. Review and accept revision 2, with the answers to section 11.
+1. Review revision 3. Settle the pending inputs in section 11 (DIACABS rows and the 3 November file).
 2. Freeze the design.
-3. Inspect the source CSV headers and delivery samples (DIACABS BE rows; a sample of EQ rows for comparison).
-4. Write the tests in section 10 against synthetic data and confirm they fail against the current code.
-5. Implement the schema, the named-column inserts, the parser, `load_bars()` and the policy.
-6. Dry-run the migration on a copy of `vsa.db` taken with the backup API.
+3. Inspect the supplied source headers and delivery samples.
+4. Write the tests in section 12 and confirm they fail against the current code.
+5. Implement schema, comparison, enrichment, evidence, parser, `load_bars()`, per-metric rules and replay order.
+6. Dry-run the migration on a backup-API copy of `vsa.db`.
 7. Review conflicts; verify counts, coverage, transitions and checksums.
-8. Migrate the real database only after the dry run passes.
-9. Re-run the coverage audit before rebuilding Calibration v2.
+8. Migrate the real database only after the dry run reconciles.
+9. Re-run the coverage audit before any Calibration v2 rebuild.
 
-The database and the Calibration v2 dataset stay unchanged until step 8 is complete and reconciled.
+Calibration v2 and the database stay unchanged until step 8 is reconciled.
