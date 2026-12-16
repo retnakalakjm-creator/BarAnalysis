@@ -863,3 +863,15 @@ Integrity and ordinary coverage reasons can coexist and are both retained. A dai
 and the 16-of-20 delivery coverage, each with its own reason. Staged replacements are inert until approved. Tests 49 to 54 are specified.
 The design remains unfrozen pending transition intervals, identity and series conflicts, migration recovery, and the owner's confirmation of
 the provisional values. No code or database change has been made.
+
+## 19. Revision 3.5: activation cross-check and version pointers (16 December 2026)
+
+`SERIES_AWARE_DATA_MODEL_DESIGN.md` section 18 adds three rules. First, a delivery-only correction is checked against the active traded
+quantity for every bar it would change. A bar whose volume differs from the active volume is blocked, because a delivery-only correction
+cannot resolve a volume difference. A bar whose implied delivery percentage disagrees with the replacement's stored value beyond the row
+threshold is blocked too. Activation is all-or-nothing. Second, ordinary coverage is counted over the ordinary population, which excludes
+integrity-withheld sessions, so that both reasons are reproducible from stored counts. This counting rule is provisional. Third, each data
+version records the field-group pointers it used, so historical results resolve their original sources. Tests 55 to 60 are specified.
+
+Still open before freeze: unknown transition intervals; open identity or series conflicts; the migration failure and recovery contract; and
+the owner's confirmation of the provisional values and the counting rule. No code or database change has been made.

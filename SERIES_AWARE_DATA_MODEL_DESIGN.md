@@ -1,6 +1,6 @@
 # Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 3.4, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) overrides sections 15 and 16 where they differ.
+Status: **design revision 3.5, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) followed. Revision 3.5 (section 18) overrides earlier sections where they differ.
 Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
 revision; its contradictions are listed in section 0.
 No code has changed and the database is unchanged. Freeze happens after review of this revision.
@@ -689,3 +689,83 @@ Tests 32 to 48 remain as specified in section 16, except as amended below.
 - Open identity or series conflicts, and what they block (revision 3.1).
 - The migration failure and recovery contract (revision 3.1).
 - The owner's confirmation of the provisional values in section 16.0.
+
+## 18. Clarifications before freeze (revision 3.5)
+
+Section 18 overrides earlier sections where they differ.
+
+### 18.1 Activation cross-check against the active volume
+
+A delivery-only correction is evaluated against the **active** traded quantity for each bar, not only the replacement's own volume.
+For every bar the correction would change, the activation check computes:
+
+- `active_volume` = the traded quantity resolved through the currently active volume pointer for that `(symbol, date)`;
+- `replacement_volume` = the traded quantity in the replacement file;
+- `implied_delivery_pct` = `replacement DELIV_QTY ÷ active_volume × 100`;
+- the difference between `implied_delivery_pct` and the replacement's stored `DELIV_PER`.
+
+The activation rules are:
+
+1. **Volume equal.** If `replacement_volume = active_volume`, the replacement's own consistency check (section 15) already covers the bar. Activation may proceed for it.
+2. **Volume differs.** If `replacement_volume ≠ active_volume`, the delivery-only correction is **blocked for that bar**. The volume difference is a conflict in its own right. Resolving it requires a separate, reconciled volume correction (section 17.3). A delivery-only correction cannot resolve a volume difference.
+3. **Incompatible delivery against active volume.** Even if volumes match, a bar whose `implied_delivery_pct` disagrees with the replacement's `DELIV_PER` beyond the row threshold, or whose `replacement DELIV_QTY` exceeds `active_volume`, is blocked for activation.
+
+Any blocked bar blocks the whole correction in this sense: the correction is not activated for the affected field group until every affected bar is
+resolved, or the correction is withdrawn and restaged. Partial activation is not allowed, because it would leave delivery values from two volume
+bases in one data version.
+
+Each cross-check result is stored per bar, with its values and its reason, whether the bar passes or blocks.
+
+### 18.2 Ordinary coverage counted alongside integrity withholding
+
+Let, for a window of N sessions (N = 20 for a daily ratio, N = 250 for the percentile):
+
+- `k` = the number of sessions in the window that are integrity-withheld (`delivery_integrity_withheld`);
+- `usable` = the number of sessions in the window with usable delivery, counting only sessions that are not integrity-withheld;
+- `ordinary_population` = N − k, the sessions that are subject to the ordinary rule at all.
+
+The ordinary coverage requirement is 80% of `ordinary_population`, which equals the existing 16-of-20 and 80%-of-250 rules when k = 0.
+
+- `required_usable` = ceil(0.8 × ordinary_population).
+- The reason `delivery_baseline_insufficient` (or `delivery_250_insufficient`) is recorded if `usable < required_usable`.
+- The reason `delivery_integrity_withheld` is recorded if `k ≥ 1`.
+
+An integrity-withheld session is excluded from both `usable` and `ordinary_population`, so it is never counted as an ordinary gap. The output records
+`N`, `k`, `usable`, `ordinary_population` and `required_usable`, so either reason can be reproduced from the stored counts.
+
+This is a provisional counting rule. It keeps the ordinary threshold proportionate to the sessions it actually governs. The owner should confirm it
+before freeze.
+
+### 18.3 Data versions retain their pointers
+
+Each data version is an immutable record with:
+
+- `data_version_id`;
+- the four field-group pointers it used: `price_active_run_id`, `volume_active_run_id`, `delivery_active_run_id`, `identity_active_run_id`;
+- the rules version and the evidence set hash it was computed under;
+- its status (`active`, `superseded`);
+- a link to the correction, if any, that produced it.
+
+Pointers and evidence are never modified inside a version. A correction creates a new version that records its own pointers. Because the pointers are
+copied rather than referenced live, a historical result can always resolve the exact price, volume, delivery and identity sources it used, even after
+later corrections.
+
+Historical results store their `data_version_id`. They resolve sources from that version, not from the current active pointers.
+
+### 18.4 Tests added in revision 3.5
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 55 | Internally consistent, inconsistent against active volume | A replacement whose DELIV_PER agrees with its own volume, but whose DELIV_QTY ÷ active volume disagrees with DELIV_PER beyond the row threshold, is blocked for activation; no pointer moves |
+| 56 | Differing volume blocks delivery-only activation | A replacement whose traded quantity differs from the active volume is blocked for that bar, even when its own delivery check passes; a volume correction is required |
+| 57 | Partial activation refused | When one bar in the correction is blocked, no bar is activated and no pointer moves; the correction stays staged |
+| 58 | Coverage counting with integrity sessions | A window of 20 with k = 2 integrity sessions and 13 usable sessions records `delivery_integrity_withheld` and `delivery_baseline_insufficient`, with ordinary_population 18 and required_usable 15 (ceil(0.8 × 18)); the same counts reproduce both reasons |
+| 59 | Pointer retention | A result computed under data version v1 still resolves its original price, volume, delivery and identity runs after a delivery-only correction creates v2 |
+| 60 | Pointers immutable within a version | No pointer or evidence row of a data version changes after the version is created |
+
+### 18.5 Still open before freeze
+
+- Transitions with an unknown interval (revision 3.1).
+- Open identity or series conflicts, and what they block (revision 3.1).
+- The migration failure and recovery contract (revision 3.1).
+- The owner's confirmation of the provisional values in section 16.0 and of the provisional counting rule in section 18.2.
