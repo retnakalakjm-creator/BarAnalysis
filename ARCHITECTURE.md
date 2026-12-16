@@ -875,3 +875,14 @@ version records the field-group pointers it used, so historical results resolve 
 
 Still open before freeze: unknown transition intervals; open identity or series conflicts; the migration failure and recovery contract; and
 the owner's confirmation of the provisional values and the counting rule. No code or database change has been made.
+
+## 20. Revision 3.6: per-bar manifests and volume checks (16 December 2026)
+
+`SERIES_AWARE_DATA_MODEL_DESIGN.md` section 19 refines section 18. A data version now holds an immutable per-bar manifest, not four global
+pointers, so results spanning many bars resolve each bar's sources. Unavailable active volume (missing, invalid, non-finite, zero or negative)
+blocks activation with a recorded reason. The activation transaction re-checks the active volume hashes from the cross-check and aborts if any
+has changed. An empty ordinary population is `not_applicable`, not a 0-of-0 pass. Atomicity is justified as keeping one approved correction
+reproducible, not as requiring one source run per window. Tests 59 (amended) and 61 to 65 are specified.
+
+Still open before freeze: unknown transition intervals; open identity or series conflicts; migration failure and recovery; and the owner's confirmation
+of the provisional values and the counting rule. No code or database change has been made.

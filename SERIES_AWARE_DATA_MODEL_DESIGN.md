@@ -1,6 +1,6 @@
 # Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 3.5, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) followed. Revision 3.5 (section 18) overrides earlier sections where they differ.
+Status: **design revision 3.6, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) followed. Revision 3.5 (section 18) followed. Revision 3.6 (section 19) overrides earlier sections where they differ.
 Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
 revision; its contradictions are listed in section 0.
 No code has changed and the database is unchanged. Freeze happens after review of this revision.
@@ -769,3 +769,94 @@ Historical results store their `data_version_id`. They resolve sources from that
 - Open identity or series conflicts, and what they block (revision 3.1).
 - The migration failure and recovery contract (revision 3.1).
 - The owner's confirmation of the provisional values in section 16.0 and of the provisional counting rule in section 18.2.
+
+## 19. Clarifications before freeze (revision 3.6)
+
+Section 19 overrides earlier sections where they differ.
+
+### 19.1 Per-bar version manifest (refines section 18.3)
+
+A data version does not hold four global pointers. It holds an **immutable manifest with one row per relevant `(symbol, date)`**:
+
+| Column | Meaning |
+|---|---|
+| `data_version_id` | The version the manifest belongs to |
+| `symbol`, `date` | The bar |
+| `price_run_id` | Source run for price fields |
+| `volume_run_id` | Source run for traded quantity |
+| `delivery_run_id` | Source run for delivery fields (may be NULL where delivery is not reported; see section 16.3) |
+| `identity_run_id` | Source run for series and ISIN |
+| `volume_evidence_hash` | Hash of the volume evidence used, for the activation check in section 19.2 |
+| `manifest_row_hash` | Hash of this row, so tampering is detectable |
+
+Rules:
+
+- A manifest is written once, when its data version is created. It is never updated.
+- The manifest for a data version contains every `(symbol, date)` that the version's results depend on. A result that spans many bars resolves each bar's
+  sources from its manifest rows.
+- A data version also stores `manifest_hash`, a hash over all its manifest rows in a fixed order. A result stores `data_version_id`, and a verifier can
+  recompute `manifest_hash` to confirm the manifest is unchanged.
+- A correction that changes one bar's delivery source creates a new version whose manifest copies all unchanged bars and records the new run only for the
+  affected bars. Unchanged bars keep their original run IDs, so the copy is a reference, not a re-ingestion.
+
+Test 59 uses several bars with different source runs. Bars A and B take price from run 1, bar C takes price from run 2, and the delivery correction changes
+only bar B. A result computed under version v1 must resolve A, B and C to their v1 runs after v2 is created. A result computed under v2 must resolve B to the
+corrected run and A and C to their original runs.
+
+### 19.2 Unavailable active volume blocks activation
+
+The activation cross-check (section 18.1) requires a valid `active_volume`. The implied percentage cannot be computed safely otherwise. A bar whose active
+volume is any of the following is **blocked**, with a recorded reason:
+
+| Condition | Reason code |
+|---|---|
+| Missing (no active volume row) | `active_volume_missing` |
+| Non-numeric or unparseable | `active_volume_invalid` |
+| Not finite (NaN or infinite) | `active_volume_nonfinite` |
+| Zero | `active_volume_zero` |
+| Negative | `active_volume_invalid` |
+
+A blocked bar blocks the whole correction (section 19.4). The reason is recorded per bar, and the correction stays staged until the volume source is resolved.
+
+**Version check at activation.** At the cross-check, the active volume is read together with its `volume_evidence_hash`, and that hash is stored in the check
+result. The activation transaction re-reads the active volume pointer and its hash for every bar in the correction, inside the same transaction that moves
+the pointers. If any hash differs from the stored one, activation aborts, nothing changes, and the cross-check must be run again. This stops a volume
+correction landing between the check and the activation from invalidating the check.
+
+### 19.3 Empty ordinary population (refines section 18.2)
+
+When every session in a window is integrity-withheld (k = N):
+
+- `ordinary_population` = 0 and `required_usable` = 0.
+- The ordinary-coverage result is recorded as **`not_applicable`**. It is not a pass, and it is not a 0-of-0 success.
+- The reason `delivery_baseline_insufficient` is **not** recorded, because no ordinary requirement applies.
+- The delivery result is still withheld, with `delivery_integrity_withheld`.
+
+The output records `ordinary_coverage_status` as `evaluated`, `not_applicable` or `not_evaluable` (section 17.1 and 17.2), together with the counts, so a
+reader can see that the ordinary rule did not run.
+
+Test 58 remains as written for k = 2. The k = N case is added as test 64 below.
+
+### 19.4 Atomicity: the reason for refusing partial activation
+
+Partial activation is refused because a correction is one reviewed, approved change, and it must be **atomic and reproducible**: either the whole approved
+correction becomes a data version, or none of it does. Different bars naturally come from different source runs, and that is expected. The restriction does not
+require one run across the window. It requires that the approved correction, with its checks, is applied as a whole.
+
+### 19.5 Tests added in revision 3.6
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 59 (amended) | Multi-bar, multi-run pointer retention | Bars A and B take price from run 1, bar C from run 2. A correction changes only bar B's delivery. Results under v1 resolve A, B, C to their v1 runs. Results under v2 resolve B to the corrected run and A and C to their originals. No manifest row changes |
+| 61 | Missing active volume blocks | A bar with no active volume row blocks activation with `active_volume_missing`; nothing moves |
+| 62 | Zero, negative, non-finite active volume block | Each of zero, negative and NaN active volume blocks with its own reason; nothing moves |
+| 63 | Volume changed between check and activation | Active volume for one bar changes after the cross-check; the activation transaction detects the changed hash, aborts, moves no pointer, and requires a new check |
+| 64 | Empty ordinary population | A window with k = N records `ordinary_coverage_status = not_applicable`, required_usable = 0, no `delivery_baseline_insufficient`, and `delivery_integrity_withheld` |
+| 65 | Manifest immutability and hash | Altering any manifest row changes `manifest_hash`, and verification fails for that version |
+
+### 19.6 Still open before freeze
+
+- Transitions with an unknown interval (revision 3.1).
+- Open identity or series conflicts, and what they block (revision 3.1).
+- The migration failure and recovery contract (revision 3.1).
+- The owner's confirmation of the provisional values in section 16.0 and the counting rule in section 18.2.
