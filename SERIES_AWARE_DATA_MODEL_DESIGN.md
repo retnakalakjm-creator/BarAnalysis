@@ -257,32 +257,44 @@ Owner answer 2, adopted: the reset follows each metric's existing window (sectio
 | deliv_pct | DELIV_PER | Raw; stored for every series |
 | isin | none in file | From an effective-dated reference (section 3.3). `isin_source` records it. |
 
-## 10. Delivery policy (versioned)
+## 10. Delivery policy (versioned, amended 16 December 2026 after the DIACABS source check)
 
 | Series | Instrument class | Delivery policy | Baseline group |
 |---|---|---|---|
-| EQ | ordinary_equity | `meaningful` | `EQ` |
-| BE, BZ | ordinary_equity | `not_comparable` | `TFT` |
+| EQ | ordinary_equity | `meaningful`, subject to the daily integrity check below | `EQ` |
+| BE, BZ | ordinary_equity | `not_reported`: the source publishes the placeholder `-` in DELIV_QTY and DELIV_PER | none |
 | IV | invit_unit | `separate_baseline` | `IV` |
 | other or NULL | any | `unverified` | none |
 
+**Source evidence for BE/BZ.** All 15,236 BE rows and all 1,956 BZ rows store `-` in both delivery fields. The source does not
+report delivery for these series. The earlier label `not_comparable` is replaced by `not_reported`.
+
+**Storage.** `not_reported` and placeholder values are stored as NULL with `delivery_status = 'source_placeholder'`. The raw
+token is kept in `bar_source_evidence`. A placeholder is never converted to zero.
+
+**Daily delivery integrity check (new).** At ingestion, for each file, recompute `DELIV_QTY / TTL_TRD_QNTY × 100` for numeric
+rows and compare with `DELIV_PER`. A file whose disagreement rate exceeds a threshold fixed before implementation is flagged
+at file level. Its delivery values carry `delivery_status = 'internally_inconsistent'` and are withheld from every delivery
+baseline. In the supplied source, 11 September 2026 is the only file that fails this check. About 95% of its EQ rows disagree
+by more than 0.5 percentage point. 98 of the 100 selected names are affected on that date.
+
 Raw delivery fields are stored for every series and never deleted or converted to zero. The policy governs interpretation.
-Owner decision 1 is recorded: `not_comparable` for BE/BZ, pending the DIACABS row check (section 11).
 
 ## 11. Owner decisions and pending inputs
 
-Recorded: BE/BZ `not_comparable` (raw fields kept); PGINVIT as `invit_unit`, IV, separate baseline group, descriptive; re-import
-of the 100 selected instruments; the field mapping in section 9.
+Recorded: PGINVIT as `invit_unit`, IV, separate baseline group, descriptive; re-import of the 100 selected instruments; the field
+mapping in section 9; transition-censoring in calibration (section 8); metric-specific reset (section 4).
 
-Answered and adopted: transition-censoring in calibration (section 8); metric-specific reset (section 4).
+Amended after the DIACABS source check (`DIACABS_SOURCE_CHECK_FINDINGS.md`): BE/BZ delivery is `not_reported` rather than
+`not_comparable` (section 10).
 
-Pending:
+Closed by the source check:
+1. **DIACABS source rows.** Supplied as `DIACABS_source_check.zip`: 64 original daily files, complete for 3 August to 3 November 2026.
+   The delivery checks are recorded in the findings file.
+2. **The 3 November 2026 file.** Shows DIACABS as EQ. The return to EQ is confirmed from source.
 
-1. **DIACABS source rows.** Share all 62 BE rows and a representative set of EQ rows immediately before 4 August 2026, with
-   original columns `SYMBOL, SERIES, DATE1, TTL_TRD_QNTY, DELIV_QTY, DELIV_PER`, the source filename for each row, and the
-   original files or a ZIP. This checks whether `DELIV_PER` agrees with `DELIV_QTY / TTL_TRD_QNTY × 100`, and whether values are
-   missing, invalid, zero or out of range. It establishes internal consistency only, not the settlement meaning of BE/BZ.
-2. **The 3 November 2026 DIACABS file**, to confirm the return to EQ (section 6.2 example).
+Still open: the settlement meaning of BE/BZ delivery is not established by the source; the 11 September 2026 delivery values need an
+NSE original or independent reference before any delivery baseline uses that date.
 
 ## 12. Regression tests
 
@@ -335,3 +347,10 @@ Each test fails against the current code before implementation and passes after.
 9. Re-run the coverage audit before any Calibration v2 rebuild.
 
 Calibration v2 and the database stay unchanged until step 8 is reconciled.
+
+## 14. Tests added after the source check
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 32 | Delivery placeholder | A `-` in DELIV_QTY or DELIV_PER is stored as NULL with `delivery_status = 'source_placeholder'`, never as zero, and the raw token is kept in `bar_source_evidence` |
+| 33 | Daily delivery integrity | A file whose recomputed delivery ratio disagrees with DELIV_PER beyond the threshold is marked `internally_inconsistent`, and its delivery values are excluded from every baseline; a clean file is unaffected |

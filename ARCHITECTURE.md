@@ -822,3 +822,16 @@ specified.
 
 Not frozen. Pending before freeze: the DIACABS source rows (62 BE and a representative EQ set, with original columns and file
 names) and the 3 November 2026 file. No code or database change has been made.
+
+## 15. DIACABS source check (16 December 2026)
+
+Findings are in `DIACABS_SOURCE_CHECK_FINDINGS.md`. Verified from the supplied 64 daily files: complete coverage for 3 August to
+3 November 2026; EQ on 3 August, BE from 4 August to 2 November (62 sessions), and EQ again on 3 November, confirmed from source.
+BE and BZ report delivery as the placeholder `-` for every row, so the policy is `not_reported` (NULL, with delivery_status
+`source_placeholder`), not `not_comparable`. The 11 September 2026 file is internally inconsistent: stored DELIV_PER runs about 5.9
+percentage points above DELIV_QTY / TTL_TRD_QNTY on most EQ rows, affecting 98 of the 100 selected names that day. Delivery for that
+session is withheld pending an NSE original. A daily delivery integrity check is added to the design (rev 3.1, tests 32 and 33).
+
+Still open before freeze: the settlement meaning of BE/BZ delivery; the 11 September values; the review's boundary and failure
+decisions (metric windows at transitions with unknown intervals, open identity or series conflicts, and migration failure
+contract). No code or database change has been made.
