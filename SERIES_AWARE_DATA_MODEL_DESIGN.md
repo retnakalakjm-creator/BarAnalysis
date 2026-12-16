@@ -1,6 +1,6 @@
 # Series-Aware Data Model and Migration Design, Revision 3
 
-Status: **design revision 3.7, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) followed. Revision 3.5 (section 18) followed. Revision 3.6 (section 19) followed. Revision 3.7 (section 20) overrides earlier sections where they differ.
+Status: **design revision 3.8, 16 December 2026. Not frozen.** Revision 3.2 specified the delivery integrity contract (section 15). Revision 3.3 (section 16) clarified it. Revision 3.4 (section 17) followed. Revision 3.5 (section 18) followed. Revision 3.6 (section 19) followed. Revision 3.7 (section 20) followed; revision 3.8 (section 21) overrides section 20 where they differ.
 Revision 1 is archived as `SERIES_AWARE_DATA_MODEL_DESIGN_rev1.md` and is **superseded**. Revision 2 is superseded by this
 revision; its contradictions are listed in section 0.
 No code has changed and the database is unchanged. Freeze happens after review of this revision.
@@ -960,5 +960,140 @@ or relied on outside the project. It is not required for internal reproducibilit
 - Transitions with an unknown interval (revision 3.1).
 - Open identity or series conflicts, and what they block (revision 3.1).
 - The migration failure and recovery contract (revision 3.1).
-- The owner's decisions: the provisional values and counting rule (sections 16.0 and 18.2), which you have now confirmed as owner, and the external-signing
-  decision in section 20.7.
+- The owner's decisions, all pending: acceptance of the provisional values and counting rule (sections 16.0 and 18.2), which have so far been endorsed
+  as review recommendations only, and the external-protection decision in section 21.6. Section 21 overrides section 20 where they differ.
+
+## 21. Corrections to the evidence and manifest contract (revision 3.8)
+
+Section 21 overrides section 20 where they differ.
+
+**Correction to the record.** Revision 3.7 stated that the owner had confirmed the provisional values and counting rule. That was incorrect. They were
+endorsed as review recommendations. Their acceptance as owner decisions is pending (section 21.6).
+
+### 21.1 Evidence content covers every protected field
+
+The evidence content hash covers every stored field that any manifest field group uses. The canonical content, with the field list in fixed order, is:
+
+| Field group | Fields in the canonical content |
+|---|---|
+| Price | `open`, `high`, `low`, `close`, `prev_close` |
+| Volume | `ttl_trd_qnty` |
+| Delivery | `deliv_qty_raw`, `deliv_pct_raw`, `delivery_status` |
+| Series | `series` |
+| ISIN | `isin`, `isin_source` |
+| Identity | `symbol`, `date`, `run_id`, `source_row_number` |
+| Source | `source_row_sha256` (the hash of the original row bytes, see 21.4) |
+
+Any change to any listed field changes `evidence_content_hash`.
+
+### 21.2 Separate series and ISIN references
+
+The single identity reference of revision 3.7 is replaced by two references:
+
+| Column | Points to |
+|---|---|
+| `series_evidence_id` | The source row supplying `series`, or the placeholder row if the source omits series (not expected for these files, but the contract must cover it) |
+| `isin_evidence_id` | The source row supplying `isin`, or the enrichment record if the ISIN was enriched from a reference. If no ISIN is established, this is the evidence row recording the absence, with reason. |
+
+When the ISIN is enriched, the enrichment record is itself an evidence row. It contains:
+
+- `reference_evidence_id`: the effective-dated reference row used;
+- `enrichment_decision`: `applied`, `rejected` or `conflict`;
+- `decided_by`, `decided_at` and `rule_version`.
+
+So a manifest row can show that the series came from a file row and the ISIN came from a specific reference through a specific decision. Each field keeps its own provenance (revision 3, section 3.6).
+
+### 21.3 External checkpoint
+
+**The initial protection is an external checkpoint**, recorded outside the database. Each checkpoint contains:
+
+- `data_version_id`;
+- `manifest_hash` for that version;
+- `chain_head_evidence_id` and `chain_head_hash` (21.5);
+- a UTC timestamp;
+- the checkpoint's own hash, chained to the previous checkpoint.
+
+Checkpoints are written to an append-only file or log outside the database, and a copy is kept in a second location. The project's publishing and operational needs determine where that copy lives. An external checkpoint lets a verifier detect changes against a retained reference. A plain hash does not establish who created the evidence.
+
+**Stronger controls are optional.** Digital signing or write-once storage of the checkpoints can be added later. That decision depends on the project's publishing and operational requirements, and it is recorded as an owner decision (21.6).
+
+### 21.4 Source bytes and decimal normalization
+
+**Source bytes.** For each source file, the SHA-256 of the file's bytes is recorded in `ingest_runs`, and the SHA-256 of each original row's bytes is recorded in `source_row_sha256`. A verifier with the retained file can re-read the row, recompute its bytes' hash, and re-parse the fields. The re-parsed fields must equal the stored fields. This makes the stored values verifiable against the source, not only against themselves.
+
+**Parsing.** Numeric fields are parsed from text with `Decimal`, never with binary floating point. Thousands separators (`,`) and surrounding whitespace are removed first. The header's byte-order mark is removed from the first field name only; it is not applied to any data value.
+
+**Placeholder.** A field whose stripped text is `-` is classed as placeholder, and its canonical value is `null`. The raw token is kept.
+
+**Decimal scale.** Each numeric field is quantised to a fixed scale before serialization:
+
+| Field | Scale | Rounding |
+|---|---|---|
+| Prices (`open`, `high`, `low`, `close`, `prev_close`) | 2 decimal places | ROUND_HALF_EVEN |
+| `ttl_trd_qnty`, `deliv_qty_raw` | 0 decimal places | ROUND_HALF_EVEN |
+| `deliv_pct_raw` | 2 decimal places | ROUND_HALF_EVEN |
+
+The two-decimal price scale matches the sample (for example `1,129.80`, `104.45`). It is to be verified on other periods before the contract is relied on
+outside the sample.
+
+**Normalization flag.** If quantisation changes the parsed value, a `normalization_applied` flag is stored with the evidence row, along with the original token.
+A source value with more precision than its field scale is therefore visible, not silently rounded.
+
+**Canonical number text.** A canonical number is written as the quantised decimal with its fixed scale, no thousands separators, no exponent, and a leading `-` only for negative values.
+For example, `1129.80`, `104.45` and `0` are canonical. `1,129.8`, `1.1298E3` and `1129.8` all become `1129.80` after parsing and quantisation.
+
+### 21.5 Canonical serialization
+
+- **Encoding.** UTF-8, no byte-order mark. Strings are Unicode NFC-normalised. Symbols and series are ASCII in practice; the rule applies regardless.
+- **Object form.** JSON with object keys sorted in byte order, separators `,` and `:`, no whitespace, `ensure_ascii` enabled.
+- **Numbers.** Written as canonical number text (21.4) inside JSON strings, not as JSON numbers. This avoids differences in how parsers render floats.
+- **Missing values.** Written as JSON `null`, never as an empty string.
+
+The evidence content hash is SHA-256 over the canonical JSON of the 21.1 fields. The manifest row hash and the manifest hash are defined as in revision 3.7,
+section 20.4, using these conventions.
+
+### 21.6 Chain boundary and verification
+
+**Which head belongs to a version.** Each data version records `chain_head_evidence_id` and `chain_head_hash` when it is created. These are the
+evidence row with the highest `evidence_id` present at that moment, and its chain hash. The external checkpoint (21.3) records the same pair.
+
+**Referenced evidence must lie within the boundary.** Every `*_evidence_id` in a version's manifest must be less than or equal to that version's
+`chain_head_evidence_id`.
+
+**Later appends do not invalidate earlier versions.** Evidence appended after the head is outside that version's boundary. Verification of the version checks:
+
+1. the chain from the first evidence row up to `chain_head_evidence_id` recomputes to `chain_head_hash`;
+2. that hash matches the external checkpoint for the version;
+3. every referenced evidence row lies within the prefix and matches its content hash;
+4. the manifest hash recomputes and matches the checkpoint.
+
+Evidence appended later changes the chain beyond the head, not the prefix. So it does not affect a version's verification, provided the prefix is unchanged.
+A change inside the prefix is detected by step 1 or step 2.
+
+### 21.7 Owner decisions (all pending)
+
+1. Acceptance of the provisional thresholds: 1% file disagreement rate and 500 comparable rows (section 16.0).
+2. Acceptance of the provisional counting rule for ordinary coverage with integrity-withheld sessions (section 18.2).
+3. The external protection regime: whether checkpoints are stored in one additional location or more, and whether digital signing or write-once storage is required,
+   depending on the publishing and operational requirements (section 21.3).
+
+### 21.8 Tests
+
+Tests 66 to 71 remain. Test 69 is amended and tests 72 to 77 are added.
+
+| # | Test | Required behaviour |
+|---|---|---|
+| 69 (amended) | Every protected field | Altering each of `open`, `high`, `low`, `close`, `prev_close`, `ttl_trd_qnty`, `deliv_qty_raw`, `deliv_pct_raw`, `delivery_status`, `series`, `isin`, and `source_row_sha256` changes `evidence_content_hash`; verification fails and names the row and field |
+| 72 | Separate series and ISIN references | A bar whose series comes from a file row and whose ISIN comes from an enriched reference shows two references: the file row for series, the enrichment record for ISIN |
+| 73 | Enrichment decision recorded | An enrichment record stores its `reference_evidence_id`, `enrichment_decision`, `decided_by`, `decided_at` and `rule_version` |
+| 74 | Raw re-parse | Re-reading the retained original row bytes and parsing them reproduces every stored field; a mismatch fails verification |
+| 75 | Decimal normalization | `1,129.80`, `1129.8` and `1.1298E3` parse and quantise to the same canonical text `1129.80` / `1129.80`, and the normalization flag is set only where quantisation changed the value |
+| 76 | Chain boundary | Appending evidence after a version's head does not change that version's verification result |
+| 77 | Checkpoint mismatch | Changing a row inside the chain prefix fails verification at the chain step and at the checkpoint step |
+
+### 21.9 Still open before freeze
+
+- Transitions with an unknown interval (revision 3.1).
+- Open identity or series conflicts, and what they block (revision 3.1).
+- The migration failure and recovery contract (revision 3.1).
+- The owner decisions in 21.7.

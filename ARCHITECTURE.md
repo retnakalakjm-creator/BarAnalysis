@@ -898,3 +898,18 @@ or write-once storage, which is an owner decision. Tests 66 to 71 are specified.
 
 Still open before freeze: unknown transition intervals; open identity or series conflicts; the migration failure and recovery contract; and the
 owner's decision on external signing. No code or database change has been made.
+
+## 22. Revision 3.8: evidence coverage, identity references, external checkpoint (16 December 2026)
+
+`SERIES_AWARE_DATA_MODEL_DESIGN.md` section 21 overrides section 20. The evidence content hash now covers every field each field group uses,
+including the OHLC fields, and the original row bytes are hashed so a verifier can re-parse them. Series and ISIN have separate references, and an
+enrichment is recorded as its own evidence with its decision. The initial protection is an external checkpoint of the manifest hash and chain head,
+outside the database; digital signing or write-once storage is an optional stronger control, to be decided against the project's publishing needs.
+Each version records its chain head, and verification covers only the prefix up to that head. Decimal parsing, scale and normalization are specified so
+independent runs produce identical bytes. Tests 69 (amended) and 72 to 77 are specified.
+
+**Correction:** revision 3.7 wrongly described the thresholds and counting rule as owner-confirmed. They are endorsed as review recommendations, and
+owner acceptance is pending.
+
+Still open before freeze: unknown transition intervals; open identity or series conflicts; the migration failure and recovery contract; and the owner
+decisions in section 21.7. No code or database change has been made.
