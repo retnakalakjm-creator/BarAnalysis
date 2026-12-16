@@ -1,0 +1,35 @@
+{
+  "protocol": "v1",
+  "rules_versions": [
+    "3g"
+  ],
+  "horizon_sessions": 10,
+  "split_date": "2026-08-31",
+  "versions": {
+    "3g": {
+      "evaluable": 11,
+      "excluded": 0,
+      "excluded_reasons": {},
+      "counts": {
+        "train": {
+          "FAILED": 3,
+          "CONFIRMED": 6
+        },
+        "validation": {
+          "CONFIRMED": 2
+        }
+      },
+      "median_fwd_close_pct": {
+        "train:CONFIRMED": -0.8217,
+        "train:FAILED": -6.1035,
+        "validation:CONFIRMED": 18.0315
+      },
+      "evidence": {
+        "CONFIRMED": "in-sample signal",
+        "FAILED": "in-sample signal",
+        "CHALLENGED_UNRESOLVED": "descriptive",
+        "NO_RESOLUTION": "descriptive"
+      }
+    }
+  }
+}
