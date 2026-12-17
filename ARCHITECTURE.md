@@ -1035,3 +1035,14 @@ rows therefore cannot be shown to share one origin. No bulk EQ backfill is justi
 
 Open: owner acceptance of EQ-only scope; IIFL primary series or key; retirement or constraint of the legacy `app.py` ingest path; per-row import
 timestamps to close ingestion-time look-ahead. The real database remains unchanged. Revision 3.10 remains the record of the earlier scope.
+
+## 28. Revision 3.11: review clarifications (17 December 2026)
+
+Revision 3.11 section 13 states two rules before acceptance. Simultaneous series: a non-EQ row creates an interruption only when no eligible EQ row
+exists for that session; with both present, EQ is the proposed primary, the alternate is preserved, and the session is under review. Baseline counting:
+a baseline is the N normal sessions immediately before the measured session, as the engine defines it, and the resumption session counts as the first
+post-return session. For DIACABS the first comparable daily ratio is 3 December 2026; 2 December is withheld.
+
+The milestone daily gate now follows the engine's convention (prior-session baseline, clean measured session). Three tests were corrected to that
+convention, each keeping its original check. 29 milestone unit tests pass. The interruption table, EQ-only ingestion and baseline restart remain future work,
+and the author's 41-test figure was not independently re-executed. Status: design candidate, not authorised for the real database.

@@ -112,7 +112,7 @@ An absent EQ row alone never creates an interruption. Unexplained gaps withhold 
 | Interruption status | `open` until 3 November |
 | 3 November 2026 | EQ row present. Interruption closed: `first_eq_after` 3 Nov |
 | Baselines across the interruption | None. No daily ratio, weekly ratio, percentile or beta spans 3 Aug to 3 Nov. |
-| Post-resumption baseline | A daily ratio becomes eligible only after 20 clean EQ sessions after 3 Nov. The first eligible date is recorded, not assumed. |
+| Post-resumption baseline | The first daily ratio that can be computed is for **3 Dec 2026** (section 13.2). Its baseline is the 20 normal EQ sessions 3 Nov to 2 Dec 2026, inclusive of the resumption session. |
 | Story | Shows the interruption, its observed series, and the resumption. Does not describe it as a holiday. |
 | Lifecycle | Any candidate spanning 4 Aug to 2 Nov carries `INTERRUPTED`, with no outcome. |
 | 11 September 2026 | DIACABS has no EQ row that day (BE), so the Delivery quarantine does not apply to DIACABS. The quarantine still applies to every affected EQ observation that day. |
@@ -137,3 +137,39 @@ Tests to add before the dry run is repeated:
 - as-of rule for interruptions (already implemented).
 
 Not done: no real-database change, no migration, no repository change beyond the outputs listed.
+
+## 13. Clarifications before acceptance (rev 3.11 amendments)
+
+These rules take precedence over earlier wording in this document.
+
+### 13.1 Simultaneous series on one session
+
+- A non-EQ row creates an interruption **only when the security has no eligible EQ row for that session.**
+- If both an EQ row and a non-EQ row exist for the same session, the **EQ row is the proposed primary observation**. The non-EQ row is preserved as a same-day alternate observation (section 6).
+- The session is then **under review**, and the agreed under-review treatment applies: dependent outputs are withheld until the primary series is decided.
+- A session therefore cannot be both an EQ bar and an interrupted session. IIFL on 16 September 2026 is an EQ bar under review, not an interruption.
+
+### 13.2 Baseline counting boundary
+
+- A baseline is the **normal sessions immediately before the measured session**, as the engine defines it (`prior = df.iloc[:idx]`, then the clean rows, then the last N).
+- The **resumption session counts** as the first valid post-return session. Post-return history starts on `first_eq_after`, inclusive.
+- DIACABS: the 20 normal EQ sessions from 3 Nov 2026 inclusive end on **2 Dec 2026**. The first measured session whose 20-session baseline lies entirely after resumption is therefore **3 Dec 2026**.
+- Under this rule 2 Dec 2026 is withheld, because its baseline includes sessions from before 3 November. The earliest comparable daily ratio is 3 Dec 2026, not 2 Dec and not 4 Dec.
+- The same boundary applies to every metric that uses a count of prior sessions (weekly windows, 250-session coverage and beta pairs are counted from `first_eq_after` in the same way).
+
+### 13.3 Gate implementation status
+
+- The daily gate in the milestone module now follows the engine convention. The measured session must be a clean bar, and the baseline is the N normal sessions before it.
+- Three milestone tests were written against the earlier "window ends on the measured session" convention and were corrected to the engine convention. Each keeps its original check.
+- These gate tests pass (29 milestone unit tests). The interruption table, EQ-only ingestion and baseline restart are still future work.
+
+### 13.4 Tests still to implement
+
+- DIACABS: first comparable daily ratio on 3 Dec 2026; 2 Dec withheld with a reason naming the interruption.
+- Simultaneous series: IIFL 16 Sep 2026 records an EQ primary, an alternate observation, and no interruption.
+- Interruption from an observed non-EQ row only; an absent EQ row alone is an unexplained gap.
+- BE rows absent from the primary bars table.
+- Candidate spanning an interruption is `INTERRUPTED` with no outcome; no candidate opens during an open interruption.
+- Legacy ingest path cannot write to a migrated database (tested, not assumed).
+
+Status: design candidate. Not implemented as an EQ-only pipeline. Not authorised for the real database.

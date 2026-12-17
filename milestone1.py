@@ -375,43 +375,53 @@ def _open_conflicts(c, symbol, dates=None, fields=None):
 
 # ---------- gates ----------
 
+def _previous_session(trade_date, holidays):
+    a = dt.date.fromisoformat(trade_date) - dt.timedelta(days=1)
+    while not (_is_trading_day(a, holidays) and a.isoformat() not in M.SPECIAL_SESSIONS):
+        a -= dt.timedelta(days=1)
+    return a.isoformat()
+
+
 def daily_ratio_allowed(db_path, symbol, trade_date, window_sessions, measure="price_volume"):
-    """Allowed only if every expected NORMAL session in the window has a bar the ENGINE marks clean (load_bars
-    flags: valid OHLC, valid volume, no unexplained previous-close break), no series is unknown, no transition or
-    uncertain interval overlaps the window, and no open conflict affects this measure.
+    """Engine convention: the baseline is the `window_sessions` NORMAL sessions IMMEDIATELY BEFORE trade_date.
+    The measured session itself must also be a clean bar. Allowed only if every session in the baseline and the
+    measured session are present and clean by the engine's load_bars rules, no series is unknown, no transition or
+    uncertain interval overlaps the baseline, and no open conflict affects this measure.
     measure: 'price_volume' or 'delivery'. Series conflicts affect both."""
     if measure not in ("price_volume", "delivery"):
         raise ValueError(measure)
     holidays = _engine_holidays(db_path)
-    window = _window_sessions(trade_date, window_sessions, holidays)
-    lo, hi = window[0], window[-1]
     try:
         df = M.load_bars(symbol, trade_date, db_path)
     except ValueError:
         return False, "withheld: trade date has no stored bar"
     engine = {str(r["date"]): r for r in df.to_dict("records")}
+    if not bool(engine[trade_date]["clean"]):
+        return False, "withheld: measured session not clean by engine rules"
+    window = _window_sessions(_previous_session(trade_date, holidays), window_sessions, holidays)
+    lo, hi = window[0], window[-1]
     absent = [d for d in window if d not in engine]
     if absent:
-        return False, f"withheld: {len(absent)} expected session(s) missing from window"
+        return False, f"withheld: {len(absent)} expected session(s) missing from baseline"
     unclean = [d for d in window if not bool(engine[d]["clean"])]
     if unclean:
-        return False, f"withheld: {len(unclean)} session(s) not clean by engine rules in window"
+        return False, f"withheld: {len(unclean)} session(s) not clean by engine rules in baseline"
     with _conn(db_path) as c:
         bars = {r["date"]: dict(r) for r in c.execute(
             "SELECT date, series FROM bars WHERE symbol=? AND date BETWEEN ? AND ?", (symbol, lo, hi))}
         if any(bars[d]["series"] is None for d in window if d in bars):
-            return False, "withheld: series unknown for a session in window"
+            return False, "withheld: series unknown for a session in baseline"
         affecting = {SERIES_FIELD, "volume"} | (set(DELIVERY_FIELDS) if measure == "delivery" else
                                                  set(PRICE_VOLUME_FIELDS))
-        open_c = _open_conflicts(c, symbol, window, fields=affecting)
+        open_c = _open_conflicts(c, symbol, window + [trade_date], fields=affecting)
         if open_c:
             fields_hit = sorted({x["field"] for x in open_c})
-            return False, f"withheld: unresolved conflict in window ({', '.join(fields_hit)})"
+            return False, f"withheld: unresolved conflict in baseline or measured session ({', '.join(fields_hit)})"
         for t in _stored_transitions(c, symbol):
             if t["last_old_session"] < hi and t["first_new_session"] > lo:
                 if t["status"] == "uncertain":
-                    return False, "withheld: uncertain series transition overlaps window"
-                return False, "withheld: window spans series transition"
+                    return False, "withheld: uncertain series transition overlaps baseline"
+                return False, "withheld: baseline spans series transition"
     return True, "ok"
 
 def delivery_visible(db_path, symbol, trade_date):
