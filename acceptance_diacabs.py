@@ -3,7 +3,13 @@ The real database is not touched. Source: DIACABS_source_check.zip (64 daily fil
 import csv, glob, io, os, re, shutil, sqlite3, tempfile, zipfile
 import milestone1 as M
 
-ZIP = "/mnt/user-data/uploads/DIACABS_source_check.zip"
+import argparse, sys
+_ap = argparse.ArgumentParser(description="DIACABS acceptance on a working copy. Exit code 0 only if every check passes.")
+_ap.add_argument("--zip", default=os.environ.get("BARANALYSIS_SOURCE_ZIP", "DIACABS_source_check.zip"),
+                 help="ZIP of the 64 original daily files (or set BARANALYSIS_SOURCE_ZIP)")
+ZIP = _ap.parse_args().zip
+if not os.path.exists(ZIP):
+    sys.exit(f"source ZIP not found: {ZIP}")
 KEEP = {"DIACABS", "SBIN", "SFL"}
 tmp = tempfile.mkdtemp()
 legacy = os.path.join(tmp, "legacy.db")
@@ -78,4 +84,6 @@ passed = sum(1 for _, ok, _ in results if ok)
 for name, ok, detail in results:
     print(("PASS" if ok else "FAIL"), name, ("  [" + detail + "]") if detail and not ok else "")
 print(f"\n{passed}/{len(results)} checks passed")
+shutil.rmtree(tmp, ignore_errors=True) if passed == len(results) else None
+sys.exit(0 if passed == len(results) else 1)
 print("working copy:", work)

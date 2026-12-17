@@ -947,3 +947,32 @@ Limits, stated plainly:
 
 Remaining before the real database is considered: a dry run on a copy of `vsa.db`, reconciliation of the selected instruments against their source
 files, the owner's review of the working-copy result, and a separate decision to migrate. Calibration v2 is unchanged.
+
+## 25. First milestone: review gaps addressed (17 December 2026)
+
+The read-only review found gaps the prototype's tests did not exercise. Each was reproduced first with a targeted test (nine tests in
+`milestone1/test_milestone1_gaps.py`, nine failing on the prototype), then fixed in `milestone1/milestone1.py` (revision 2).
+
+Fixed:
+- Existing NULL-series rows are filled from a matching source row, with the fill recorded in `enrichment_log`. Known values are never overwritten.
+- Transitions are exact only between known-series observations with no missing expected session and no unknown-series bar between them.
+  Otherwise they are uncertain, with the basis recorded (`missing_sessions:n`, `unknown_series_sessions:n`).
+- The daily gate requires every expected session in the window to have a clean bar, and it withholds for any transition or uncertain
+  interval overlapping the window. Conflicts withhold only the measures they affect (series and volume affect both; delivery-only conflicts
+  affect only the delivery measure).
+- Delivery is withheld for a series or volume conflict, an invalid value, a partial placeholder pair, or an unknown series.
+- Lifecycle interruption tests overlap with the whole uncertain interval (last known old session, first known new session).
+- The raw placeholder token is stored beside the bar (`deliv_qty_token`, `deliv_pct_token`).
+- The DIACABS acceptance script takes its input from `--zip` or `BARANALYSIS_SOURCE_ZIP`, and exits 1 on any failed check. A forced failure
+  was run to confirm the exit code.
+
+Results: 23 of 23 unit tests pass (14 original, 9 gap tests). DIACABS acceptance: 21 of 21 checks pass on the working copy.
+
+Still not done, and stated as limits:
+- The lifecycle gate is not connected to the state engine's replay. It is a function, not yet an integrated behaviour.
+- Identity is symbol-level. ISIN verification is not implemented, so an exact transition is exact at symbol level only.
+- Migration failure is not injected into a migration step.
+- The legacy `app.py` ingest path is read, not executed, and remains separate.
+- The real `vsa.db` has not been exercised. A dry run needs a copy of that database.
+
+No change has been made to the real database or to the repository.
