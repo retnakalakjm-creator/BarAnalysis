@@ -1,0 +1,139 @@
+# BarAnalysis Operational Design, Revision 3.11 (Focused, EQ-Only Primary Scope)
+
+Status: **for review. Not authorised for the real database.** Supersedes revision 3.10 where they differ.
+Scope: first milestone. Changes the primary analysis scope from "all observed series" to "EQ primary, with recorded interruptions".
+
+## 1. Scope
+
+- The primary analysis history contains **EQ rows only**.
+- Non-EQ observations are not written to the primary bars table. They are used only to record **interruptions**, and the original source files are retained.
+- PGINVIT and other IV or non-equity instruments remain outside this scope. IV support is a separate future decision.
+- A stock's Market Story **pauses** while it trades under another series. The pause is shown, not hidden or bridged.
+
+## 2. Interruptions
+
+An **interruption** is recorded only when a source file establishes that the security traded under a non-EQ series on the session in question.
+
+`series_interruptions` (new):
+
+| Column | Meaning |
+|---|---|
+| `symbol` | Instrument symbol (identity is symbol-level; see section 9) |
+| `observed_series` | Non-EQ series observed in the source (for example BE) |
+| `first_non_eq_session` | First session the source shows under the non-EQ series |
+| `last_eq_before` | Last EQ session before the interruption, if stored |
+| `first_eq_after` | First EQ session after the interruption, NULL while open |
+| `cause` | `observed_non_eq_series:<series>` |
+| `source_run_id` | The ingest run that showed the observation |
+| `status` | `open` (no EQ resumption yet) or `closed` |
+
+An interruption is **not** a holiday, a suspension, or missing data. The story reports only what the source shows.
+
+### 2.1 Interruption versus missing data
+
+| Observation | Classification |
+|---|---|
+| Source shows a non-EQ series for the session | Interruption (`observed_non_eq_series:<series>`) |
+| No EQ row, and no non-EQ row, for an expected session | **Unexplained gap.** Cause unknown. Could be a source gap, suspension, no-trade session or identity issue. |
+| No EQ row, but a non-EQ row exists | Interruption, and the cause is still the observed series. |
+
+An absent EQ row alone never creates an interruption. Unexplained gaps withhold every dependent output, as they do now.
+
+## 3. Baselines after interruption
+
+- Pre-interruption EQ history is kept for context only.
+- Comparable baselines **restart when EQ resumes** (`first_eq_after`). No baseline, ratio or percentile may span an interruption.
+- Before comparing a metric in the new period, that metric's normal amount of valid post-return history must be present:
+  - daily ratios: 20 clean EQ sessions after resumption;
+  - weekly ratios: 20 complete EQ weeks after resumption;
+  - 250-session percentiles: the existing coverage rule, within post-return history;
+  - beta: the existing minimum of 20 valid pairs, within post-return history.
+- Until then, the metric is withheld with the reason `post_interruption_history_insufficient`.
+
+## 4. Lifecycle
+
+- A candidate whose tracking spans an interruption receives the terminal status **`INTERRUPTED`**. It keeps its earlier history, and it has **no confirmed or failed outcome**, because the unseen non-EQ trading is not evidence.
+- No candidate opens while an interruption is open.
+- Replay applies an interruption only when the observation that established it is on or before the replay's `as_of` date (implemented in revision 3.11; section 8).
+
+## 5. Unknown series
+
+- Rows whose series is unknown **remain unknown**. Their series is not inferred.
+- A NULL series is **not** treated as EQ. Such rows are excluded from the EQ primary analysis until their provenance is established.
+
+### 5.1 Provenance evidence (checked on the working copy)
+
+- The legacy database contains **88 ETF-like symbols (3,943 rows)**, for example `BANKBEES`, `AUTOBEES` and `BANKBETF`. The legacy import path excludes ETF-like names by its `is_equity` rule.
+- Those rows therefore did not all come through that path, or the rule was not applied uniformly. The legacy rows cannot be shown to share one origin.
+- **Decision:** no bulk EQ backfill. Rows are backfilled only with per-row evidence, labelled `inferred_from_ingest_filter` or `source_file`. Other rows stay unknown.
+
+## 6. Same-day alternate series records
+
+- Where one symbol has more than one series record on one session (the IIFL 16 September 2026 case, with EQ and T0), the EQ record is the **primary** bar.
+- The other record is preserved as a **same-day alternate observation** in a separate table. It is not merged into the bar.
+- The session is **under review**. Dependent outputs for that symbol and session are withheld until the primary series is decided, from the source and the intended analysis. Revising the key is a separate decision.
+
+`same_day_alternate_observations` (new): `symbol`, `date`, `series`, `source_run_id`, raw values and tokens, `status` (`under_review`).
+
+## 7. Application path
+
+- The migrated database must be written **only** by the milestone ingestion module.
+- The legacy `app.py` ingest must not run against either the migrated or the unmigrated database until it is replaced or verified:
+  - on the unmigrated database it overwrites stored values (`ON CONFLICT ... DO UPDATE`);
+  - on the migrated database a positional insert should fail, which must be tested rather than assumed.
+- The operational workflow will state which ingestion path is used, and the test set includes a check that the legacy path cannot write to a migrated database.
+
+## 8. As-of rule (implemented)
+
+- Interruptions and series boundaries are applied to a replay only when they are known by its `as_of`, meaning the observation that revealed them is on or before `as_of`.
+- Tests: a boundary revealed after `as_of` does not change an earlier replay; a boundary revealed before `as_of` applies.
+- Limit: the as-of rule uses data dates. Ingestion-time look-ahead, where a series value is filled after the fact, is not yet covered. Recording an import timestamp per source row would close that gap; it is listed as an open item.
+
+## 9. Identity and instrument class
+
+- `series == "EQ"` is a useful filter. It is **not** proof of instrument class or of a complete security identity.
+- Identity is symbol-level in this milestone. Ticker changes and the ISIN link are not verified. The limit is surfaced in any story where it matters.
+- Instrument class is not inferred from the series field.
+
+## 10. Rules versions
+
+- Stored `state_events_v3` and `outcome_ledger_v2` rows carry rules version **3e**.
+- Replays under the current rules carry **3g**.
+- The two are kept separate. Replayed history is not treated as equivalent to stored history until a comparison has been reviewed.
+- Stories and reports state the rules version that produced them.
+
+## 11. DIACABS acceptance (replaces revision 3.10, section 8)
+
+| Check | Expected result |
+|---|---|
+| 3 August 2026 | EQ row present in the primary bars |
+| 4 August 2026 | Source shows BE. Interruption recorded: `observed_non_eq_series:BE`, `first_non_eq_session` 4 Aug, `last_eq_before` 3 Aug |
+| 4 Aug to 2 Nov 2026 | The 62 BE sessions are **not** in the primary bars. They are recognised as the interruption. |
+| Interruption status | `open` until 3 November |
+| 3 November 2026 | EQ row present. Interruption closed: `first_eq_after` 3 Nov |
+| Baselines across the interruption | None. No daily ratio, weekly ratio, percentile or beta spans 3 Aug to 3 Nov. |
+| Post-resumption baseline | A daily ratio becomes eligible only after 20 clean EQ sessions after 3 Nov. The first eligible date is recorded, not assumed. |
+| Story | Shows the interruption, its observed series, and the resumption. Does not describe it as a holiday. |
+| Lifecycle | Any candidate spanning 4 Aug to 2 Nov carries `INTERRUPTED`, with no outcome. |
+| 11 September 2026 | DIACABS has no EQ row that day (BE), so the Delivery quarantine does not apply to DIACABS. The quarantine still applies to every affected EQ observation that day. |
+| Limits | Identity is symbol-level. The 3 Nov EQ resumption is established from the source file, not from a circular. |
+
+## 12. Open decisions and tests
+
+Owner decisions:
+1. Accept EQ-only as the primary scope, including the pause in Market Stories.
+2. Accept the rule that an absent EQ row alone is an unexplained gap, not an interruption.
+3. Decide the IIFL primary series, or a revised key, after reviewing the source and intended analysis.
+4. Decide how the legacy `app.py` ingest path is retired or constrained.
+
+Tests to add before the dry run is repeated:
+- interruption recorded from a non-EQ observation, and not from an absent EQ row;
+- BE rows not written to the primary bars table;
+- baseline restarts after `first_eq_after`, with the first eligible date computed;
+- candidate spanning an interruption gets `INTERRUPTED`, with no outcome;
+- no candidate opens during an open interruption;
+- same-day alternate observation preserved, not merged, and the session withheld;
+- legacy ingest path cannot write to a migrated database (tested, not assumed);
+- as-of rule for interruptions (already implemented).
+
+Not done: no real-database change, no migration, no repository change beyond the outputs listed.

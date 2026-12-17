@@ -249,13 +249,14 @@ def _expire_if_due(cand, d, day, symbol, events, material):
         events.append(_event(symbol, cand, day, EXPIRED, d, "age limit reached"))
 
 
-def _series_boundaries(db, symbol):
-    """Series boundaries from the milestone series_transitions table. Absent table or no rows: no boundaries,
-    so databases without the table replay exactly as before."""
+def _series_boundaries(db, symbol, as_of):
+    """Series boundaries known as of `as_of`. A boundary is revealed by its first new-series observation, so it is
+    used only when that observation is on or before as_of. Later boundaries must not affect an earlier replay.
+    Absent table or no rows: no boundaries, so databases without the table replay exactly as before."""
     with sqlite3.connect(db) as c:
         try:
             rows = c.execute("SELECT last_old_session, first_new_session, status FROM series_transitions "
-                             "WHERE symbol=?", (symbol,)).fetchall()
+                             "WHERE symbol=? AND first_new_session<=?", (symbol, as_of)).fetchall()
         except sqlite3.OperationalError:
             return []
     return [{"lo": r[0], "hi": r[1], "status": r[2]} for r in rows]
@@ -268,7 +269,7 @@ def replay(db, symbol, as_of):
     with sqlite3.connect(db) as c:
         days = [r[0] for r in c.execute(
             "SELECT date FROM bars WHERE symbol=? AND date<=? ORDER BY date", (symbol, as_of))]
-    boundaries = _series_boundaries(db, symbol)
+    boundaries = _series_boundaries(db, symbol, as_of)
     candidates, events = [], []
     for day in days:
         d = M.compute_layer1(symbol, day, db=db)["daily"]

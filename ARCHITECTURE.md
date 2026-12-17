@@ -1019,3 +1019,19 @@ the current rules version (3g), while the stored events are 3e; they are not rec
 remains separate.
 
 Not done: the real vsa.db has not been migrated, and no repository change beyond the outputs listed has been made.
+
+## 27. EQ-only primary scope and as-of replay (17 December 2026)
+
+Replay look-ahead fixed: `state_engine.py` applies a series boundary only when its first new-series observation is on or before the replay's
+`as_of` date. Tests show that a later boundary does not change an earlier replay, and an earlier-revealed boundary applies. Lifecycle, milestone 4
+and state engine tests pass (41).
+
+Scope change (proposed, in `OPERATIONAL_DESIGN_REV3_11.md`): the primary analysis is EQ-only. Non-EQ observations are not written to bars; they are
+recorded as interruptions, which are shown in stories, baselines restart after EQ resumes, and candidates spanning them are INTERRUPTED with no outcome.
+DIACABS acceptance is rewritten accordingly: the 62 BE sessions are recognised as an interruption, not imported.
+
+Provenance check: the legacy database contains 88 ETF-like symbols (3,943 rows) that the legacy `is_equity` import rule would have excluded. Legacy
+rows therefore cannot be shown to share one origin. No bulk EQ backfill is justified; backfill only per-row evidence.
+
+Open: owner acceptance of EQ-only scope; IIFL primary series or key; retirement or constraint of the legacy `app.py` ingest path; per-row import
+timestamps to close ingestion-time look-ahead. The real database remains unchanged. Revision 3.10 remains the record of the earlier scope.
