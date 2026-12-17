@@ -923,3 +923,27 @@ unresolved transition, and a copy-based migration that recovers by restoring an 
 signing and advanced correction machinery are deferred. The narrowed set is 14 tests (revision 3.10 adds test 14, unknown series), against the 77 earlier specifications. Revision 3.10 quarantines the 11 September Delivery issue by trade date, makes unresolved conflicts block dependent outputs, excludes single-series transition weeks from baselines, and limits the meaning of "exact".
 
 Status: for review. Implementation is not authorised. No code or database change has been made. Calibration v2 is unchanged.
+
+## 24. First milestone: implementation on a working copy (17 December 2026)
+
+Implementation was authorised. It followed test-first: the 14 tests in `milestone1/test_milestone1.py` were written against a skeleton
+module and shown to fail before any implementation (14 errors). Then `milestone1/milestone1.py` was implemented.
+
+Results:
+- Unit tests: 14 of 14 pass (`milestone1/test_milestone1.py`).
+- DIACABS acceptance: 21 of 21 checks pass on a working copy built from the 64 supplied source files, filtered to DIACABS and two control
+  stocks (SBIN, SFL) (`milestone1/acceptance_diacabs.py`). The real database was not touched.
+- Two acceptance expectations that were first written incorrectly were corrected: the 10 August week is an ordinary BE week, since the transition
+  was on 4 August, and the 2 November week is the mixed transition week. The code was right in both cases.
+- One failing check and one always-true check were found in the acceptance script and corrected before the run was counted.
+
+Limits, stated plainly:
+- Test 11 is verified at the gate level (`candidate_outcome_status`). It is not yet integrated into the state engine's replay.
+- Test 12 verifies that a discarded working copy leaves the backup unchanged and that a fresh copy restores. It does not run a failing migration step.
+- The legacy `app.py` `ingest()` was read, not executed. Reading shows two defects: an `ON CONFLICT ... DO UPDATE` that silently overwrites stored
+  prices and volume, and a `COALESCE` that keeps an old Delivery value when a new one is a placeholder. The new module does neither.
+- The milestone module does not yet apply the file-level 1% and 500-row checks, which remain deferred by design.
+- Nothing has been run on the real `vsa.db`. A dry run needs a copy of that database, which has not been supplied.
+
+Remaining before the real database is considered: a dry run on a copy of `vsa.db`, reconciliation of the selected instruments against their source
+files, the owner's review of the working-copy result, and a separate decision to migrate. Calibration v2 is unchanged.
