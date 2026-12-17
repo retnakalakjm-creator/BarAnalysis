@@ -205,9 +205,9 @@ transition and series, volume or price conflicts. Delivery withholds additionall
 - the measured pair not `ok` (placeholder, partial, invalid);
 - any active Delivery quarantine in the window or measured session, and any Delivery-field conflict there. These are **integrity** problems: any such session
   withholds the Delivery result with reason `delivery integrity withheld`;
-- ordinary Delivery unavailability under the **16-of-20 rule**, applied over the population that is not integrity-withheld: required = ceil(0.8 × (20 − k)),
-  where k is the number of integrity-withheld sessions in the window. With k = 0 this is the existing 16 of 20, and it is reported as
-  `delivery_baseline_insufficient`. With k = N the rule is not applicable and is reported as such.
+- ordinary Delivery unavailability under the **16-of-20 rule**, computed only when no integrity problem is open in the window. If a Delivery session in
+  the window is quarantined or in conflict, the ratio is withheld with reason `delivery integrity withheld` and ordinary coverage is **not computed**. It
+  is calculated only after the quarantine is resolved or the session leaves the window. The integrity reason never reduces the ordinary threshold.
 
 The coverage rule that governs ordinary Delivery is therefore the 16-of-20 rule over non-integrity sessions. Integrity problems are a separate reason and
 never change the price or volume result.
@@ -215,3 +215,27 @@ never change the price or volume result.
 Tests (test_gate_c.py, 9 tests, each checks the reason): clean but non-normal measured session; non-normal bar in span visible and unused; non-normal measured bar
 withheld; all-BE window withheld under EQ scope; same-series allowed when no scope is set; placeholder measured Delivery; invalid measured Delivery; prior session
 under quarantine; 16-of-20 boundary (15 usable withheld, 16 allowed).
+
+### 13.7 Delivery dependencies, fail-closed validity, later conflicts and display (rev 3.11, gate v4)
+
+**Dependencies, explicit.** The Delivery verdict depends on: a normal measured and baseline session, known compatible series, valid positive traded volume,
+no series or volume conflict, no transition, complete baseline bars, a valid measured Delivery pair, and no open integrity problem. It does **not** depend on
+the OHLC `clean` flag, because the Delivery ratio uses Delivery quantity and traded quantity. A price-only defect therefore never withholds Delivery, and a
+Delivery-only defect never withholds price or volume. A volume or series conflict withholds both.
+
+**Explicit baseline session type.** Each selected baseline bar's engine `session_type` is checked, not only the measured bar's. A baseline bar classified
+non-normal withholds both verdicts, with reason "baseline bar <date> classified <type> by engine".
+
+**Fail closed.** Delivery is usable only with status `ok` and a finite, non-negative quantity and percentage, percentage no greater than 100, a positive
+traded quantity, and quantity not above traded quantity. Any other status is unrecognised; an `ok` status with failing values is invalid. Neither is shown.
+
+**Later delivery disagreement.** The importer compares `deliv_qty` and `deliv_pct` independently. A later placeholder or invalid value never erases a stored
+numeric value: it is recorded as a conflict and the earlier value is kept for review. A later Delivery-status disagreement is also a conflict. Display is
+withheld while the conflict is open, with the reader wording "Delivery is under review: source records disagree."
+
+**Display versus rolling use.** Showing one valid Delivery observation is decided by `delivery_visible`, which ignores OHLC validity. Using Delivery in a rolling
+ratio is decided by `gate_daily`, which applies the baseline and coverage rules. The two decisions are separate.
+
+**Tests (test_gate_v4.py).** Baseline bar classified non-normal by the engine; OHLC defect withholds price only; volume conflict and series conflict withhold both;
+numeric followed by placeholder keeps the values and withholds display; changed quantity with unchanged percentage is a conflict and withholds; unrecognised status
+withheld; `ok` with negative or non-finite fields withheld; display available while rolling follows the gate.

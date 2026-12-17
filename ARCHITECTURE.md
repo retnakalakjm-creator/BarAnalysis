@@ -1065,3 +1065,15 @@ separately and never withhold price or volume. Nine focused tests check the reas
 clean copy of the outputs folder.
 
 Finding for the owner: under this reading, 3 December 2026 is still withheld, but only for unknown series. The 8 Nov Muhurat is an observation, not a blocker.
+
+## 31. Gate v4: Delivery dependencies, fail-closed validity and later conflicts (17 December 2026)
+
+The gate checks each selected baseline bar's engine session type explicitly. The Delivery verdict's dependencies are stated: normal sessions, known compatible
+series, valid volume, no series or volume conflict, complete baseline, valid measured Delivery pair, and no open integrity problem, and not the OHLC clean flag.
+Integrity withholds the ratio and suppresses the ordinary coverage calculation; coverage is computed only when no integrity problem is open. Delivery is fail closed:
+an unrecognised status, or `ok` with invalid numbers, is not shown. The importer compares Delivery fields independently, so a later placeholder or invalid value is a
+recorded conflict and never erases a stored numeric value. Display uses the agreed reader wording and ignores OHLC validity.
+
+Verification: 52 gate and importer tests pass, and 103 milestone, gate, lifecycle and engine tests pass from a clean copy of the outputs folder. The DIACABS acceptance
+passes 21 of 21. The 3 December check still withholds for unknown series. These are the author's results; this round was executed locally, and the commit should be
+regenerated from `outputs/milestone1/`. The EQ primary-scope default and the EQ-only ingestion remain future work.
