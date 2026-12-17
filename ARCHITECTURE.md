@@ -916,10 +916,10 @@ decisions in section 21.7. No code or database change has been made.
 
 ## 23. Operational design, revision 3.9: first milestone (17 December 2026)
 
-`OPERATIONAL_DESIGN_REV3_9.md` now governs the first implementation milestone. It is deliberately narrower than the revision 3 series
+`OPERATIONAL_DESIGN_REV3_9.md` (now revision 3.10) governs the first implementation milestone. It is deliberately narrower than the revision 3 series
 documents. It covers series-aware ingestion, uncertain and exact transitions, conflicts recorded without overwrite, Delivery handled as
 missing (never zero), a quarantine for the known 11 September 2026 Delivery issue, lifecycle outcomes that are unavailable across an
 unresolved transition, and a copy-based migration that recovers by restoring an untouched backup. Hash chains, manifests, external
-signing and advanced correction machinery are deferred. The narrowed set is 13 tests, against the 77 earlier specifications.
+signing and advanced correction machinery are deferred. The narrowed set is 14 tests (revision 3.10 adds test 14, unknown series), against the 77 earlier specifications. Revision 3.10 quarantines the 11 September Delivery issue by trade date, makes unresolved conflicts block dependent outputs, excludes single-series transition weeks from baselines, and limits the meaning of "exact".
 
 Status: for review. Implementation is not authorised. No code or database change has been made. Calibration v2 is unchanged.
