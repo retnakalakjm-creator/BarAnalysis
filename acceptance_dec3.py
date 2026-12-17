@@ -30,10 +30,22 @@ present = [d for d in base if d in eng]
 checks.append(("20 baseline sessions present", len(present) == 20, f"{len(present)}/20"))
 clean = [d for d in base if d in eng and bool(eng[d]["clean"])]
 checks.append(("20 baseline sessions clean (engine rules)", len(clean) == 20, f"{len(clean)}/20"))
-known = [d for d in base if c.execute("SELECT series FROM bars WHERE symbol='DIACABS' AND date=?", (d,)).fetchone()[0] is not None]
-checks.append(("20 baseline sessions of known series", len(known) == 20, f"{len(known)}/20"))
-checks.append(("baseline all EQ", all(c.execute("SELECT series FROM bars WHERE symbol='DIACABS' AND date=?", (d,)).fetchone()[0] == "EQ"
-                                       for d in known) and len(known) == 20, ""))
+def series_of(d):
+    row = c.execute("SELECT series FROM bars WHERE symbol='DIACABS' AND date=?", (d,)).fetchone()
+    if row is None:
+        return "MISSING_BAR"          # reported explicitly, never an exception
+    return row[0]                      # may be None (unknown series)
+
+series = {d: series_of(d) for d in base}
+missing = [d for d in base if series[d] == "MISSING_BAR"]
+if missing:
+    checks.append(("required baseline bars present (named)", False, "missing: " + ", ".join(missing)))
+known = [d for d in base if series[d] not in (None, "MISSING_BAR")]
+checks.append(("20 baseline sessions of known series", len(known) == 20, f"{len(known)}/20 known"))
+unknown = [d for d in base if series[d] is None]
+if unknown:
+    checks.append(("baseline series unknown (named)", False, f"unknown: {len(unknown)} session(s), first {unknown[0]}"))
+checks.append(("baseline all EQ", len(known) == 20 and all(series[d] == "EQ" for d in known), ""))
 ok, reason = M.daily_ratio_allowed(W, "DIACABS", measured, 20)
 checks.append((f"gate allows {measured}", ok, reason))
 
