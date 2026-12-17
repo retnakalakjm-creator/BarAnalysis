@@ -382,54 +382,160 @@ def _previous_session(trade_date, holidays):
     return a.isoformat()
 
 
-def daily_ratio_allowed(db_path, symbol, trade_date, window_sessions, measure="price_volume"):
-    """Engine convention: the baseline is the `window_sessions` NORMAL sessions IMMEDIATELY BEFORE trade_date.
-    The measured session itself must also be a clean bar. Allowed only if every session in the baseline and the
-    measured session are present and clean by the engine's load_bars rules, no series is unknown, no transition or
-    uncertain interval overlaps the baseline, and no open conflict affects this measure.
-    measure: 'price_volume' or 'delivery'. Series conflicts affect both."""
-    if measure not in ("price_volume", "delivery"):
-        raise ValueError(measure)
+PRICE_VOLUME_REASON_FIELDS = {SERIES_FIELD, "volume"} | set(PRICE_VOLUME_FIELDS)
+DELIVERY_REASON_FIELDS = {SERIES_FIELD, "volume"} | set(DELIVERY_FIELDS)
+ORDINARY_COVERAGE = 0.8   # 16 of 20 and 80% of 250, as in the engine's existing rules
+
+
+def _delivery_status_reason(status):
+    if status is None:
+        return "measured Delivery missing"
+    if status == "placeholder":
+        return "measured Delivery not reported in source"
+    if status == "partial_placeholder":
+        return "measured Delivery pair incomplete in source"
+    if status.startswith("invalid"):
+        return f"measured Delivery invalid ({status})"
+    return None
+
+
+def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=None):
+    """Structured daily gate. Price/volume and Delivery get separate verdicts.
+    Session type: the measured bar and every bar in the baseline span must be the engine's 'normal' sessions.
+    Series: measured and baseline must share a known series; require_series (future EQ-only path) also fixes it.
+    Price/volume withholds for missing, unclean, non-normal, unknown-series, transition and series/volume/price
+    conflicts. Delivery additionally withholds for: its own measured pair not 'ok', quarantine or delivery-field
+    conflicts in the window (integrity: any such session withholds the delivery result), and ordinary Delivery
+    unavailability under the 16-of-20 rule computed over the population that is not integrity-withheld.
+    An integrity problem never withholds the price/volume verdict."""
     holidays = _engine_holidays(db_path)
+    pv, dl = [], []
+    res = {"trade_date": trade_date,
+           "observations": [],
+           "price_volume": {"allowed": False, "reasons": pv},
+           "delivery": {"allowed": False, "reasons": dl, "integrity_sessions": [], "ordinary_population": None,
+                        "usable": None, "required_usable": None}}
     try:
         df = M.load_bars(symbol, trade_date, db_path)
     except ValueError:
-        return False, "withheld: trade date has no stored bar"
+        pv.append("withheld: trade date has no stored bar")
+        dl.append("withheld: trade date has no stored bar")
+        return res
     engine = {str(r["date"]): r for r in df.to_dict("records")}
-    if not bool(engine[trade_date]["clean"]):
-        return False, "withheld: measured session not clean by engine rules"
+    measured = engine[trade_date]
     window = _window_sessions(_previous_session(trade_date, holidays), window_sessions, holidays)
-    lo, hi = window[0], window[-1]
+    lo = window[0]
+    hi = trade_date
+
+    # session type (measured and every stored bar in the baseline span)
+    if measured["session_type"] != "normal":
+        msg = f"measured session is {measured['session_type']}, not an ordinary session"
+        pv.append(msg); dl.append(msg)
+    if not bool(measured["clean"]):
+        pv.append("withheld: measured session not clean by engine rules")
+        dl.append("withheld: measured session not clean by engine rules")
+    # Non-normal bars inside the span but outside the ordinary baseline set are kept VISIBLE as observations.
+    # They do not withhold: the baseline is the normal sessions only (the engine excludes special sessions from
+    # baselines), so they are not used. A non-normal bar that IS used would have to be in the baseline set, and
+    # that set contains normal sessions only by construction; the measured bar is checked above.
+    for d, r in sorted(engine.items()):
+        if lo <= d < hi and r["session_type"] != "normal":
+            res["observations"].append(f"{d}: {r['session_type']} session in span, not used in the ordinary baseline")
+
     absent = [d for d in window if d not in engine]
     if absent:
-        return False, f"withheld: {len(absent)} expected session(s) missing from baseline"
-    unclean = [d for d in window if not bool(engine[d]["clean"])]
+        msg = f"withheld: {len(absent)} expected session(s) missing from baseline"
+        pv.append(msg); dl.append(msg)
+    unclean = [d for d in window if d in engine and not bool(engine[d]["clean"])]
     if unclean:
-        return False, f"withheld: {len(unclean)} session(s) not clean by engine rules in baseline"
+        msg = f"withheld: {len(unclean)} session(s) not clean by engine rules in baseline"
+        pv.append(msg); dl.append(msg)
+
     with _conn(db_path) as c:
-        bars = {r["date"]: dict(r) for r in c.execute(
-            "SELECT date, series FROM bars WHERE symbol=? AND date BETWEEN ? AND ?", (symbol, lo, trade_date))}
-        measured_series = bars[trade_date]["series"]
-        if measured_series is None:
-            return False, "withheld: series unknown for the measured session"
-        if any(bars[d]["series"] is None for d in window if d in bars):
-            return False, "withheld: series unknown for a session in baseline"
-        if any(bars[d]["series"] != measured_series for d in window if d in bars):
-            return False, "withheld: baseline series differs from the measured session (series transition)"
-        affecting = {SERIES_FIELD, "volume"} | (set(DELIVERY_FIELDS) if measure == "delivery" else
-                                                 set(PRICE_VOLUME_FIELDS))
-        open_c = _open_conflicts(c, symbol, window + [trade_date], fields=affecting)
-        if open_c:
-            fields_hit = sorted({x["field"] for x in open_c})
-            return False, f"withheld: unresolved conflict in baseline or measured session ({', '.join(fields_hit)})"
-        # a transition overlaps the span from the first baseline session to the measured session, inclusive of the
-        # measured day: a boundary that begins ON the measured session still counts
+        rows = {r["date"]: dict(r) for r in c.execute(
+            "SELECT date, series, delivery_status FROM bars WHERE symbol=? AND date BETWEEN ? AND ?",
+            (symbol, lo, trade_date))}
+        mseries = rows[trade_date]["series"]
+        if mseries is None:
+            msg = "withheld: series unknown for the measured session"
+            pv.append(msg); dl.append(msg)
+        if any(rows[d]["series"] is None for d in window if d in rows):
+            msg = "withheld: series unknown for a session in baseline"
+            pv.append(msg); dl.append(msg)
+        if mseries is not None and any(rows[d]["series"] not in (None, mseries) for d in window if d in rows):
+            msg = "withheld: baseline series differs from the measured session (series transition)"
+            pv.append(msg); dl.append(msg)
+        if require_series is not None and mseries is not None and mseries != require_series:
+            msg = f"withheld: primary scope requires series {require_series}, measured session is {mseries}"
+            pv.append(msg); dl.append(msg)
+        if require_series is not None and any(rows[d]["series"] not in (None, require_series)
+                                              for d in window if d in rows):
+            msg = f"withheld: primary scope requires series {require_series} in baseline"
+            pv.append(msg); dl.append(msg)
+
+        span = window + [trade_date]
+        conflicts = _open_conflicts(c, symbol, span)
+        pv_hit = sorted({x["field"] for x in conflicts if x["field"] in PRICE_VOLUME_REASON_FIELDS})
+        dl_hit = sorted({x["field"] for x in conflicts if x["field"] in DELIVERY_REASON_FIELDS})
+        if pv_hit:
+            msg = f"withheld: unresolved conflict in baseline or measured session ({', '.join(pv_hit)})"
+            pv.append(msg)
+        if dl_hit:
+            dl.append(f"delivery integrity withheld: unresolved conflict in window ({', '.join(dl_hit)})")
+            res["delivery"]["integrity_sessions"] += sorted({x["date"] for x in conflicts
+                                                             if x["field"] in DELIVERY_REASON_FIELDS})
         for t in _stored_transitions(c, symbol):
             if t["last_old_session"] < trade_date and t["first_new_session"] > lo:
-                if t["status"] == "uncertain":
-                    return False, "withheld: uncertain series transition overlaps baseline or measured session"
-                return False, "withheld: series transition within baseline or measured session"
-    return True, "ok"
+                msg = ("withheld: uncertain series transition overlaps baseline or measured session"
+                       if t["status"] == "uncertain"
+                       else "withheld: series transition within baseline or measured session")
+                pv.append(msg); dl.append(msg)
+
+        # Delivery: the measured pair must itself be valid
+        st = rows.get(trade_date, {}).get("delivery_status")
+        dmsg = _delivery_status_reason(st)
+        if dmsg:
+            dl.append("delivery not shown: " + dmsg)
+        # Quarantine: any active delivery quarantine in the window or measured session is an integrity problem
+        q_dates = {r["trade_date"] for r in c.execute(
+            "SELECT trade_date FROM quarantine WHERE field_group='delivery' AND status='active' "
+            "AND trade_date BETWEEN ? AND ?", (lo, trade_date))}
+        q_hit = [d for d in span if d in q_dates]
+        if q_hit:
+            dl.append(f"delivery integrity withheld: quarantined session(s) {', '.join(q_hit)}")
+            res["delivery"]["integrity_sessions"] += q_hit
+
+    integrity = sorted(set(res["delivery"]["integrity_sessions"]))
+    res["delivery"]["integrity_sessions"] = integrity
+    k = len([d for d in integrity if d in window])
+    if k:
+        dl.append("delivery_integrity_withheld: %d session(s) in baseline window" % k)
+    population = window_sessions - k
+    res["delivery"]["ordinary_population"] = population
+    if population > 0:
+        required = math.ceil(ORDINARY_COVERAGE * population)
+        usable = len([d for d in window if d not in integrity and d in rows
+                      and rows[d].get("delivery_status") == "ok"])
+        res["delivery"]["usable"] = usable
+        res["delivery"]["required_usable"] = required
+        if usable < required:
+            dl.append(f"delivery_baseline_insufficient: {usable} usable of {required} required")
+    else:
+        dl.append("ordinary delivery coverage not applicable: every baseline session is integrity-withheld")
+
+    res["price_volume"]["allowed"] = not pv
+    res["delivery"]["allowed"] = not dl and dmsg is None
+    return res
+
+
+def daily_ratio_allowed(db_path, symbol, trade_date, window_sessions, measure="price_volume", require_series=None):
+    """Compatibility wrapper over gate_daily. Returns (allowed, reason)."""
+    if measure not in ("price_volume", "delivery"):
+        raise ValueError(measure)
+    res = gate_daily(db_path, symbol, trade_date, window_sessions, require_series)[measure]
+    if res["allowed"]:
+        return True, "ok"
+    return False, "; ".join(res["reasons"]) or "withheld"
 
 def delivery_visible(db_path, symbol, trade_date):
     with _conn(db_path) as c:

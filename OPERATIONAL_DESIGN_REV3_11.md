@@ -189,3 +189,29 @@ Status: design candidate. Not implemented as an EQ-only pipeline. Not authorised
 - Commit note: the commit reviewed earlier did not contain the corrected test files. The reviewable files are in `outputs/milestone1/`:
   `milestone1.py`, `test_milestone1.py`, `test_milestone1_gaps.py`, `test_milestone1_rev3.py`, `test_gate_boundary.py`, `test_lifecycle_replay.py`,
   `acceptance_diacabs.py`, `acceptance_dec3.py`, `validate_working.py`; plus `state_engine.py` and `metrics_v2.py` in `outputs/`.
+
+### 13.6 Session type, primary-scope and Delivery rules (rev 3.11, structured gate)
+
+**A. Session type.** The measured bar must be the engine's `normal` session. Every bar used in the ordinary baseline must be `normal`. A special or unresolved
+bar that is not used in the baseline (for example 8 Nov 2026, Muhurat, inside the 3 Nov to 2 Dec span) is **kept visible as an observation** and does not withhold
+the ordinary ratio. A non-normal measured session withholds the ordinary ratio with reason "measured session is <type>, not an ordinary session".
+
+**B. EQ primary scope (future, with the EQ-only implementation).** The measured bar and every baseline bar must be EQ. Same-series matching alone is not
+enough: an entirely BE window would otherwise pass. The gate supports `require_series`; the EQ-only pipeline will set it. Until then the parameter defaults to
+no enforcement, and a test documents the current behaviour.
+
+**C. Delivery, independent of OHLCV.** The gate returns separate verdicts. Price/volume withholds for session type, missing, unclean, unknown-series,
+transition and series, volume or price conflicts. Delivery withholds additionally for:
+- the measured pair not `ok` (placeholder, partial, invalid);
+- any active Delivery quarantine in the window or measured session, and any Delivery-field conflict there. These are **integrity** problems: any such session
+  withholds the Delivery result with reason `delivery integrity withheld`;
+- ordinary Delivery unavailability under the **16-of-20 rule**, applied over the population that is not integrity-withheld: required = ceil(0.8 × (20 − k)),
+  where k is the number of integrity-withheld sessions in the window. With k = 0 this is the existing 16 of 20, and it is reported as
+  `delivery_baseline_insufficient`. With k = N the rule is not applicable and is reported as such.
+
+The coverage rule that governs ordinary Delivery is therefore the 16-of-20 rule over non-integrity sessions. Integrity problems are a separate reason and
+never change the price or volume result.
+
+Tests (test_gate_c.py, 9 tests, each checks the reason): clean but non-normal measured session; non-normal bar in span visible and unused; non-normal measured bar
+withheld; all-BE window withheld under EQ scope; same-series allowed when no scope is set; placeholder measured Delivery; invalid measured Delivery; prior session
+under quarantine; 16-of-20 boundary (15 usable withheld, 16 allowed).

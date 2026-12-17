@@ -1055,3 +1055,13 @@ clean copy of the outputs folder.
 
 For DIACABS, the 3 December 2026 first ratio is conditional: 20 baseline sessions are present and clean, but only 3 November has known series. Acceptance
 (`acceptance_dec3.py`) fails until source evidence for 4 Nov to 2 Dec is supplied. No real-database change has been made.
+
+## 30. Session type, EQ scope and Delivery as independent verdicts (17 December 2026)
+
+The daily gate now returns separate price/volume and Delivery verdicts with reasons, plus observations. Session type: the measured bar and the ordinary
+baseline must be normal; non-normal bars outside the baseline are visible observations, not withholding. EQ primary scope is supported by a `require_series`
+parameter that the future EQ-only pipeline will set. Delivery follows the 16-of-20 ordinary rule over non-integrity sessions; integrity problems are reported
+separately and never withhold price or volume. Nine focused tests check the reason for each case. 93 milestone, gate, lifecycle and engine tests pass from a
+clean copy of the outputs folder.
+
+Finding for the owner: under this reading, 3 December 2026 is still withheld, but only for unknown series. The 8 Nov Muhurat is an observation, not a blocker.
