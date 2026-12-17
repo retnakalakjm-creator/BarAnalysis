@@ -976,3 +976,46 @@ Still not done, and stated as limits:
 - The real `vsa.db` has not been exercised. A dry run needs a copy of that database.
 
 No change has been made to the real database or to the repository.
+
+## 26. First milestone: review issues and dry run on a copy of vsa.db (17 December 2026)
+
+Three review issues were addressed and tested:
+1. Import order. Existing rows are compared on price and volume before any Delivery or series is filled. A row fills NULL values
+   only when its core fields match the stored bar. A row that disagrees, or lacks core fields, fills nothing; the reason is logged
+   (`enrichment_log`, field `*`) and each disagreement is a conflict.
+2. Engine rules. The daily gate uses the engine's own `load_bars` clean flags, and the engine's holiday set. Special sessions are not
+   counted in baseline windows, as the engine does. A window with an unclean bar, a missing expected session, or an unknown series is
+   withheld.
+3. Delivery validation. A numeric pair is classed `ok` only if it is finite, non-negative, DELIV_PER is in [0, 100], DELIV_QTY does not
+   exceed a positive traded quantity. Other classes are stored missing with their raw tokens and are never shown.
+
+Lifecycle is connected to replay. `state_engine.py` now processes series boundaries before the usability test. An open candidate opened
+on or before a boundary's old session is closed as SERIES_TRANSITION with no outcome, even if the boundary day is unusable, and no
+candidate opens inside a boundary interval. Databases without `series_transitions` replay exactly as before.
+
+Tests: 288 pass from a clean copy of the outputs (the full existing suite, the 37 milestone tests and 3 lifecycle replay tests).
+DIACABS acceptance: 21 of 21 on the revision 3 module.
+
+Dry run on a copy of vsa.db (the uploaded archive was not modified):
+- Backup taken with the SQLite online backup API. Its content matches the extracted database (content hash equal). The file hash differs
+  because the backup rewrites bytes, not content. The working copy was migrated, never the original.
+- The 64 supplied daily files (whole-market, 3 Aug to 3 Nov 2026) were imported: 57,603 rows inserted; 162,460 matching rows enriched.
+- No legacy non-NULL value changed (0 of the legacy values). Row count rose by exactly the inserted count.
+- DIACABS: 62 BE sessions present with missing Delivery; exact transitions on 4 Aug and 3 Nov; 3 Aug and 3 Nov EQ.
+- 11 September 2026: Delivery shown for none of 3,485 symbols. Price remains available.
+- Six conflicts, all one event: IIFL on 16 Sep 2026, where the source file carries a second row under series T0. The stored EQ bar is kept
+  and its outputs are marked under review. Same-day multi-series rows cannot be stored under the current (symbol, date) key. This is an open
+  design point.
+- 38 uncertain transitions, all from missing expected sessions (no unknown-series basis).
+- Engine state tables (state_events_v3, outcome_ledger_v2) are identical to the backup. Integrity: ok.
+
+Owner decision, not applied: 462,121 bars still have NULL series, because the source files cover only 3 Aug to 3 Nov 2026. On the latest
+session the daily gate withholds 2,684 of 2,800 symbols for unknown series in the 20-session window. Sensitivity on a scratch copy: backfilling
+legacy NULL series as EQ would allow 2,684 symbols. That backfill is justified only if the owner confirms that every legacy row came through
+the EQ-only ingest path. The decision is open.
+
+Limits: the lifecycle replay runs on real data but takes about 21 seconds per symbol, so a full-universe replay needs planning. The replay uses
+the current rules version (3g), while the stored events are 3e; they are not reconciled here. Identity is symbol-level. The app import path
+remains separate.
+
+Not done: the real vsa.db has not been migrated, and no repository change beyond the outputs listed has been made.

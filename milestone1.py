@@ -17,6 +17,7 @@
 import csv
 import datetime as dt
 import hashlib
+import math
 import sqlite3
 
 import metrics_v2 as M
@@ -92,9 +93,35 @@ def _num(token):
     if s == "":
         return None, "missing"
     try:
-        return float(s), "numeric"
+        v = float(s)
     except ValueError:
         return None, "invalid"
+    if not math.isfinite(v):
+        return None, "nonfinite"
+    return v, "numeric"
+
+
+def _delivery_class(dq_val, dq_st, dp_val, dp_st, volume):
+    """Classify a delivery pair. Only 'ok' pairs may be displayed as a percentage.
+    Placeholders are missing (never zero). Numeric pairs must be finite, non-negative, DELIV_PER in [0,100],
+    DELIV_QTY not above a positive traded quantity, and the traded quantity must itself be usable."""
+    if dq_st == "placeholder" and dp_st == "placeholder":
+        return "placeholder"
+    if "placeholder" in (dq_st, dp_st):
+        return "partial_placeholder"
+    if "nonfinite" in (dq_st, dp_st):
+        return "invalid:nonfinite"
+    if dq_st != "numeric" or dp_st != "numeric":
+        return "invalid:unparseable"
+    if dq_val < 0 or dp_val < 0:
+        return "invalid:negative"
+    if dp_val > 100:
+        return "invalid:out_of_range"
+    if volume is None or not math.isfinite(volume) or volume <= 0:
+        return "invalid:no_usable_volume"
+    if dq_val > volume:
+        return "invalid:exceeds_volume"
+    return "ok"
 
 
 def _date(token):
@@ -113,8 +140,12 @@ def _now():
 
 
 def ingest_file(db_path, csv_path, run_label):
-    """Series-preserving ingest. Fills NULL stored values from source rows (logged); never overwrites a known value."""
-    counts = {"inserted": 0, "corroborated": 0, "enriched": 0, "conflicts": 0, "placeholders": 0, "rows": 0}
+    """Series-preserving ingest.
+    Existing rows: price and volume are compared FIRST. Series and Delivery are filled from the source only when the
+    row matches the stored bar on every field both sides hold, and the core fields (close, volume) exist on both sides.
+    Otherwise nothing is filled and the disagreement is recorded as a conflict. A known value is never overwritten."""
+    counts = {"inserted": 0, "corroborated": 0, "enriched": 0, "enrichment_withheld": 0, "conflicts": 0,
+              "placeholders": 0, "invalid_delivery": 0, "rows": 0}
     with open(csv_path, encoding="utf-8-sig", newline="") as f:
         r = csv.reader(f)
         header = [h.strip() for h in next(r)]
@@ -140,16 +171,14 @@ def ingest_file(db_path, csv_path, run_label):
             dq_raw, dp_raw = row[ix["DELIV_QTY"]], row[ix["DELIV_PER"]]
             dq_val, dq_st = _num(dq_raw)
             dp_val, dp_st = _num(dp_raw)
-            if dq_st == "placeholder" and dp_st == "placeholder":
-                dstatus = "placeholder"
+            dstatus = _delivery_class(dq_val, dq_st, dp_val, dp_st, new["volume"])
+            if dstatus == "placeholder" or dstatus == "partial_placeholder":
                 counts["placeholders"] += 1
-            elif dq_st == "numeric" and dp_st == "numeric":
-                dstatus = "ok"
-            elif "placeholder" in (dq_st, dp_st):
-                dstatus = "partial_placeholder"
-                counts["placeholders"] += 1
-            else:
-                dstatus = "invalid"
+            if dstatus.startswith("invalid"):
+                counts["invalid_delivery"] += 1
+            # only a valid pair supplies Delivery values; anything else is stored as missing with its raw tokens kept
+            if dstatus != "ok":
+                dq_val, dp_val = None, None
             new.update(deliv_qty=dq_val, deliv_pct=dp_val, series=ser)
 
             ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym, d)).fetchone()
@@ -163,89 +192,126 @@ def ingest_file(db_path, csv_path, run_label):
                 counts["inserted"] += 1
                 continue
 
-            # 1. fill NULL stored values from the source (enrichment), each logged; never overwrite a known value
-            fills = []
-            if ex["series"] is None:
-                fills.append(("series", None, ser))
-            if ex["delivery_status"] is None:
-                fills.append(("delivery_status", None, dstatus))
-            for fld in DELIVERY_FIELDS:
-                if ex[fld] is None and new[fld] is not None:
-                    fills.append((fld, None, new[fld]))
-            if fills:
-                sets = ", ".join(f"{f}=?" for f, _, _ in fills)
-                args = [v for _, _, v in fills]
-                if ex["series"] is None:
-                    sets += ", series_source=?"
-                    args.append("source_file")
-                c.execute(f"UPDATE bars SET {sets} WHERE symbol=? AND date=?", (*args, sym, d))
-                for fld, old, nv in fills:
-                    c.execute("INSERT INTO enrichment_log(symbol, date, field, old_value, new_value, run_id, applied_at) "
-                              "VALUES (?,?,?,?,?,?,?)", (sym, d, fld, None, str(nv), run_label, _now()))
-                counts["enriched"] += 1
-                ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym, d)).fetchone()
-            # keep raw tokens if the stored row has none
-            if ex["deliv_qty_token"] is None:
-                c.execute("UPDATE bars SET deliv_qty_token=?, deliv_pct_token=? WHERE symbol=? AND date=?",
-                          (dq_raw.strip(), dp_raw.strip(), sym, d))
-
-            # 2. compare known stored values with the source; differences become conflicts, values are kept
-            differs = []
-            if ex["series"] is not None and ex["series"] != ser:
-                differs.append((SERIES_FIELD, ex["series"], ser))
-            for fld in PRICE_VOLUME_FIELDS + DELIVERY_FIELDS:
+            # 1. compare price and volume first
+            differs, compared = [], set()
+            for fld in PRICE_VOLUME_FIELDS:
                 stored, incoming = ex[fld], new[fld]
-                if stored is not None and incoming is not None and abs(stored - incoming) > 1e-9:
-                    differs.append((fld, stored, incoming))
-            if not differs:
-                counts["corroborated"] += 1
-                continue
+                if stored is not None and incoming is not None:
+                    compared.add(fld)
+                    if abs(stored - incoming) > 1e-9:
+                        differs.append((fld, stored, incoming))
+            core_ok = ex["close"] is not None and ex["volume"] is not None and new["close"] is not None \
+                and new["volume"] is not None
+            matches = core_ok and not differs
+
+            # 2. fill NULL stored values only when the row is a verified match
+            if matches:
+                fills = []
+                if ex["series"] is None:
+                    fills.append(("series", ser))
+                if ex["delivery_status"] is None:
+                    fills.append(("delivery_status", dstatus))
+                for fld in DELIVERY_FIELDS:
+                    if ex[fld] is None and new[fld] is not None:
+                        fills.append((fld, new[fld]))
+                if fills:
+                    sets = ", ".join(f"{f}=?" for f, _ in fills)
+                    args = [v for _, v in fills]
+                    if ex["series"] is None:
+                        sets += ", series_source=?"
+                        args.append("source_file")
+                    c.execute(f"UPDATE bars SET {sets} WHERE symbol=? AND date=?", (*args, sym, d))
+                    for fld, nv in fills:
+                        c.execute("INSERT INTO enrichment_log(symbol, date, field, old_value, new_value, run_id, applied_at) "
+                                  "VALUES (?,?,?,?,?,?,?)", (sym, d, fld, None, str(nv), run_label, _now()))
+                    counts["enriched"] += 1
+                    ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym, d)).fetchone()
+                if ex["deliv_qty_token"] is None:
+                    c.execute("UPDATE bars SET deliv_qty_token=?, deliv_pct_token=? WHERE symbol=? AND date=?",
+                              (dq_raw.strip(), dp_raw.strip(), sym, d))
+            elif ex["series"] is None or ex["delivery_status"] is None or \
+                    (ex["deliv_qty"] is None and new["deliv_qty"] is not None):
+                # enrichment was wanted but not verified: record the reason, do not fill
+                c.execute("INSERT INTO enrichment_log(symbol, date, field, old_value, new_value, run_id, applied_at) "
+                          "VALUES (?,?,?,?,?,?,?)",
+                          (sym, d, "*", "withheld", "match not verified (core fields missing or price/volume differ)",
+                           run_label, _now()))
+                counts["enrichment_withheld"] += 1
+
+            # 3. record disagreements; the stored value is kept
             for fld, sv, nv in differs:
                 c.execute("""INSERT INTO conflicts(symbol, date, field, stored_value, new_value,
                              stored_run_id, new_run_id, status) VALUES (?,?,?,?,?,?,?,'open')""",
                           (sym, d, fld, str(sv), str(nv), ex["run_id"], run_label))
                 counts["conflicts"] += 1
+            if ex["series"] is not None and ex["series"] != ser:
+                c.execute("""INSERT INTO conflicts(symbol, date, field, stored_value, new_value,
+                             stored_run_id, new_run_id, status) VALUES (?,?,?,?,?,?,?,'open')""",
+                          (sym, d, SERIES_FIELD, ex["series"], ser, ex["run_id"], run_label))
+                counts["conflicts"] += 1
+            if ex["deliv_pct"] is not None and new["deliv_pct"] is not None and \
+                    abs(ex["deliv_pct"] - new["deliv_pct"]) > 1e-9:
+                c.execute("""INSERT INTO conflicts(symbol, date, field, stored_value, new_value,
+                             stored_run_id, new_run_id, status) VALUES (?,?,?,?,?,?,?,'open')""",
+                          (sym, d, "deliv_pct", ex["deliv_pct"], new["deliv_pct"], ex["run_id"], run_label))
+                counts["conflicts"] += 1
+            if not differs and matches:
+                counts["corroborated"] += 1
         c.commit()
         touched = {row[ix["SYMBOL"]].strip() for row in rows}
     for sym in sorted(touched):
         derive_transitions(db_path, sym)
     return counts
 
+# ---------- calendar ----------
+
+
+
+
 
 # ---------- calendar ----------
 
-def _is_session(day):
-    return day.weekday() < 5 and day.isoformat() not in M.HOLIDAYS_ALL
+def _engine_holidays(db_path):
+    """Holiday set exactly as the engine uses it: holidays table plus the static list."""
+    holidays, _, _ = M._calendar(db_path, [])
+    return set(holidays)
 
 
-def _expected_between(first, last):
-    """Expected sessions strictly between two ISO dates."""
+def _is_trading_day(day, holidays):
+    return day.weekday() < 5 and day.isoformat() not in holidays
+
+
+def _expected_between(first, last, holidays):
+    """Expected trading sessions strictly between two ISO dates, including special sessions."""
     a = dt.date.fromisoformat(first) + dt.timedelta(days=1)
     b = dt.date.fromisoformat(last)
     out = []
     while a < b:
-        if _is_session(a):
+        if _is_trading_day(a, holidays) or a.isoformat() in M.SPECIAL_SESSIONS:
             out.append(a.isoformat())
         a += dt.timedelta(days=1)
     return out
 
 
-def _sessions_back(trade_date, n):
-    """The n expected sessions ending at trade_date (inclusive), oldest first."""
+def _window_sessions(trade_date, n, holidays):
+    """The n NORMAL sessions ending at trade_date, as the engine defines baseline windows: special sessions are
+    excluded from baselines, so they are not counted here."""
     days, a = [], dt.date.fromisoformat(trade_date)
     while len(days) < n:
-        if _is_session(a):
-            days.append(a.isoformat())
+        s = a.isoformat()
+        if _is_trading_day(a, holidays) and s not in M.SPECIAL_SESSIONS:
+            days.append(s)
         a -= dt.timedelta(days=1)
     return list(reversed(days))
 
 
-def _sessions_after(opened, n):
-    """The n expected sessions after `opened`; returns the last one."""
+def _sessions_after(opened, n, holidays):
+    """Date of the n-th expected normal session after `opened`, using the engine calendar."""
     a, k = dt.date.fromisoformat(opened), 0
     while k < n:
         a += dt.timedelta(days=1)
-        if _is_session(a):
+        s = a.isoformat()
+        if _is_trading_day(a, holidays) and s not in M.SPECIAL_SESSIONS:
             k += 1
     return a.isoformat()
 
@@ -254,8 +320,9 @@ def _sessions_after(opened, n):
 
 def derive_transitions(db_path, symbol):
     """Transitions between consecutive KNOWN-series observations that differ.
-    exact: both sides known, no expected session missing between them, no unknown-series bar between them.
-    uncertain: any of those conditions fails. Identity is symbol-level (the source file carries no ISIN here)."""
+    exact: both sides known, no expected trading session missing between them, no unknown-series bar between them.
+    uncertain: otherwise, with the basis recorded. Identity is symbol-level (the source carries no ISIN here)."""
+    holidays = _engine_holidays(db_path)
     out = []
     with _conn(db_path) as c:
         stored = c.execute("SELECT date, series FROM bars WHERE symbol=? ORDER BY date", (symbol,)).fetchall()
@@ -264,7 +331,7 @@ def derive_transitions(db_path, symbol):
         for prev, cur in zip(known, known[1:]):
             if prev["series"] == cur["series"]:
                 continue
-            between = _expected_between(prev["date"], cur["date"])
+            between = _expected_between(prev["date"], cur["date"], holidays)
             missing = [d for d in between if d not in dates]
             unknown = [d for d in between if d in dates and dates[d] is None]
             basis = []
@@ -291,7 +358,6 @@ def derive_transitions(db_path, symbol):
         c.commit()
     return out
 
-
 def _stored_transitions(c, symbol):
     return [dict(r) for r in c.execute("SELECT * FROM series_transitions WHERE symbol=?", (symbol,))]
 
@@ -310,25 +376,31 @@ def _open_conflicts(c, symbol, dates=None, fields=None):
 # ---------- gates ----------
 
 def daily_ratio_allowed(db_path, symbol, trade_date, window_sessions, measure="price_volume"):
-    """Allowed only if every expected session in the window has a clean bar, no transition or uncertain interval
-    overlaps the window, no series is unknown in the window, and no open conflict affects this measure.
+    """Allowed only if every expected NORMAL session in the window has a bar the ENGINE marks clean (load_bars
+    flags: valid OHLC, valid volume, no unexplained previous-close break), no series is unknown, no transition or
+    uncertain interval overlaps the window, and no open conflict affects this measure.
     measure: 'price_volume' or 'delivery'. Series conflicts affect both."""
     if measure not in ("price_volume", "delivery"):
         raise ValueError(measure)
-    window = _sessions_back(trade_date, window_sessions)
+    holidays = _engine_holidays(db_path)
+    window = _window_sessions(trade_date, window_sessions, holidays)
     lo, hi = window[0], window[-1]
+    try:
+        df = M.load_bars(symbol, trade_date, db_path)
+    except ValueError:
+        return False, "withheld: trade date has no stored bar"
+    engine = {str(r["date"]): r for r in df.to_dict("records")}
+    absent = [d for d in window if d not in engine]
+    if absent:
+        return False, f"withheld: {len(absent)} expected session(s) missing from window"
+    unclean = [d for d in window if not bool(engine[d]["clean"])]
+    if unclean:
+        return False, f"withheld: {len(unclean)} session(s) not clean by engine rules in window"
     with _conn(db_path) as c:
         bars = {r["date"]: dict(r) for r in c.execute(
-            f"SELECT * FROM bars WHERE symbol=? AND date BETWEEN ? AND ?", (symbol, lo, hi))}
-        absent = [d for d in window if d not in bars]
-        if absent:
-            return False, f"withheld: {len(absent)} expected session(s) missing from window"
-        for d in window:
-            b = bars[d]
-            if b["series"] is None:
-                return False, "withheld: series unknown for a session in window"
-            if None in (b["open"], b["high"], b["low"], b["close"]) or b["high"] < b["low"]:
-                return False, "withheld: unclean bar in window"
+            "SELECT date, series FROM bars WHERE symbol=? AND date BETWEEN ? AND ?", (symbol, lo, hi))}
+        if any(bars[d]["series"] is None for d in window if d in bars):
+            return False, "withheld: series unknown for a session in window"
         affecting = {SERIES_FIELD, "volume"} | (set(DELIVERY_FIELDS) if measure == "delivery" else
                                                  set(PRICE_VOLUME_FIELDS))
         open_c = _open_conflicts(c, symbol, window, fields=affecting)
@@ -342,7 +414,6 @@ def daily_ratio_allowed(db_path, symbol, trade_date, window_sessions, measure="p
                 return False, "withheld: window spans series transition"
     return True, "ok"
 
-
 def delivery_visible(db_path, symbol, trade_date):
     with _conn(db_path) as c:
         if c.execute("SELECT 1 FROM quarantine WHERE trade_date=? AND field_group='delivery' AND status='active'",
@@ -353,8 +424,10 @@ def delivery_visible(db_path, symbol, trade_date):
             return None, "No stored bar for this session."
         if bar["delivery_status"] == "placeholder":
             return None, "Delivery was not reported in the source for this session."
-        if bar["delivery_status"] in ("partial_placeholder", "invalid") or bar["delivery_status"] is None:
+        if bar["delivery_status"] is None or bar["delivery_status"] == "partial_placeholder":
             return None, "Delivery is incomplete in the source for this session."
+        if str(bar["delivery_status"]).startswith("invalid"):
+            return None, "Delivery is invalid in the source for this session and is not shown."
         if bar["series"] is None:
             return None, "Delivery is not interpretable: series unknown for this session."
         if _open_conflicts(c, symbol, [trade_date], fields=(SERIES_FIELD, "volume") + DELIVERY_FIELDS):
@@ -392,7 +465,7 @@ def release_quarantine(db_path, trade_date, reviewer, note):
 def candidate_outcome_status(db_path, symbol, opened, horizon_sessions):
     """Interrupted when the horizon (opened, end] overlaps the whole interval (last_old, first_new] of any transition.
     For an uncertain transition the real boundary can lie anywhere in that interval, so the whole interval counts."""
-    end = _sessions_after(opened, horizon_sessions)
+    end = _sessions_after(opened, horizon_sessions, _engine_holidays(db_path))
     with _conn(db_path) as c:
         for t in _stored_transitions(c, symbol):
             lo, hi = t["last_old_session"], t["first_new_session"]

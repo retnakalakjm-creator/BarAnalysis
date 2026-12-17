@@ -104,6 +104,7 @@ RULES = {
 CANDIDATE, CHALLENGED, CONFIRMED = "CANDIDATE", "CHALLENGED", "CONFIRMED"
 FAILED, EXPIRED, RETEST, UNVERIFIED = "FAILED", "EXPIRED", "RETEST", "UNVERIFIED"
 BROKEN, RECLAIMED = "BROKEN", "RECLAIMED"
+SERIES_TRANSITION = "SERIES_TRANSITION"   # terminal: candidate interrupted by a series boundary; no outcome
 OPEN_STATES = {CANDIDATE, CHALLENGED}
 MONITOR_STATES = {CONFIRMED, BROKEN, RECLAIMED}
 
@@ -248,14 +249,37 @@ def _expire_if_due(cand, d, day, symbol, events, material):
         events.append(_event(symbol, cand, day, EXPIRED, d, "age limit reached"))
 
 
+def _series_boundaries(db, symbol):
+    """Series boundaries from the milestone series_transitions table. Absent table or no rows: no boundaries,
+    so databases without the table replay exactly as before."""
+    with sqlite3.connect(db) as c:
+        try:
+            rows = c.execute("SELECT last_old_session, first_new_session, status FROM series_transitions "
+                             "WHERE symbol=?", (symbol,)).fetchall()
+        except sqlite3.OperationalError:
+            return []
+    return [{"lo": r[0], "hi": r[1], "status": r[2]} for r in rows]
+
+
 def replay(db, symbol, as_of):
-    """Replay every session up to as_of. Returns (state, events)."""
+    """Replay every session up to as_of. Returns (state, events).
+    Series boundaries are processed before the usability test. A candidate open across a boundary is closed as
+    SERIES_TRANSITION (no outcome), and no candidate opens while a boundary interval is in progress."""
     with sqlite3.connect(db) as c:
         days = [r[0] for r in c.execute(
             "SELECT date FROM bars WHERE symbol=? AND date<=? ORDER BY date", (symbol, as_of))]
+    boundaries = _series_boundaries(db, symbol)
     candidates, events = [], []
     for day in days:
         d = M.compute_layer1(symbol, day, db=db)["daily"]
+        for b in boundaries:
+            if b["lo"] < day <= b["hi"]:
+                for cand in candidates:
+                    if cand["status"] in OPEN_STATES and cand["opened"] <= b["lo"]:
+                        cand["status"] = SERIES_TRANSITION
+                        events.append(_event(symbol, cand, day, SERIES_TRANSITION, d,
+                                             f"series boundary ({b['status']}) between {b['lo']} and {b['hi']}: "
+                                             f"candidate closed, no outcome"))
         if not _usable(d):
             continue
         material = bool(d.get("materiality_pass"))   # gates opening only, not transitions
@@ -293,7 +317,8 @@ def replay(db, symbol, as_of):
                                      "retest: close at or below level without a deep break"))
             _expire_if_due(cand, d, day, symbol, events, material=material)
 
-        if material and _opens(d):
+        in_boundary = any(b["lo"] < day <= b["hi"] for b in boundaries)
+        if material and _opens(d) and not in_boundary:
             cand = {"id": f"{day}-heavy-down-weak-close", "opened": day, "level": d["low"],
                     "type": "heavy_down_weak_close", "status": CANDIDATE, "since": day,
                     "age_sessions": 0, "quiet_material_sessions": 0,
