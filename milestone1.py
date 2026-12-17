@@ -408,20 +408,27 @@ def daily_ratio_allowed(db_path, symbol, trade_date, window_sessions, measure="p
         return False, f"withheld: {len(unclean)} session(s) not clean by engine rules in baseline"
     with _conn(db_path) as c:
         bars = {r["date"]: dict(r) for r in c.execute(
-            "SELECT date, series FROM bars WHERE symbol=? AND date BETWEEN ? AND ?", (symbol, lo, hi))}
+            "SELECT date, series FROM bars WHERE symbol=? AND date BETWEEN ? AND ?", (symbol, lo, trade_date))}
+        measured_series = bars[trade_date]["series"]
+        if measured_series is None:
+            return False, "withheld: series unknown for the measured session"
         if any(bars[d]["series"] is None for d in window if d in bars):
             return False, "withheld: series unknown for a session in baseline"
+        if any(bars[d]["series"] != measured_series for d in window if d in bars):
+            return False, "withheld: baseline series differs from the measured session (series transition)"
         affecting = {SERIES_FIELD, "volume"} | (set(DELIVERY_FIELDS) if measure == "delivery" else
                                                  set(PRICE_VOLUME_FIELDS))
         open_c = _open_conflicts(c, symbol, window + [trade_date], fields=affecting)
         if open_c:
             fields_hit = sorted({x["field"] for x in open_c})
             return False, f"withheld: unresolved conflict in baseline or measured session ({', '.join(fields_hit)})"
+        # a transition overlaps the span from the first baseline session to the measured session, inclusive of the
+        # measured day: a boundary that begins ON the measured session still counts
         for t in _stored_transitions(c, symbol):
-            if t["last_old_session"] < hi and t["first_new_session"] > lo:
+            if t["last_old_session"] < trade_date and t["first_new_session"] > lo:
                 if t["status"] == "uncertain":
-                    return False, "withheld: uncertain series transition overlaps baseline"
-                return False, "withheld: baseline spans series transition"
+                    return False, "withheld: uncertain series transition overlaps baseline or measured session"
+                return False, "withheld: series transition within baseline or measured session"
     return True, "ok"
 
 def delivery_visible(db_path, symbol, trade_date):

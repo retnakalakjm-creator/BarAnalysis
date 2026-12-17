@@ -173,3 +173,19 @@ These rules take precedence over earlier wording in this document.
 - Legacy ingest path cannot write to a migrated database (tested, not assumed).
 
 Status: design candidate. Not implemented as an EQ-only pipeline. Not authorised for the real database.
+
+### 13.5 Gate boundary and the 3 December condition (working-copy evidence)
+
+- The daily gate checks the **measured session's series** (must be known) and requires every baseline session to share it. A transition that begins
+  **on** the measured session is inside the check. Tests: old-series baseline withheld on the first new-series session; resumption session withheld when
+  the baseline is the other series; same-series control allowed; unknown measured series withheld.
+- DIACABS 3 December 2026, working copy: the 20 baseline sessions (3 Nov to 2 Dec) are all present and clean, but only **3 November** has a known series
+  (EQ, from the source file). The other 19 sessions are legacy rows with unknown series. The gate therefore withholds 3 December. The first comparable
+  Daily ratio is **conditional** on source evidence for 4 Nov to 2 Dec EQ sessions (source files, or per-row provenance). It is not yet established.
+- `acceptance_dec3.py` verifies each condition separately and exits non-zero until the series evidence exists.
+- Test set status: 84 tests pass from a clean copy of the outputs folder (milestone, gap, rev-3, gate-boundary, lifecycle replay, milestone 4, state engine,
+  calibration). The DIACABS acceptance (synthetic subset, pre-EQ-only scope) passes, exit 0. The interruption table, EQ-only ingestion and post-return baseline
+  restart are still future work.
+- Commit note: the commit reviewed earlier did not contain the corrected test files. The reviewable files are in `outputs/milestone1/`:
+  `milestone1.py`, `test_milestone1.py`, `test_milestone1_gaps.py`, `test_milestone1_rev3.py`, `test_gate_boundary.py`, `test_lifecycle_replay.py`,
+  `acceptance_diacabs.py`, `acceptance_dec3.py`, `validate_working.py`; plus `state_engine.py` and `metrics_v2.py` in `outputs/`.

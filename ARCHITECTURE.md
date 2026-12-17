@@ -1046,3 +1046,12 @@ post-return session. For DIACABS the first comparable daily ratio is 3 December 
 The milestone daily gate now follows the engine's convention (prior-session baseline, clean measured session). Three tests were corrected to that
 convention, each keeping its original check. 29 milestone unit tests pass. The interruption table, EQ-only ingestion and baseline restart remain future work,
 and the author's 41-test figure was not independently re-executed. Status: design candidate, not authorised for the real database.
+
+## 29. Gate boundary and 3 December evidence (17 December 2026)
+
+The daily gate now checks the measured session's series and requires every baseline session to share it. A transition beginning on the measured session
+is inside the check. Focused tests cover the first new-series session, resumption, a same-series control and an unknown measured series. 84 tests pass from a
+clean copy of the outputs folder.
+
+For DIACABS, the 3 December 2026 first ratio is conditional: 20 baseline sessions are present and clean, but only 3 November has known series. Acceptance
+(`acceptance_dec3.py`) fails until source evidence for 4 Nov to 2 Dec is supplied. No real-database change has been made.
