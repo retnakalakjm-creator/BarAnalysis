@@ -1,23 +1,20 @@
-# Snapshot manifest (EQ-only flow, corrected)
+# Snapshot manifest (metric inputs scoped to primary EQ)
 
-Generated: 2026-12-18T08:19:36+00:00  Python: 3.12.3
+Generated: 2026-12-18T08:49:02+00:00  Python: 3.12.3
 
 Test command (from src/):
 ```
-python -m unittest test_milestone1 test_milestone1_gaps test_milestone1_rev3 test_gate_boundary test_gate_c test_gate_v4 test_gate_v5 test_gate_v6 test_eq_flow test_eq_enforcement test_lifecycle_replay test_milestone_4 test_state_engine test_calibration test_calibration_v1_review
+python -m unittest test_metric_scope test_milestone1 test_milestone1_gaps test_milestone1_rev3 test_gate_boundary test_gate_c test_gate_v4 test_gate_v5 test_gate_v6 test_eq_flow test_eq_enforcement test_lifecycle_replay test_milestone_4 test_state_engine test_calibration test_calibration_v1_review test_metrics_v2
 ```
-Result: Ran 138 tests, OK (from this snapshot)
+Result: Ran 189 tests, OK (skipped=2), from this snapshot
 
-Acceptance:
-- acceptance_eq_flow.py: 12/12 evidenced steps pass, exit 0; 2 deferred to later data (fresh working copy, EQ-only default)
-- acceptance_diacabs.py: SUPERSEDED all-series scope (explicit primary_scope=ALL and DEFAULT_PRIMARY_SCOPE=ALL), exit 0
-- acceptance_dec3.py: 2/6 conditions met on the migrated working copy; 3 December withheld for unknown series (expected)
+Acceptance: 12/12 evidenced steps pass, exit 0; 2 deferred (fresh working copy)
 
-Known limits:
-- compute_layer1 metric baselines still read all stored bar rows; EQ enforcement applies to the replay day list and the gate, not to the metric engine's input
-- Weekly interruption restart is not implemented and not verified
-- out_of_scope means no VERIFIED prior EQ in loaded evidence, not proof of never-EQ
-- market-wide derived interruptions (155 open, 32 closed) remain provisional
+Not closed:
+- 3 December ratio: 19 baseline sessions still unknown-series; remains unaccepted
+- 155 open interruptions: resumption is only known EQ bars; legacy unknown-series rows could hide a resumption, so open records are unverified
+- Weekly restart is verified in the metric engine (test_metric_scope) but not in a weekly gate or a story layer
+- Market Stories remain out of scope; replay results are working-copy observations
 
 Real database: not touched.
 
@@ -38,9 +35,9 @@ Real database: not touched.
 | eq_eligibility_audit.py | 16388 | 92e1854e599e66df08b559df294cda1dd3644fc03e1988e5c4b0a7083c3fd659 |
 | import_index.py | 3814 | e07e420c0570796da4909216074857ac99fe5beb756b6da6a1d60b9d1d5bb2a4 |
 | metrics.py | 10014 | 050ee0d5baf1ba03c14b0f44629d98f07088e2cf38d74376ebb285015a8545fe |
-| metrics_v2.py | 58661 | 976ec4a351954cb1b8cd12174efde231563916175ab60e4fd4f2dcfe498fd116 |
-| milestone1.py | 42581 | 1b2e0b5e3d9c7965e4164c94a21e18b8774fc0192797089d10b8bc673186f050 |
-| state_engine.py | 40425 | 40970ceed12828a2afdd8f933ec9bed8174fcaeb02b422bf445b80f85e1c73c7 |
+| metrics_v2.py | 60151 | d1366acf5aaa73856eb5cccbfc94fa6dd8c21271b6354d3757a913a899498b81 |
+| milestone1.py | 43278 | 243bcfd79101a9de83fbd081976b6a7eee98379fe29c24cc671ec80f4bb01ef4 |
+| state_engine.py | 40742 | df8d6642be8f05cb26b9d6313fe4b6f3022c54ea601005c1c72e2d7bcf6be7f6 |
 | test_budget_session.py | 1706 | 8324053fd403da1af2c40c6f3733ed3cc84afe09ecea6c13257cce3a762e470d |
 | test_calendar_2026_01_15.py | 1285 | f885e930fcc5f56321c168ff706da574719d2ae42c2ba537d6a7c257ba98780f |
 | test_calendar_eligibility.py | 3213 | a13c7cd3dbf8441e25d67e936a73ee8edb994674be7682235d1db322c50d42a7 |
@@ -48,11 +45,11 @@ Real database: not touched.
 | test_calibration_v1_review.py | 6418 | ae5f6c68487c929ecd2c633daefd718ec492ca1272929d5a662745b3b4104a66 |
 | test_direction_reference.py | 4318 | 2047294229a602306d7192dbc3ae89518bf6c5cd964ca4a5ba8eab640a0f84e2 |
 | test_eq_eligibility.py | 18722 | 28b1fbfc37ca3b1ef27f4051bf61674736186084c7044754ef093f73027d665d |
-| test_eq_enforcement.py | 6849 | b2caa37dc154ed6d921bd0ead458907c7f93b9e2dd14bb56a27c612a2f7e0eba |
+| test_eq_enforcement.py | 6833 | 3a2dd06c6816b9a30c83f4c2a1a860e29bb267002e68dde4687176fcee3e9fec |
 | test_eq_flow.py | 6341 | a0935589f246451e97d169ea63fbf5b39f8a7e1413fea77dd56a46b7365814a0 |
 | test_gate_boundary.py | 2404 | c51a541f140925c8b2d495938996a336ff721bcf0ad8e31932fb1d512f730faf |
 | test_gate_c.py | 7539 | 2aea9c24472194f89a6760d07637dcf440cb5b3bce6d8ca012b91787944df3b7 |
-| test_gate_v4.py | 6819 | ccea9b824818dcbf20f95807797e302360b5899e7ed3aa084dfa987b0b231df1 |
+| test_gate_v4.py | 6831 | 636a63b803033cc42920bd7158805320c8c6e05f969947da6ddc62cb1fddc9a2 |
 | test_gate_v5.py | 4598 | 06706b8b74cf020aa28945d87a89accb424883eb399751fdbd22dc28bdd5e4a6 |
 | test_gate_v6.py | 4353 | fd8f1024ea229b452d566c58c4389ff9bfc911baacacc544a36f1e3f484f3d70 |
 | test_index_availability.py | 2526 | 51f8f74434b00b95d0432417432f504bb25f2de29ab514cc7cb5c46b11748587 |
@@ -60,6 +57,7 @@ Real database: not touched.
 | test_lifecycle_replay.py | 3365 | 77f3d89b334b54eaca630131db79c31ed659cacf80f216610684ac178fbea3d9 |
 | test_m2_weekly.py | 4399 | f3dfb1f1669a122e6ffd3ec6bfb00abffd4fdc998535592f79804a973f1beff1 |
 | test_m3_calendar.py | 4219 | c0a4b9c9003ede85b19b1ac1b0c59a23a843625338497efd1147869559332ede |
+| test_metric_scope.py | 4361 | 24402f9ca69835201b0ebcf7d91bdcd2a0ea4b3a6d223e5861fe46ae6d7983ec |
 | test_metrics_v2.py | 32514 | 0e9940861de2174b1326a3239d4fd913bb3479be7baa452fdd06339cd4703561 |
 | test_migration.py | 5226 | 3dc3973f3d035729a4e0263125c2a265fff6061f7bcadf6489d5d1ece4c27dae |
 | test_milestone1.py | 12310 | b503050532398294477c18d1f1982536b4e17a69baaab18126a6320f82b32b79 |

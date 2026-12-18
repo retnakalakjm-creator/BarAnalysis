@@ -307,13 +307,14 @@ def replay(db, symbol, as_of, primary_scope=None):
     SERIES_TRANSITION (no outcome), and no candidate opens while a boundary interval is in progress."""
     with sqlite3.connect(db) as c:
         pass
-    days = _replay_days(db, symbol, as_of, primary_scope or DEFAULT_PRIMARY_SCOPE)
+    scope = primary_scope or DEFAULT_PRIMARY_SCOPE
+    days = _replay_days(db, symbol, as_of, scope)
     boundaries = _series_boundaries(db, symbol, as_of)
     interruptions = _interruptions(db, symbol, as_of)
     last_d = None
     candidates, events = [], []
     for day in days:
-        d = M.compute_layer1(symbol, day, db=db)["daily"]
+        d = M.compute_layer1(symbol, day, db=db, primary_scope=scope)["daily"]
         last_d = d
         # observed non-EQ interruption: a candidate opened before it is INTERRUPTED (no outcome) at the first stored
         # session on or after its start; no candidate opens while an interruption is open
@@ -391,7 +392,7 @@ def replay(db, symbol, as_of, primary_scope=None):
                         events.append(_event(symbol, cand, as_of, INTERRUPTED, last_d,
                                              f"observed non-EQ interruption from {it['start']} still open at "
                                              f"{as_of}: candidate interrupted, no outcome"))
-    return _state(symbol, as_of, candidates, db, ref_day=days[-1] if days else None), events
+    return _state(symbol, as_of, candidates, db, ref_day=days[-1] if days else None, scope=scope), events
 
 
 def _weekly_bias(w):
@@ -408,10 +409,10 @@ def _weekly_bias(w):
     return f"mixed ({basis})"
 
 
-def _state(symbol, as_of, candidates, db, ref_day=None):
+def _state(symbol, as_of, candidates, db, ref_day=None, scope=None):
     """ref_day: the last primary session on or before as_of. An as-of date with no primary bar (for example inside an
     interruption) uses that session for the weekly summary; the as-of date is still reported."""
-    weekly = M.compute_layer1(symbol, ref_day or as_of, db=db)["weekly"]
+    weekly = M.compute_layer1(symbol, ref_day or as_of, db=db, primary_scope=scope or DEFAULT_PRIMARY_SCOPE)["weekly"]
     confirmed, failed, ambiguous = [], [], []
     for c in candidates:
         if c["status"] in MONITOR_STATES:
@@ -564,16 +565,17 @@ def persist_event_run(db, symbol, as_of, events):
             "superseded": superseded, "retracted": retracted}
 
 
-def grounding_problems(db, state):
-    """Each candidate's level must equal the low of the session that opened it."""
+def grounding_problems(db, state, scope=None):
+    """Each candidate's level must equal the low of the session that opened it, on the primary scope."""
     problems = []
+    series_clause = " AND series='EQ'" if (scope or DEFAULT_PRIMARY_SCOPE) == "EQ" else ""
     with sqlite3.connect(db) as c:
         for cand in state["candidates"]:
             if cand["opened"] > state["as_of"]:
                 problems.append(f"{cand['id']}: opened after the as-of date")
                 continue
             hit = c.execute(
-                "SELECT 1 FROM bars WHERE symbol=? AND date=? AND ABS(low-?) < 1e-6",
+                "SELECT 1 FROM bars WHERE symbol=? AND date=? AND ABS(low-?) < 1e-6" + series_clause,
                 (state["symbol"], cand["opened"], cand["level"])).fetchone()
             if not hit:
                 problems.append(f"{cand['id']}: level {cand['level']} is not the low of {cand['opened']}")
@@ -585,10 +587,10 @@ LEDGER_HORIZONS = (1, 3, 5, 10)
 LEDGER_TABLE = "outcome_ledger_v2"
 
 
-def _forward_sessions(db, symbol, as_of):
+def _forward_sessions(db, symbol, as_of, scope=None):
     """Usable normal sessions up to as_of, in date order. Uses the same usability rule as the
-    replay: not special, and clean (valid OHLC and no unexplained price break)."""
-    df = M.load_bars(symbol, as_of, db)
+    replay: not special, and clean (valid OHLC and no unexplained price break), on the primary scope."""
+    df = M.load_bars(symbol, as_of, db, scope or DEFAULT_PRIMARY_SCOPE)
     keep = (~df["special"]) & df["clean"]
     return df.loc[keep, ["date", "open", "high", "low", "close"]].reset_index(drop=True)
 

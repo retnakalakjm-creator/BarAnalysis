@@ -1145,3 +1145,24 @@ Known limits, not closed here:
 - Weekly interruption restart is not implemented and is not verified. Weekly restart remains unverified.
 - The 155 open and 32 closed derived interruptions remain provisional, and they stay out of Market Stories until their evidence is reviewed.
 - The 3 December ratio remains unaccepted. The real database remains untouched.
+
+## 36. Metric inputs scoped to primary EQ (18 December 2026)
+
+The metric engine's input is now scoped. `load_bars` and `compute_layer1` accept `primary_scope`. In EQ scope they read verified EQ bars only, from the
+current primary segment, which starts at the latest EQ resumption known by the date. The engine's own default stays all-series for existing callers. The
+state engine (replay, state summary, grounding and ledger forward sessions) and the gate pass EQ by default, and an explicit `primary_scope="ALL"` is the override.
+
+Proofs (test_metric_scope): a non-EQ bar stored on an interruption session changes no EQ metric value, no replay event and no gate verdict; the same bar does change the
+all-series metric, so the invariance is not vacuous. The weekly baseline restarts after an observed interruption: it never starts before the resumption, the partial
+resumption week is excluded, and the first post-return baseline week is the following Monday. An all-series baseline does reach back across the gap (sensitivity).
+
+Gate: a stored non-EQ bar is treated as absent in the EQ window, so it cannot change the verdict; unknown-series rows stay reported as unknown.
+
+Evidence review (provisional): the 155 open interruptions all have their last known EQ session between August and November 2026. The open state means only that no known EQ
+bar follows it in the loaded evidence. Legacy rows with unknown series could contain a later EQ resumption, so open records are unverified and stay out of stories. The
+32 closed records resume on known EQ bars. Observed series are mostly BE and BZ for the open and closed sets; out-of-scope records are mostly SM, GS, ST and GB and do not
+show a verified EQ history.
+
+Status: 189 tests pass from a clean snapshot; EQ-flow acceptance 12 of 12 evidenced steps, 2 deferred. Not closed: the 3 December ratio (19 unknown-series sessions); the
+open-interruption evidence; the weekly gate and story layer; and Market Stories. Replay results remain working-copy observations, not accepted Market Stories. The real
+database is untouched.

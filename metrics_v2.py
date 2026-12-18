@@ -229,12 +229,39 @@ def _calendar(db, dates):
     return claimed - bars, conflicts, table
 
 
-def load_bars(symbol, day, db=DB):
+def _segment_start(db, symbol, day):
+    """Start of the current primary segment: the latest EQ resumption known by `day` (first_eq_after on or before
+    day). Earlier history is not part of the metric input, so no baseline crosses an observed interruption."""
+    try:
+        with sqlite3.connect(db) as c:
+            r = c.execute("SELECT MAX(first_eq_after) FROM series_interruptions WHERE symbol=? "
+                          "AND status IN ('open','closed') AND first_eq_after IS NOT NULL AND first_eq_after<=?",
+                          (symbol, day)).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return r[0] if r else None
+
+
+def load_bars(symbol, day, db=DB, primary_scope=None):
+    """Bars the metrics see. primary_scope 'EQ': verified EQ bars only, from the current primary segment.
+    'ALL' (default for this engine's existing callers): every stored bar."""
+    scope = primary_scope or "ALL"
+    if scope not in ("EQ", "ALL"):
+        raise ValueError(scope)
     with sqlite3.connect(db) as c:
         c.row_factory = sqlite3.Row
-        rows = c.execute(
-            "SELECT * FROM bars WHERE symbol=? AND date<=? ORDER BY date", (symbol, day)
-        ).fetchall()
+        if scope == "EQ":
+            seg = _segment_start(db, symbol, day)
+            try:
+                rows = c.execute(
+                    "SELECT * FROM bars WHERE symbol=? AND date<=? AND series='EQ' AND date>=? ORDER BY date",
+                    (symbol, day, seg or "0000-00-00")).fetchall()
+            except sqlite3.OperationalError as e:
+                raise RuntimeError(f"EQ-scoped metrics need the series column (run migrate_schema): {e}")
+        else:
+            rows = c.execute(
+                "SELECT * FROM bars WHERE symbol=? AND date<=? ORDER BY date", (symbol, day)
+            ).fetchall()
     df = pd.DataFrame([dict(r) for r in rows])
     if df.empty or df.iloc[-1]["date"] != day:
         raise ValueError(f"no stored session for {symbol} on {day}")
@@ -1124,8 +1151,8 @@ def weekly_metrics(df, holidays=frozenset()):
 
 
 # ---------- entry point ----------
-def compute_layer1(symbol, day, db=DB):
-    df = load_bars(symbol, day, db)
+def compute_layer1(symbol, day, db=DB, primary_scope=None):
+    df = load_bars(symbol, day, db, primary_scope)
     holidays, conflicts, table_set = df.attrs["calendar"]     # resolved once, in load_bars
     table_rows = len(table_set)
     ctx = load_context(db, symbol, day)
