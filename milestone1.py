@@ -101,6 +101,16 @@ def _num(token):
     return v, "numeric"
 
 
+def _pct_mismatch(dq_val, dp_val, volume):
+    """True when the source percentage differs from delivered / traded x 100 by MORE than the engine's tolerance.
+    The boundary is inclusive: a difference of exactly the tolerance is accepted. Rounded to 6 dp to remove float noise.
+    Neither source field is assumed to be the wrong one."""
+    if volume is None or not math.isfinite(volume) or volume <= 0 or dq_val is None or dp_val is None:
+        return False
+    recomputed = dq_val / volume * 100.0
+    return round(abs(dp_val - recomputed), 6) > M.DELIVERY_PCT_TOLERANCE
+
+
 def _delivery_class(dq_val, dq_st, dp_val, dp_st, volume):
     """Classify a delivery pair. Only 'ok' pairs may be displayed as a percentage.
     Placeholders are missing (never zero). Numeric pairs must be finite, non-negative, DELIV_PER in [0,100],
@@ -121,6 +131,8 @@ def _delivery_class(dq_val, dq_st, dp_val, dp_st, volume):
         return "invalid:no_usable_volume"
     if dq_val > volume:
         return "invalid:exceeds_volume"
+    if _pct_mismatch(dq_val, dp_val, volume):
+        return "pct_mismatch"
     return "ok"
 
 
@@ -177,7 +189,7 @@ def ingest_file(db_path, csv_path, run_label):
             if dstatus.startswith("invalid"):
                 counts["invalid_delivery"] += 1
             # only a valid pair supplies Delivery values; anything else is stored as missing with its raw tokens kept
-            if dstatus != "ok":
+            if dstatus not in ("ok", "pct_mismatch"):
                 dq_val, dp_val = None, None
             new.update(deliv_qty=dq_val, deliv_pct=dp_val, series=ser)
 
@@ -409,6 +421,8 @@ def _gate_delivery_reason(row, volume):
         return "measured Delivery pair incomplete in source"
     if str(st).startswith("invalid"):
         return f"measured Delivery invalid ({st})"
+    if st == "pct_mismatch":
+        return "measured Delivery percentage does not match delivered quantity / traded quantity"
     if st != "ok":
         return f"measured Delivery status '{st}' is unrecognised"
     dq, dp = row.get("deliv_qty"), row.get("deliv_pct")
@@ -420,6 +434,8 @@ def _gate_delivery_reason(row, volume):
         return "measured traded volume unusable for Delivery"
     if dq > volume:
         return "measured delivered quantity exceeds traded quantity"
+    if _pct_mismatch(dq, dp, volume):
+        return "measured Delivery percentage does not match delivered quantity / traded quantity"
     return None
 
 
@@ -455,6 +471,8 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
         df = M.load_bars(symbol, trade_date, db_path)
     except ValueError:
         shared.append("withheld: trade date has no stored bar")
+        res["price_volume"]["reasons"] = shared + pvo
+        res["delivery"]["reasons"] = shared + dlo
         return res
     engine = {str(r["date"]): r for r in df.to_dict("records")}
     measured = engine[trade_date]
@@ -520,12 +538,15 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
                               if t["status"] == "uncertain"
                               else "withheld: series transition within baseline or measured session")
 
-        q_dates = {r["trade_date"] for r in c.execute(
+        pct_dates = {d for d in span if d in rows and _pct_mismatch(
+        rows[d]["deliv_qty"], rows[d]["deliv_pct"], engine[d]["volume"] if d in engine else None)
+        or (d in rows and rows[d].get("delivery_status") == "pct_mismatch")}
+    q_dates = {r["trade_date"] for r in c.execute(
             "SELECT trade_date FROM quarantine WHERE field_group='delivery' AND status='active' "
             "AND trade_date BETWEEN ? AND ?", (lo, trade_date))}
 
     # Delivery-only checks
-    integrity = sorted(set(deliv_conf_dates) | {d for d in span if d in q_dates})
+    integrity = sorted(set(deliv_conf_dates) | {d for d in span if d in q_dates} | pct_dates)
     res["delivery"]["integrity_sessions"] = integrity
     if trade_date in rows:
         mv = measured["volume"] if measured["volume"] == measured["volume"] else None
@@ -571,6 +592,8 @@ def _reader_wording(status, internal_reason):
         return "Delivery was not reported in the source for this session."
     if status == "partial_placeholder":
         return "Delivery is incomplete in the source for this session."
+    if status == "pct_mismatch" or "percentage" in (internal_reason or ""):
+        return "Delivery percentage does not match the reported quantity and is not shown pending reconciliation."
     if status and str(status).startswith("invalid"):
         return "Delivery is invalid in the source for this session and is not shown."
     if status == "ok":

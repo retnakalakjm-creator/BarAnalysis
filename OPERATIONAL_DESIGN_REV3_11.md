@@ -239,3 +239,13 @@ ratio is decided by `gate_daily`, which applies the baseline and coverage rules.
 **Tests (test_gate_v4.py).** Baseline bar classified non-normal by the engine; OHLC defect withholds price only; volume conflict and series conflict withhold both;
 numeric followed by placeholder keeps the values and withholds display; changed quantity with unchanged percentage is a conflict and withholds; unrecognised status
 withheld; `ok` with negative or non-finite fields withheld; display available while rolling follows the gate.
+
+### 13.8 Targeted fixes and the EQ-only flow (rev 3.11)
+
+- **Missing measured bar.** The early return now sets both reason lists before returning, so a withheld verdict always carries its reason. Tested.
+- **Delivery percentage consistency.** The importer and validator apply the engine's `DELIVERY_PCT_TOLERANCE` (0.05 pp). The boundary is inclusive: a difference of exactly 0.05 pp is accepted; above it, the observation is `pct_mismatch`. Both source values are preserved; neither field is assumed wrong. A mismatched session in the window is an integrity problem, so the rolling ratio is withheld with the integrity reason. Independently valid price and volume remain available. The 11 September date-wide quarantine is separate and is not cleared by the row-level check.
+- **Display versus rolling.** A valid individual Delivery observation displays, while `gate_daily` independently withholds the rolling verdict when baseline history is insufficient (10 of 16 usable). Tested.
+- **Changed quantity.** A changed delivered quantity that no longer reconciles with the unchanged percentage is recorded as a Delivery-field conflict, and may also record a Delivery-status disagreement. No price or volume field is involved.
+- **Quarantine rule.** Adopted for the working gate: an integrity problem withholds the Delivery ratio, and ordinary coverage is not calculated.
+
+**EQ-only flow acceptance (`acceptance_eq_flow.py`).** Written as an executable specification. Currently 0 of 7 steps pass, because the interruption table, EQ-only ingestion default, interrupted lifecycle status and baseline restart are future work. The flow is the next milestone and will not be claimed as passed until it does.

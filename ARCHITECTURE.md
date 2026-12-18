@@ -1077,3 +1077,13 @@ recorded conflict and never erases a stored numeric value. Display uses the agre
 Verification: 52 gate and importer tests pass, and 103 milestone, gate, lifecycle and engine tests pass from a clean copy of the outputs folder. The DIACABS acceptance
 passes 21 of 21. The 3 December check still withholds for unknown series. These are the author's results; this round was executed locally, and the commit should be
 regenerated from `outputs/milestone1/`. The EQ primary-scope default and the EQ-only ingestion remain future work.
+
+## 32. Targeted fixes and the EQ-only flow specification (17 December 2026)
+
+Early-return reasons, a tolerance-based Delivery percentage policy (0.05 pp, inclusive boundary, both source values preserved), mismatch as an integrity problem,
+and the display-versus-rolling separation are in place. The rolling verdict is independently withheld on insufficient history while the individual observation
+displays. 109 milestone, gate, lifecycle and engine tests pass from a clean copy of the outputs folder; DIACABS acceptance passes 21 of 21. These are the
+author's results executed locally; the commit should be regenerated from `outputs/milestone1/`.
+
+`acceptance_eq_flow.py` specifies the EQ-only flow and currently passes 0 of 7 steps. Interruption recording, EQ-only ingestion, the interrupted lifecycle status and
+baseline restart are future work. The real database remains untouched.
