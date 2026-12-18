@@ -1087,3 +1087,36 @@ author's results executed locally; the commit should be regenerated from `output
 
 `acceptance_eq_flow.py` specifies the EQ-only flow and currently passes 0 of 7 steps. Interruption recording, EQ-only ingestion, the interrupted lifecycle status and
 baseline restart are future work. The real database remains untouched.
+
+## 33. Gate stabilisation complete; EQ-only flow is the next milestone (18 December 2026)
+
+`test_gate_v6.py` adds five tests: an independently ingested mismatched baseline row, with no separate conflict, withholds rolling Delivery while price and
+volume stay available; tolerance cases with extra decimals (just above, just below, and six-place rounding at the boundary); and a valid stored observation
+followed by a later mismatched source, where the stored values are kept, the disagreement is recorded with both run identifiers, Delivery display is withheld, and
+price and volume remain. Test count from a clean copy of the outputs: 114 across the milestone, gate, lifecycle and engine modules.
+
+Gate stabilisation is accepted as complete. Next milestone, in order: create `series_interruptions` with preserved source evidence; EQ-only ingestion by default;
+simultaneous EQ and non-EQ handling with preserved alternates; interruptions connected to `state_engine.replay()`; Daily and Weekly baseline restart; the EQ-flow
+acceptance exercising the real implementation; and a repeat dry run on a fresh working copy. The 19 DIACABS baseline sessions still need series provenance before the
+3 December ratio can be accepted. The real database stays untouched.
+
+## 34. EQ-only flow implemented on a fresh working copy (18 December 2026)
+
+Implemented, with tests: EQ-only ingestion by default (`DEFAULT_PRIMARY_SCOPE = "EQ"`); non-EQ rows kept as evidence in `non_eq_observations`
+with their run and row hash; interruptions derived only for securities with prior EQ history (`series_interruptions`, status open or closed; never-EQ
+securities are `out_of_scope` and excluded); same-day non-EQ alternates kept in `same_day_alternates` with the EQ bar as primary and the session under
+review; gate checks for interruptions overlapping the baseline or measured session and for alternates in the span; replay closes candidates opened before
+an interruption as INTERRUPTED with no outcome and blocks openings inside it; the gate fails closed on an older schema. The superseded all-series mode
+(`primary_scope="ALL"`) is kept explicit for the older tests and the superseded DIACABS script.
+
+Acceptance (`acceptance_eq_flow.py`, fresh working copy from the 64 supplied source files): 9 of 9 evidenced steps pass, exit 0. Two steps are deferred to
+later data: the 3 December ratio (needs EQ evidence after 3 Nov, and 19 baseline provenances still open) and the story step (outside this milestone).
+
+Dry run on a fresh copy of the untouched backup: legacy values unchanged; 3,524 EQ-only rows added; DIACABS BE sessions absent from primary bars and kept as
+62 evidence rows; one closed DIACABS interruption (BE 4 Aug to 3 Nov, last EQ 3 Aug); one same-day alternate (IIFL 16 Sep, T0); 0 conflicts; 0 of 2,637 EQ symbols
+show 11 September Delivery; integrity ok; engine state tables identical. Derived interruption tables were rebuilt from the retained evidence after the
+out-of-scope rule was applied, without re-import.
+
+Open: 155 open interruptions across the market, with 32 closed, from the derived rebuild, still need review of their evidence before any story relies on them.
+Interruption recording for a security's full history, and the story layer, remain outside this milestone. Test count from a clean copy: 123 passing. The snapshot
+in `outputs/repo_snapshot/` contains the tested files with SHA-256 manifest. The real database remains untouched.

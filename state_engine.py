@@ -105,6 +105,7 @@ CANDIDATE, CHALLENGED, CONFIRMED = "CANDIDATE", "CHALLENGED", "CONFIRMED"
 FAILED, EXPIRED, RETEST, UNVERIFIED = "FAILED", "EXPIRED", "RETEST", "UNVERIFIED"
 BROKEN, RECLAIMED = "BROKEN", "RECLAIMED"
 SERIES_TRANSITION = "SERIES_TRANSITION"   # terminal: candidate interrupted by a series boundary; no outcome
+INTERRUPTED = "INTERRUPTED"               # terminal: candidate spans an observed non-EQ interruption; no outcome
 OPEN_STATES = {CANDIDATE, CHALLENGED}
 MONITOR_STATES = {CONFIRMED, BROKEN, RECLAIMED}
 
@@ -262,6 +263,19 @@ def _series_boundaries(db, symbol, as_of):
     return [{"lo": r[0], "hi": r[1], "status": r[2]} for r in rows]
 
 
+def _interruptions(db, symbol, as_of):
+    """Observed non-EQ interruptions known as of `as_of` (first non-EQ observation on or before as_of).
+    Absent table or no rows: none, so replay is unchanged for databases without the EQ-only tables."""
+    with sqlite3.connect(db) as c:
+        try:
+            rows = c.execute("SELECT first_non_eq_session, first_eq_after FROM series_interruptions "
+                             "WHERE symbol=? AND first_non_eq_session<=? AND status IN ('open','closed')",
+                             (symbol, as_of)).fetchall()
+        except sqlite3.OperationalError:
+            return []
+    return [{"start": r[0], "hi": r[1]} for r in rows]
+
+
 def replay(db, symbol, as_of):
     """Replay every session up to as_of. Returns (state, events).
     Series boundaries are processed before the usability test. A candidate open across a boundary is closed as
@@ -270,9 +284,22 @@ def replay(db, symbol, as_of):
         days = [r[0] for r in c.execute(
             "SELECT date FROM bars WHERE symbol=? AND date<=? ORDER BY date", (symbol, as_of))]
     boundaries = _series_boundaries(db, symbol, as_of)
+    interruptions = _interruptions(db, symbol, as_of)
+    last_d = None
     candidates, events = [], []
     for day in days:
         d = M.compute_layer1(symbol, day, db=db)["daily"]
+        last_d = d
+        # observed non-EQ interruption: a candidate opened before it is INTERRUPTED (no outcome) at the first stored
+        # session on or after its start; no candidate opens while an interruption is open
+        for it in interruptions:
+            if day >= it["start"]:
+                for cand in candidates:
+                    if cand["status"] in OPEN_STATES and cand["opened"] < it["start"]:
+                        cand["status"] = INTERRUPTED
+                        events.append(_event(symbol, cand, day, INTERRUPTED, d,
+                                             f"observed non-EQ interruption from {it['start']}: candidate "
+                                             f"interrupted, no outcome"))
         for b in boundaries:
             if b["lo"] < day <= b["hi"]:
                 for cand in candidates:
@@ -318,7 +345,8 @@ def replay(db, symbol, as_of):
                                      "retest: close at or below level without a deep break"))
             _expire_if_due(cand, d, day, symbol, events, material=material)
 
-        in_boundary = any(b["lo"] < day <= b["hi"] for b in boundaries)
+        in_boundary = any(b["lo"] < day <= b["hi"] for b in boundaries) or any(
+            it["start"] <= day and (it["hi"] is None or day <= it["hi"]) for it in interruptions)
         if material and _opens(d) and not in_boundary:
             cand = {"id": f"{day}-heavy-down-weak-close", "opened": day, "level": d["low"],
                     "type": "heavy_down_weak_close", "status": CANDIDATE, "since": day,
@@ -328,6 +356,16 @@ def replay(db, symbol, as_of):
                     "broken_dates": [], "reclaimed_dates": [], "verification": None}
             candidates.append(cand)
             events.append(_event(symbol, cand, day, CANDIDATE, d, "opened"))
+    # an interruption still open at as_of interrupts candidates opened before it, even with no stored session after it
+    if last_d is not None:
+        for it in interruptions:
+            if it["hi"] is None:
+                for cand in candidates:
+                    if cand["status"] in OPEN_STATES and cand["opened"] < it["start"]:
+                        cand["status"] = INTERRUPTED
+                        events.append(_event(symbol, cand, as_of, INTERRUPTED, last_d,
+                                             f"observed non-EQ interruption from {it['start']} still open at "
+                                             f"{as_of}: candidate interrupted, no outcome"))
     return _state(symbol, as_of, candidates, db), events
 
 

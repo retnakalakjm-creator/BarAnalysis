@@ -22,7 +22,9 @@ import sqlite3
 
 import metrics_v2 as M
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+DEFAULT_PRIMARY_SCOPE = "EQ"   # EQ-only primary analysis (rev 3.11). "ALL" keeps the superseded all-series behaviour.
+PRIMARY_SCOPES = ("EQ", "ALL")
 QUARANTINE_SEED = {
     "trade_date": "2026-09-11",
     "field_group": "delivery",
@@ -70,6 +72,16 @@ def migrate_schema(db_path):
             CREATE TABLE IF NOT EXISTS enrichment_log (
                 enrichment_id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT, field TEXT,
                 old_value TEXT, new_value TEXT, run_id TEXT, applied_at TEXT);
+            CREATE TABLE IF NOT EXISTS non_eq_observations (
+                obs_id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT, series TEXT,
+                run_id TEXT, row_sha256 TEXT, UNIQUE (symbol, date, series, run_id));
+            CREATE TABLE IF NOT EXISTS series_interruptions (
+                interruption_id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, observed_series TEXT,
+                first_non_eq_session TEXT, last_eq_before TEXT, first_eq_after TEXT, status TEXT,
+                cause TEXT, source_run_id TEXT);
+            CREATE TABLE IF NOT EXISTS same_day_alternates (
+                alt_id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT, series TEXT,
+                run_id TEXT, status TEXT);
             CREATE TABLE IF NOT EXISTS quarantine (
                 quarantine_id INTEGER PRIMARY KEY AUTOINCREMENT, trade_date TEXT, field_group TEXT,
                 reason TEXT, status TEXT, released_by TEXT, release_note TEXT);
@@ -151,12 +163,15 @@ def _now():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-def ingest_file(db_path, csv_path, run_label):
+def ingest_file(db_path, csv_path, run_label, primary_scope=None):
     """Series-preserving ingest.
     Existing rows: price and volume are compared FIRST. Series and Delivery are filled from the source only when the
     row matches the stored bar on every field both sides hold, and the core fields (close, volume) exist on both sides.
     Otherwise nothing is filled and the disagreement is recorded as a conflict. A known value is never overwritten."""
-    counts = {"inserted": 0, "corroborated": 0, "enriched": 0, "enrichment_withheld": 0, "conflicts": 0,
+    scope = primary_scope or DEFAULT_PRIMARY_SCOPE
+    if scope not in PRIMARY_SCOPES:
+        raise ValueError(scope)
+    counts = {"non_eq_observations": 0, "inserted": 0, "corroborated": 0, "enriched": 0, "enrichment_withheld": 0, "conflicts": 0,
               "placeholders": 0, "invalid_delivery": 0, "rows": 0}
     with open(csv_path, encoding="utf-8-sig", newline="") as f:
         r = csv.reader(f)
@@ -172,6 +187,13 @@ def ingest_file(db_path, csv_path, run_label):
             sym = row[ix["SYMBOL"]].strip()
             ser = row[ix["SERIES"]].strip().upper()
             d = _date(row[ix["DATE1"]])
+            if scope == "EQ" and ser != "EQ":
+                # not part of the primary EQ history: keep the observation as evidence; it may create an interruption
+                c.execute("INSERT OR IGNORE INTO non_eq_observations(symbol, date, series, run_id, row_sha256) "
+                          "VALUES (?,?,?,?,?)",
+                          (sym, d, ser, run_label, hashlib.sha256(",".join(row).encode("utf-8")).hexdigest()))
+                counts["non_eq_observations"] += 1
+                continue
             new = {
                 "prev_close": _num(row[ix["PREV_CLOSE"]])[0],
                 "open": _num(row[ix["OPEN_PRICE"]])[0],
@@ -283,6 +305,8 @@ def ingest_file(db_path, csv_path, run_label):
         touched = {row[ix["SYMBOL"]].strip() for row in rows}
     for sym in sorted(touched):
         derive_transitions(db_path, sym)
+        if scope == "EQ":
+            _refresh_interruptions(db_path, sym)
     return counts
 
 # ---------- calendar ----------
@@ -380,6 +404,54 @@ def derive_transitions(db_path, symbol):
         c.commit()
     return out
 
+def _refresh_interruptions(db_path, symbol):
+    """Derive interruptions from the retained non-EQ observations. A non-EQ observation creates an interruption only
+    when no EQ bar exists for that session. Where an EQ bar exists on the same session, the observation is a same-day
+    alternate: EQ stays the primary bar and the session is under review. Derived tables are rebuilt; evidence is kept."""
+    import bisect
+    with _conn(db_path) as c:
+        eq = sorted(r[0] for r in c.execute("SELECT date FROM bars WHERE symbol=? AND series='EQ'", (symbol,)))
+        eq_set = set(eq)
+        obs = [dict(r) for r in c.execute(
+            "SELECT date, series, run_id FROM non_eq_observations WHERE symbol=? ORDER BY date, series", (symbol,))]
+        c.execute("DELETE FROM same_day_alternates WHERE symbol=?", (symbol,))
+        c.execute("DELETE FROM series_interruptions WHERE symbol=?", (symbol,))
+        elig = []
+        for o in obs:
+            if o["date"] in eq_set:
+                c.execute("INSERT INTO same_day_alternates(symbol, date, series, run_id, status) "
+                          "VALUES (?,?,?,?,'under_review')", (symbol, o["date"], o["series"], o["run_id"]))
+            else:
+                elig.append(o)
+        groups = []
+        for o in elig:
+            if groups:
+                idx = bisect.bisect_right(eq, groups[-1]["last"])
+                eq_between = idx < len(eq) and eq[idx] < o["date"]
+                if not eq_between:
+                    g = groups[-1]
+                    g["last"] = o["date"]; g["series"].add(o["series"])
+                    continue
+            groups.append({"start": o["date"], "last": o["date"], "series": {o["series"]}, "run": o["run_id"]})
+        for g in groups:
+            i_before = bisect.bisect_left(eq, g["start"]) - 1
+            i_after = bisect.bisect_right(eq, g["last"])
+            last_eq_before = eq[i_before] if i_before >= 0 else None
+            first_eq_after = eq[i_after] if i_after < len(eq) else None
+            series_txt = ",".join(sorted(g["series"]))
+            if last_eq_before is None:
+                # never EQ-primary in the evidence (for example government securities): not an interruption of an
+                # EQ history. Kept as evidence, excluded from the gate and from replay.
+                status, cause = "out_of_scope", f"non_eq_only:{series_txt}"
+            else:
+                status = "open" if first_eq_after is None else "closed"
+                cause = f"observed_non_eq_series:{series_txt}"
+            c.execute("""INSERT INTO series_interruptions(symbol, observed_series, first_non_eq_session, last_eq_before,
+                         first_eq_after, status, cause, source_run_id) VALUES (?,?,?,?,?,?,?,?)""",
+                      (symbol, series_txt, g["start"], last_eq_before, first_eq_after, status, cause, g["run"]))
+        c.commit()
+
+
 def _stored_transitions(c, symbol):
     return [dict(r) for r in c.execute("SELECT * FROM series_transitions WHERE symbol=?", (symbol,))]
 
@@ -451,6 +523,15 @@ def _delivery_status_reason(status):
     return None
 
 
+def _require_schema(db_path, minimum=SCHEMA_VERSION):
+    """Fail closed: the gate reads EQ-only tables that older copies do not have."""
+    with _conn(db_path) as c:
+        row = c.execute("SELECT MAX(version) FROM schema_version").fetchone()
+    version = row[0] if row and row[0] is not None else 0
+    if version < minimum:
+        raise RuntimeError(f"database schema version {version} is older than required {minimum}; run migrate_schema on a working copy")
+
+
 def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=None):
     """Structured daily gate, v4.
     SHARED prerequisites (both verdicts): measured and every baseline session is the engine's 'normal' session
@@ -461,6 +542,7 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
     in the span) withholds the ratio and reports why, and coverage is not computed while integrity is open; otherwise
     the 16-of-20 ordinary rule over baseline sessions with valid Delivery.
     A price-only defect never withholds Delivery; a Delivery-only defect never withholds price/volume."""
+    _require_schema(db_path)
     holidays = _engine_holidays(db_path)
     shared, pvo, dlo, obs = [], [], [], []
     res = {"trade_date": trade_date, "observations": obs,
@@ -522,6 +604,16 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
                                               for d in window if d in rows):
             shared.append(f"withheld: primary scope requires series {require_series} in baseline")
 
+        for it in [dict(r) for r in c.execute(
+                "SELECT * FROM series_interruptions WHERE symbol=? AND status IN ('open','closed')", (symbol,))]:
+            end = it["first_eq_after"]
+            if it["first_non_eq_session"] <= trade_date and (end is None or end > lo):
+                shared.append(f"withheld: {it['cause']} interruption from {it['first_non_eq_session']} "
+                              f"overlaps baseline or measured session (no primary EQ bars in that interval)")
+        alts = sorted(r[0] for r in c.execute("SELECT date FROM same_day_alternates WHERE symbol=? AND date BETWEEN ? AND ?",
+                                               (symbol, lo, trade_date)))
+        if alts:
+            shared.append("withheld: same-day alternate series under review on " + ", ".join(alts))
         conflicts = _open_conflicts(c, symbol, span)
         shared_hit = sorted({x["field"] for x in conflicts if x["field"] in (SERIES_FIELD, "volume")})
         if shared_hit:
