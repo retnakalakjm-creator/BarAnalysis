@@ -263,9 +263,15 @@ def _series_boundaries(db, symbol, as_of):
     return [{"lo": r[0], "hi": r[1], "status": r[2]} for r in rows]
 
 
+DEFAULT_PRIMARY_SCOPE = "EQ"   # the primary replay path analyses EQ bars only; "ALL" is an explicit override
+
+
 def _interruptions(db, symbol, as_of):
-    """Observed non-EQ interruptions known as of `as_of` (first non-EQ observation on or before as_of).
-    Absent table or no rows: none, so replay is unchanged for databases without the EQ-only tables."""
+    """Interruptions AS KNOWN AT as_of.
+    start: the first observed non-EQ session, if it is on or before as_of.
+    hi: the first EQ session after the interruption, but ONLY if that session is on or before as_of. A resumption
+    that is recorded in the complete database but dated after as_of is not yet known, so the interruption is open
+    as of as_of (hi None). Absent table or no rows: none."""
     with sqlite3.connect(db) as c:
         try:
             rows = c.execute("SELECT first_non_eq_session, first_eq_after FROM series_interruptions "
@@ -273,16 +279,35 @@ def _interruptions(db, symbol, as_of):
                              (symbol, as_of)).fetchall()
         except sqlite3.OperationalError:
             return []
-    return [{"start": r[0], "hi": r[1]} for r in rows]
+    out = []
+    for start, hi in rows:
+        known_hi = hi if (hi is not None and hi <= as_of) else None
+        out.append({"start": start, "hi": known_hi, "hi_recorded": hi})
+    return out
 
 
-def replay(db, symbol, as_of):
+def _replay_days(db, symbol, as_of, scope):
+    """Sessions the replay walks. EQ scope: stored EQ bars only (non-EQ and unknown-series bars are not primary)."""
+    if scope not in ("EQ", "ALL"):
+        raise ValueError(scope)
+    with sqlite3.connect(db) as c:
+        if scope == "EQ":
+            try:
+                return [r[0] for r in c.execute(
+                    "SELECT date FROM bars WHERE symbol=? AND date<=? AND series='EQ' ORDER BY date", (symbol, as_of))]
+            except sqlite3.OperationalError as e:
+                raise RuntimeError(f"EQ-only replay needs the series column (run migrate_schema): {e}")
+        return [r[0] for r in c.execute("SELECT date FROM bars WHERE symbol=? AND date<=? ORDER BY date",
+                                        (symbol, as_of))]
+
+
+def replay(db, symbol, as_of, primary_scope=None):
     """Replay every session up to as_of. Returns (state, events).
     Series boundaries are processed before the usability test. A candidate open across a boundary is closed as
     SERIES_TRANSITION (no outcome), and no candidate opens while a boundary interval is in progress."""
     with sqlite3.connect(db) as c:
-        days = [r[0] for r in c.execute(
-            "SELECT date FROM bars WHERE symbol=? AND date<=? ORDER BY date", (symbol, as_of))]
+        pass
+    days = _replay_days(db, symbol, as_of, primary_scope or DEFAULT_PRIMARY_SCOPE)
     boundaries = _series_boundaries(db, symbol, as_of)
     interruptions = _interruptions(db, symbol, as_of)
     last_d = None
@@ -366,7 +391,7 @@ def replay(db, symbol, as_of):
                         events.append(_event(symbol, cand, as_of, INTERRUPTED, last_d,
                                              f"observed non-EQ interruption from {it['start']} still open at "
                                              f"{as_of}: candidate interrupted, no outcome"))
-    return _state(symbol, as_of, candidates, db), events
+    return _state(symbol, as_of, candidates, db, ref_day=days[-1] if days else None), events
 
 
 def _weekly_bias(w):
@@ -383,8 +408,10 @@ def _weekly_bias(w):
     return f"mixed ({basis})"
 
 
-def _state(symbol, as_of, candidates, db):
-    weekly = M.compute_layer1(symbol, as_of, db=db)["weekly"]
+def _state(symbol, as_of, candidates, db, ref_day=None):
+    """ref_day: the last primary session on or before as_of. An as-of date with no primary bar (for example inside an
+    interruption) uses that session for the weekly summary; the as-of date is still reported."""
+    weekly = M.compute_layer1(symbol, ref_day or as_of, db=db)["weekly"]
     confirmed, failed, ambiguous = [], [], []
     for c in candidates:
         if c["status"] in MONITOR_STATES:

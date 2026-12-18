@@ -1,25 +1,31 @@
-# Snapshot manifest (EQ-only flow)
+# Snapshot manifest (EQ-only flow, corrected)
 
-Generated: 2026-12-18T07:37:47+00:00  Python: 3.12.3
+Generated: 2026-12-18T08:19:36+00:00  Python: 3.12.3
 
 Test command (from src/):
 ```
-python -m unittest test_milestone1 test_milestone1_gaps test_milestone1_rev3 test_gate_boundary test_gate_c test_gate_v4 test_gate_v5 test_gate_v6 test_eq_flow test_lifecycle_replay test_milestone_4 test_state_engine test_calibration
+python -m unittest test_milestone1 test_milestone1_gaps test_milestone1_rev3 test_gate_boundary test_gate_c test_gate_v4 test_gate_v5 test_gate_v6 test_eq_flow test_eq_enforcement test_lifecycle_replay test_milestone_4 test_state_engine test_calibration test_calibration_v1_review
 ```
-Result: Ran 123 tests, OK (run from this snapshot)
+Result: Ran 138 tests, OK (from this snapshot)
 
 Acceptance:
-- acceptance_eq_flow.py: 9/9 evidenced steps pass; 2 deferred to later data (exit 0), on a fresh working copy built from the supplied DIACABS source files under the EQ-only default
-- acceptance_diacabs.py: SUPERSEDED rev 3.10 all-series scope: 21/21 (explicit primary_scope=ALL)
-- acceptance_dec3.py: 2/6 conditions met on a schema-4 working copy; 3 December withheld for unknown series (expected)
+- acceptance_eq_flow.py: 12/12 evidenced steps pass, exit 0; 2 deferred to later data (fresh working copy, EQ-only default)
+- acceptance_diacabs.py: SUPERSEDED all-series scope (explicit primary_scope=ALL and DEFAULT_PRIMARY_SCOPE=ALL), exit 0
+- acceptance_dec3.py: 2/6 conditions met on the migrated working copy; 3 December withheld for unknown series (expected)
+
+Known limits:
+- compute_layer1 metric baselines still read all stored bar rows; EQ enforcement applies to the replay day list and the gate, not to the metric engine's input
+- Weekly interruption restart is not implemented and not verified
+- out_of_scope means no VERIFIED prior EQ in loaded evidence, not proof of never-EQ
+- market-wide derived interruptions (155 open, 32 closed) remain provisional
 
 Real database: not touched.
 
 | file | bytes | sha256 |
 |---|---|---|
 | acceptance_dec3.py | 2851 | b327a5efe91c117a72fb2ccc668fafd01693275a2a49bc7f04bc1c61f2ce2c0b |
-| acceptance_diacabs.py | 6206 | 2b6d648ee4c7d230060ebf64d8d6a60ac684569ca1a56444178cc7ec1dab6ce3 |
-| acceptance_eq_flow.py | 5447 | c99a04545698813fb75be688104d70893441d69e14c5f6aa3d76ac3548d8ce79 |
+| acceptance_diacabs.py | 6307 | 93ddecc65b5d9e016db292f310363ae3905941e6aeb7aaf1a17cad9a1da21b59 |
+| acceptance_eq_flow.py | 6464 | 35fb1efc433a84deb8067d1ea7a4543292e299ae9cabae9f4a159a213af2609d |
 | app.py | 36898 | 50d5de5aef80f0c30b1750535393ce1ec161294ed5db88b1c220d21f0cf26d9a |
 | app4.py | 41756 | 9ef1f3163b29f2c3d845a2b58def80818cf993ed1af265d9d112f993dfe9b267 |
 | app5.py | 43272 | d1d3d7ba81dd150530ec69426aa1ac7aca7c2924cc77fb7394c2f2e7f9177b24 |
@@ -33,16 +39,17 @@ Real database: not touched.
 | import_index.py | 3814 | e07e420c0570796da4909216074857ac99fe5beb756b6da6a1d60b9d1d5bb2a4 |
 | metrics.py | 10014 | 050ee0d5baf1ba03c14b0f44629d98f07088e2cf38d74376ebb285015a8545fe |
 | metrics_v2.py | 58661 | 976ec4a351954cb1b8cd12174efde231563916175ab60e4fd4f2dcfe498fd116 |
-| milestone1.py | 42180 | cb97c73456e4c0a6d378acfbe9988ef3781dc13fe062271d6e036229aad183f3 |
-| state_engine.py | 38926 | fe13000a8339df9fe6a000c8c079de2ba70e2f68a22af4c3110f0bc3cd6f4c7f |
+| milestone1.py | 42581 | 1b2e0b5e3d9c7965e4164c94a21e18b8774fc0192797089d10b8bc673186f050 |
+| state_engine.py | 40425 | 40970ceed12828a2afdd8f933ec9bed8174fcaeb02b422bf445b80f85e1c73c7 |
 | test_budget_session.py | 1706 | 8324053fd403da1af2c40c6f3733ed3cc84afe09ecea6c13257cce3a762e470d |
 | test_calendar_2026_01_15.py | 1285 | f885e930fcc5f56321c168ff706da574719d2ae42c2ba537d6a7c257ba98780f |
 | test_calendar_eligibility.py | 3213 | a13c7cd3dbf8441e25d67e936a73ee8edb994674be7682235d1db322c50d42a7 |
-| test_calibration.py | 5227 | 5f7a2910374776a91b4e8ed1d2b38e235c9441e831e810bab5a3647fe008ef21 |
-| test_calibration_v1_review.py | 6257 | fc95e4d66e11bc29835aaa583953e1edda83fdac387d34f239e4964f96d6abd1 |
+| test_calibration.py | 5388 | aef900bbb7b8771f03c058cc539527c7fbabdffdb9de2b35b11ae5474035eba6 |
+| test_calibration_v1_review.py | 6418 | ae5f6c68487c929ecd2c633daefd718ec492ca1272929d5a662745b3b4104a66 |
 | test_direction_reference.py | 4318 | 2047294229a602306d7192dbc3ae89518bf6c5cd964ca4a5ba8eab640a0f84e2 |
 | test_eq_eligibility.py | 18722 | 28b1fbfc37ca3b1ef27f4051bf61674736186084c7044754ef093f73027d665d |
-| test_eq_flow.py | 6147 | 8f0d71259e8f6ec17d0743cdb36c0f784f069f01e0fa55d377dea160daafab5f |
+| test_eq_enforcement.py | 6849 | b2caa37dc154ed6d921bd0ead458907c7f93b9e2dd14bb56a27c612a2f7e0eba |
+| test_eq_flow.py | 6341 | a0935589f246451e97d169ea63fbf5b39f8a7e1413fea77dd56a46b7365814a0 |
 | test_gate_boundary.py | 2404 | c51a541f140925c8b2d495938996a336ff721bcf0ad8e31932fb1d512f730faf |
 | test_gate_c.py | 7539 | 2aea9c24472194f89a6760d07637dcf440cb5b3bce6d8ca012b91787944df3b7 |
 | test_gate_v4.py | 6819 | ccea9b824818dcbf20f95807797e302360b5899e7ed3aa084dfa987b0b231df1 |
@@ -50,7 +57,7 @@ Real database: not touched.
 | test_gate_v6.py | 4353 | fd8f1024ea229b452d566c58c4389ff9bfc911baacacc544a36f1e3f484f3d70 |
 | test_index_availability.py | 2526 | 51f8f74434b00b95d0432417432f504bb25f2de29ab514cc7cb5c46b11748587 |
 | test_index_followups.py | 4282 | 9500370352de34e1be05cd78f1a50e1342f5c38d1b4bbe8e17a2a858831a5215 |
-| test_lifecycle_replay.py | 3204 | ef82f91ffab38b19a6aa1776c85334715840ba6f4486f79fb02abb9741b72eb2 |
+| test_lifecycle_replay.py | 3365 | 77f3d89b334b54eaca630131db79c31ed659cacf80f216610684ac178fbea3d9 |
 | test_m2_weekly.py | 4399 | f3dfb1f1669a122e6ffd3ec6bfb00abffd4fdc998535592f79804a973f1beff1 |
 | test_m3_calendar.py | 4219 | c0a4b9c9003ede85b19b1ac1b0c59a23a843625338497efd1147869559332ede |
 | test_metrics_v2.py | 32514 | 0e9940861de2174b1326a3239d4fd913bb3479be7baa452fdd06339cd4703561 |
@@ -60,7 +67,7 @@ Real database: not touched.
 | test_milestone1_rev3.py | 4695 | ee271267066ad94eb6113e88bd6558482260f3436f90d2d85baa2048d91d0b77 |
 | test_milestone_3b.py | 2693 | 36554f83503ad1ebeb92524986e82535de3b9dc60b5762b858997eb506a47836 |
 | test_milestone_3c.py | 2736 | 43d8d60ce1762a2ebe32c719a67858fe308cd692e603567601736e2f71aed114 |
-| test_milestone_4.py | 3244 | b5f1a25fa78b2508d5b7212ba9a3b3028060afbc658cec0fc6a5c8ce74c1d9da |
+| test_milestone_4.py | 3405 | f6d722775ee164ce308e7735e2313edc63869ff370f8c6d4798a9b2c99a806a5 |
 | test_milestone_5.py | 4578 | e84757d4d90e8521f3073142ecd41e1e038b77fdffe995291ec4212e29855c28 |
 | test_milestone_5b.py | 3106 | 25e85d582ba2fa211dacb910ae69a2a2846bbbe91776332169bbaa5997a8a2e8 |
 | test_milestone_6.py | 3917 | 27256b4df874259627ae22331fbe152d1bbc7fcbb545fe9f699ec40d73d5bc9b |
@@ -73,7 +80,7 @@ Real database: not touched.
 | test_review_followup_7a.py | 5195 | 5d1609dda45244f3780a8ffa92974d61db8403166ed8e290369f5636ef0501d5 |
 | test_review_followups.py | 4594 | 31dd78e729d4f830c231bfa9bea5f96be3be25ce976698fb073da38a6b605a41 |
 | test_special_index.py | 1707 | 6c76b1162d52e089c449eb3739f21c096bb2e12590d30d4401456ac094ae1975 |
-| test_state_engine.py | 19332 | 979625a57e7eb40fd5128edd25c22eac945a0f3a5bd23675b08eca4cdf7257b5 |
+| test_state_engine.py | 19493 | 61f2816f1d1ce79a8d068c1ff3a63de2803e21801faa805cbe11332539ac09c3 |
 | test_state_run_contract.py | 2398 | 4128490d7316768388ffd2781eb5905f6861820fc03f8a59cb3e0828f3337da1 |
 | universe_audit.py | 5476 | 434acff880c133e950e4a2295d7cfc05883ad383defca2718658dc0205b467eb |
 | validate_working.py | 4314 | bb5e63a19035c9fc5c8beafca4f8012f4c875ddabec56b5c74e93f113daee6b1 |

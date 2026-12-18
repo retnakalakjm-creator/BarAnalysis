@@ -1120,3 +1120,28 @@ out-of-scope rule was applied, without re-import.
 Open: 155 open interruptions across the market, with 32 closed, from the derived rebuild, still need review of their evidence before any story relies on them.
 Interruption recording for a security's full history, and the story layer, remain outside this milestone. Test count from a clean copy: 123 passing. The snapshot
 in `outputs/repo_snapshot/` contains the tested files with SHA-256 manifest. The real database remains untouched.
+
+## 35. EQ-only review corrections (18 December 2026)
+
+Replay is as-of aware for interruptions. An interruption counts as known at an as-of date only if its start is on or before that date, and its resumption counts
+only if the resumption is on or before that date; otherwise it is open as of that date, even when the complete database records a closed interval. An as-of
+date with no primary bar (inside an interruption) uses the last primary session for the weekly summary, and the event is recorded at the as-of date. Regression
+tests (test_eq_enforcement) cover: an as-of date before the interruption (no effect); an as-of date inside an interruption that is closed in the complete database
+(INTERRUPTED, no outcome); an as-of date after resumption (INTERRUPTED, no outcome, no confirmation or failure); and a database that has not yet loaded the resumption
+(same result as the complete database as of the inside date).
+
+EQ-only is enforced by default. The gate requires series EQ unless the caller passes `require_series` explicitly; replay walks EQ bars only unless `primary_scope="ALL"`
+is passed. A database that already holds non-EQ bars is not replayed on those days and the gate withholds BE windows and measured sessions (tested). Out-of-scope interruption
+records are excluded from replay and from the gate, and their cause now reads `non_eq_only_no_verified_prior_eq`, because the evidence does not prove the security was never EQ.
+
+Acceptance (`acceptance_eq_flow.py`, fresh working copy): 12 of 12 evidenced steps pass, including as-of checks at 1 Sep and 3 Nov. Two steps are deferred to later data.
+The acceptance does not itself assert lifecycle outcomes, because the fresh DIACABS copy holds no candidate; those outcomes are asserted in test_eq_enforcement with
+fixtures that contain a genuine interruption gap.
+
+Snapshot: `outputs/repo_snapshot/` contains 62 files with SHA-256 manifest, rebuilt after removing stale duplicate copies. 138 tests pass from inside it.
+
+Known limits, not closed here:
+- Metric baselines (`compute_layer1`, which uses `load_bars`) still read every stored bar. The EQ rule governs the replay day list and the gate, not the metric engine's input. A database holding non-EQ rows can therefore still influence metric values computed inside replay until the metric engine is scoped as well.
+- Weekly interruption restart is not implemented and is not verified. Weekly restart remains unverified.
+- The 155 open and 32 closed derived interruptions remain provisional, and they stay out of Market Stories until their evidence is reviewed.
+- The 3 December ratio remains unaccepted. The real database remains untouched.

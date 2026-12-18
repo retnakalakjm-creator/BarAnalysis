@@ -442,7 +442,9 @@ def _refresh_interruptions(db_path, symbol):
             if last_eq_before is None:
                 # never EQ-primary in the evidence (for example government securities): not an interruption of an
                 # EQ history. Kept as evidence, excluded from the gate and from replay.
-                status, cause = "out_of_scope", f"non_eq_only:{series_txt}"
+                # no VERIFIED prior EQ in the loaded evidence: this is NOT proof the security was never EQ
+                # (legacy rows may be unknown-series, or prior history may lie outside the loaded window)
+                status, cause = "out_of_scope", f"non_eq_only_no_verified_prior_eq:{series_txt}"
             else:
                 status = "open" if first_eq_after is None else "closed"
                 cause = f"observed_non_eq_series:{series_txt}"
@@ -543,6 +545,8 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
     the 16-of-20 ordinary rule over baseline sessions with valid Delivery.
     A price-only defect never withholds Delivery; a Delivery-only defect never withholds price/volume."""
     _require_schema(db_path)
+    if require_series is None and DEFAULT_PRIMARY_SCOPE == "EQ":
+        require_series = "EQ"    # primary path: EQ only. Pass require_series explicitly to override.
     holidays = _engine_holidays(db_path)
     shared, pvo, dlo, obs = [], [], [], []
     res = {"trade_date": trade_date, "observations": obs,
