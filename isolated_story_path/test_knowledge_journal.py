@@ -5,6 +5,8 @@ from pathlib import Path
 import sqlite3
 import sys
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from unittest.mock import patch
 
@@ -20,6 +22,72 @@ import versioned_event_store as V
 
 
 class KnowledgeJournalTest(unittest.TestCase):
+    def test_reinstate_and_nse_date_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp, 'journal.db')
+            J.initialize(journal)
+            path = F.write_src(os.path.join(tmp, 'source.csv'), [F.src_row('T','EQ','04-Aug-2026',100)])
+            raw = Path(path).read_bytes()
+            # 18:29 UTC is still 3 August in India; 18:30 UTC is 4 August.
+            early = dt.datetime(2026,8,3,18,29,tzinfo=dt.timezone.utc)
+            with patch.object(J, '_now', return_value=early):
+                with self.assertRaisesRegex(ValueError, 'precedes trade date'):
+                    J.append(journal,'2026-08-04','initial','src','reason',raw)
+            times = [early + dt.timedelta(minutes=i) for i in (1,2,3,4)]
+            with patch.object(J, '_now', side_effect=times):
+                _, initial = J.append(journal,'2026-08-04','initial','src','first',raw)
+                _, removed = J.append(journal,'2026-08-04','retract','src','incorrect retraction')
+                with self.assertRaisesRegex(ValueError, 'history'):
+                    J.append(journal,'2026-08-04','replace','src','not reinstatement',raw)
+                _, restored = J.append(journal,'2026-08-04','reinstate','src','correct retraction',raw)
+            for cutoff, expected in ((initial,1),(removed,0),(restored,1)):
+                db = os.path.join(tmp, cutoff.replace(':','_')+'.db')
+                J.reconstruct(journal,db,'2026-08-04',cutoff)
+                with sqlite3.connect(db) as c:
+                    self.assertEqual(c.execute('SELECT count(*) FROM bars').fetchone()[0],expected)
+
+    def test_failure_rolls_back_and_rebuild_does_not_expose_partial_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp, 'journal.db')
+            J.initialize(journal)
+            path = F.write_src(os.path.join(tmp,'src.csv'),[F.src_row('T','EQ','03-Aug-2026',100)])
+            raw = Path(path).read_bytes()
+            with sqlite3.connect(journal) as c:
+                c.execute("CREATE TRIGGER test_fail BEFORE INSERT ON journal_rows BEGIN SELECT RAISE(ABORT,'injected'); END")
+            with self.assertRaises(sqlite3.IntegrityError):
+                J.append(journal,'2026-08-03','initial','src','test failure',raw)
+            with sqlite3.connect(journal) as c:
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_files').fetchone()[0],0)
+                c.execute('DROP TRIGGER test_fail')
+            _, cutoff = J.append(journal,'2026-08-03','initial','src','test success',raw)
+            target = os.path.join(tmp,'out.db')
+            with patch.object(J.M, 'ingest_file', side_effect=RuntimeError('injected')):
+                with self.assertRaisesRegex(RuntimeError,'injected'):
+                    J.reconstruct(journal,target,'2026-08-03',cutoff)
+            self.assertFalse(os.path.exists(target))
+            self.assertFalse(any(name.startswith('.baranalysis-') for name in os.listdir(tmp)))
+
+    def test_simultaneous_writers_have_one_initial_winner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp, 'journal.db')
+            J.initialize(journal)
+            path = F.write_src(os.path.join(tmp,'src.csv'),[F.src_row('T','EQ','03-Aug-2026',100)])
+            raw = Path(path).read_bytes()
+            barrier = threading.Barrier(2)
+            def worker():
+                barrier.wait()
+                try:
+                    J.append(journal,'2026-08-03','initial','src','concurrent',raw)
+                    return 'ok'
+                except ValueError:
+                    return 'conflict'
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(lambda _: worker(), range(2)))
+            self.assertEqual(sorted(results), ['conflict','ok'])
+            with sqlite3.connect(journal) as c:
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_files').fetchone()[0],1)
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_seals').fetchone()[0],1)
+
     def test_invalid_sources_and_nonadvancing_clock_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             journal = os.path.join(tmp, 'journal.db')
@@ -27,6 +95,9 @@ class KnowledgeJournalTest(unittest.TestCase):
             path = F.write_src(os.path.join(tmp, 'source.csv'),
                                [F.src_row('T', 'EQ', '03-Aug-2026', 100)])
             raw = Path(path).read_bytes()
+            for source, reason in [('', 'reason'), ('source', '  ')]:
+                with self.assertRaisesRegex(ValueError, 'required'):
+                    J.append(journal, '2026-08-03', 'initial', source, reason, raw)
             instant = dt.datetime(2026, 8, 5, tzinfo=dt.timezone.utc)
             with patch.object(J, '_now', return_value=instant):
                 J.append(journal, '2026-08-03', 'initial', 'test', 'test', raw)
@@ -102,6 +173,10 @@ class KnowledgeJournalTest(unittest.TestCase):
                 db = os.path.join(tmp, f'rebuilt{i}.db')
                 J.reconstruct(journal, db, '2026-08-04', cutoff)
                 seen.append(R.story(db, 'T', '2026-08-04', 'weekly')['status'])
+                if i == 1:
+                    with sqlite3.connect(db) as c:
+                        self.assertEqual(c.execute("SELECT series FROM non_eq_observations WHERE symbol='T'").fetchone()[0], 'BE')
+                        self.assertEqual(c.execute("SELECT count(*) FROM bars WHERE date='2026-08-04'").fetchone()[0], 0)
             self.assertEqual(seen, ['UNAVAILABLE', 'PAUSED', 'DESCRIPTIVE_ONLY', 'UNAVAILABLE'])
             with sqlite3.connect(journal) as c:
                 self.assertEqual(c.execute('SELECT count(*) FROM journal_files').fetchone()[0], 4)
@@ -124,6 +199,21 @@ class KnowledgeJournalTest(unittest.TestCase):
             J.reconstruct(journal, db, '2026-08-03', t4)
             with sqlite3.connect(db) as c:
                 self.assertEqual(c.execute('SELECT MAX(date) FROM bars').fetchone()[0], '2026-08-03')
+
+    def test_reconstruction_detects_row_evidence_disagreement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp, 'journal.db')
+            J.initialize(journal)
+            path = F.write_src(os.path.join(tmp,'src.csv'),[F.src_row('T','EQ','03-Aug-2026',100)])
+            _, cutoff = J.append(journal,'2026-08-03','initial','src','test',Path(path).read_bytes())
+            # Simulate a privileged operator bypassing a trigger; this is not tamper-proof storage.
+            with sqlite3.connect(journal) as c:
+                c.execute('DROP TRIGGER journal_rows_no_update')
+                c.execute("UPDATE journal_rows SET symbol='X'")
+            target = os.path.join(tmp,'out.db')
+            with self.assertRaisesRegex(ValueError, 'do not match'):
+                J.reconstruct(journal,target,'2026-08-03',cutoff)
+            self.assertFalse(os.path.exists(target))
 
 
 if __name__ == '__main__':

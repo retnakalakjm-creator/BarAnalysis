@@ -3,6 +3,8 @@ import os
 import sqlite3
 import sys
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +18,39 @@ import versioned_event_store as V
 
 
 class VersionsTest(unittest.TestCase):
+    def test_activation_failure_rolls_back_audit_and_pointer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp,'versions.db')
+            V.initialize(db)
+            run = V.record(db,'T','test','2026-08-03',[], 'test')
+            with sqlite3.connect(db) as c:
+                c.execute("CREATE TRIGGER fail_active BEFORE INSERT ON version_active BEGIN SELECT RAISE(ABORT,'injected'); END")
+            with self.assertRaises(sqlite3.IntegrityError):
+                V.activate(db,'T',run,'test failure')
+            with sqlite3.connect(db) as c:
+                self.assertEqual(c.execute('SELECT count(*) FROM version_active').fetchone()[0],0)
+                self.assertEqual(c.execute('SELECT count(*) FROM version_activations').fetchone()[0],0)
+
+    def test_simultaneous_activations_are_serialized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp,'versions.db')
+            V.initialize(db)
+            first = V.record(db,'T','old','2026-08-03',[], 'first')
+            second = V.record(db,'T','new','2026-08-04',[], 'second')
+            barrier = threading.Barrier(2)
+            def worker(run):
+                barrier.wait()
+                return V.activate(db,'T',run,'concurrent test')
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                self.assertEqual(list(pool.map(worker,[first,second])),[True,True])
+            with sqlite3.connect(db) as c:
+                rows = c.execute('SELECT previous_run,new_run FROM version_activations ORDER BY activation_id').fetchall()
+                active = c.execute("SELECT run_id FROM version_active WHERE symbol='T'").fetchone()[0]
+            self.assertEqual(len(rows),2)
+            self.assertIsNone(rows[0][0])
+            self.assertEqual(rows[1][0],rows[0][1])
+            self.assertEqual(active,rows[1][1])
+
     def test_legacy_history_and_new_events_coexist_until_explicit_activation(self):
         legacy, _ = legacy_fixture._legacy_db()
         days = C._days()
@@ -30,8 +65,8 @@ class VersionsTest(unittest.TestCase):
             old_events = V.events_for_run(db, old)
             self.assertEqual(old_events[0]['candidate_id'], 'c1')
             self.assertTrue(V.activate(db, 'T', old, 'use legacy result'))
-            new = V.record(db, 'T', S.RULES['version'], days[26], events, 'new-fixture')
-            self.assertEqual(new, V.record(db, 'T', S.RULES['version'], days[26], events, 'new-fixture'))
+            new = V.record(db, 'T', S.RULES['version'], '2027-01-01', events, 'new-fixture')
+            self.assertEqual(new, V.record(db, 'T', S.RULES['version'], '2027-01-01', events, 'new-fixture'))
             with sqlite3.connect(db) as c:
                 self.assertEqual(c.execute('SELECT run_id FROM version_active WHERE symbol=\'T\'').fetchone()[0], old)
             self.assertTrue(V.activate(db, 'T', new, 'reviewed new event rules'))
@@ -41,7 +76,7 @@ class VersionsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 V.activate(db, 'OTHER', new, 'wrong symbol')
             with self.assertRaises(ValueError):
-                V.record(db, 'T', S.RULES['version'], days[26], [], 'new-fixture')
+                V.record(db, 'T', S.RULES['version'], '2027-01-01', [], 'new-fixture')
             with sqlite3.connect(db) as c:
                 self.assertEqual(c.execute('SELECT count(*) FROM version_activations').fetchone()[0], 2)
                 self.assertEqual(c.execute('SELECT count(DISTINCT rules_version) FROM version_runs').fetchone()[0], 2)
@@ -53,6 +88,11 @@ class VersionsTest(unittest.TestCase):
                     c.execute('DELETE FROM version_activations')
             with sqlite3.connect(legacy) as c:
                 self.assertEqual(c.execute('SELECT count(*) FROM state_event_runs').fetchone()[0], 2)
+            # Older as-of activation is an intentional, reasoned rollback.
+            self.assertTrue(V.activate(db, 'T', old, 'explicit rollback'))
+            with sqlite3.connect(db) as c:
+                self.assertEqual(c.execute("SELECT run_id FROM version_active WHERE symbol='T'").fetchone()[0], old)
+                self.assertEqual(c.execute('SELECT count(*) FROM version_activations').fetchone()[0], 3)
 
 
 if __name__ == '__main__':
