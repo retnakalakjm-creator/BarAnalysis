@@ -60,7 +60,7 @@ class RetractedEvents(unittest.TestCase):
         db = _rows(days)
         c = sqlite3.connect(db)                       # forward sessions, so horizons can be observed
         fwd = T.flat_rows(days[25:35], price=100.0, vol=1000.0, dq=990.0)
-        c.executemany("INSERT INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)", fwd)
+        c.executemany("INSERT INTO bars (symbol,date,prev_close,open,high,low,close,volume,deliv_qty,deliv_pct) VALUES (?,?,?,?,?,?,?,?,?,?)", fwd)
         c.commit()
         S.run(db, "T", days[34])
         before = c.execute("SELECT COUNT(*) FROM outcome_ledger_valid").fetchone()[0]
