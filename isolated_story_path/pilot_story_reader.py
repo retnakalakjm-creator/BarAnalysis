@@ -58,6 +58,10 @@ def story(db, symbol, day, view='daily'):
         result.update(status='DESCRIPTIVE_ONLY',where=f"EQ trading is recorded on {day}; the prior-period price comparison is unavailable.",
           open_question='Prior-20 comparison unavailable: ' + '; '.join(failed('daily_baseline')),
           watch='Check the recorded gate reasons and allow the required EQ history to rebuild.')
+        if availability['delivery_available']:
+            result['open_question']+=f". Delivery was {layer1['delivery_observation_pct']:.2f}%; it is supporting participation context."
+        else:
+            result['open_question']+='. Delivery unavailable: '+'; '.join(failed('delivery'))
         return result
     location=d.get('close_location_pct'); loc=f" The close was at {location:.1f}% of the day’s range." if availability['close_location_available'] else ''
     if not availability['close_comparison_available']:

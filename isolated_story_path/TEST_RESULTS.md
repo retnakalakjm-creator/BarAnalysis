@@ -18,9 +18,12 @@ test_reinstatement_link_must_be_current_retraction_of_same_date (test_knowledge_
 test_reinstatement_transition_table_and_links (test_knowledge_journal.KnowledgeJournalTest.test_reinstatement_transition_table_and_links) ... ok
 test_simultaneous_writers_have_one_initial_winner (test_knowledge_journal.KnowledgeJournalTest.test_simultaneous_writers_have_one_initial_winner) ... ok
 test_source_to_replay_story_and_versioned_events (test_knowledge_journal.KnowledgeJournalTest.test_source_to_replay_story_and_versioned_events) ... ok
+test_delivery_gate_failure_does_not_suppress_valid_price_ratios (test_story_acceptance.StoryAcceptance.test_delivery_gate_failure_does_not_suppress_valid_price_ratios) ... ok
 test_eight_prior_sessions_has_contract_reason_and_no_ratio (test_story_acceptance.StoryAcceptance.test_eight_prior_sessions_has_contract_reason_and_no_ratio) ... ok
 test_gate_withholds_numeric_ratios_even_if_metrics_contain_them (test_story_acceptance.StoryAcceptance.test_gate_withholds_numeric_ratios_even_if_metrics_contain_them) ... ok
+test_measured_muhurat_remains_ineligible_for_ordinary_ratios (test_story_acceptance.StoryAcceptance.test_measured_muhurat_remains_ineligible_for_ordinary_ratios) ... ok
 test_real_recording_time_does_not_claim_knowledge_on_3_december (test_story_acceptance.StoryAcceptance.test_real_recording_time_does_not_claim_knowledge_on_3_december) ... ok
+test_story_uses_current_gate_reason_not_a_hardcoded_count (test_story_acceptance.StoryAcceptance.test_story_uses_current_gate_reason_not_a_hardcoded_count) ... ok
 test_synthetic_late_source_retraction_and_correction_mechanism (test_story_acceptance.StoryAcceptance.test_synthetic_late_source_retraction_and_correction_mechanism) ... ok
 test_synthetic_reconstructed_candidate_is_interrupted_and_story_matches (test_story_acceptance.StoryAcceptance.test_synthetic_reconstructed_candidate_is_interrupted_and_story_matches) ... ok
 test_diacabs_story_reports_weekly_gate_and_does_not_claim_point_in_time (test_story_time_demo.SnapshotExperiment.test_diacabs_story_reports_weekly_gate_and_does_not_claim_point_in_time) ... ok
@@ -33,9 +36,9 @@ test_legacy_history_and_new_events_coexist_until_explicit_activation (test_versi
 test_simultaneous_activations_are_serialized (test_versioned_event_store.VersionsTest.test_simultaneous_activations_are_serialized) ... ok
 
 ----------------------------------------------------------------------
-Ran 26 tests in 34.073s
+Ran 29 tests in 42.553s
 
 OK
 ```
 
-The full project suite was not rerun. Synthetic-time tests do not establish historical source availability. The story acceptance tests do not call the versioned event store; its existing tests are also in this isolated suite.
+The full project suite was not rerun. Synthetic-time tests do not establish historical source availability. The first-story acceptance tests do not call the versioned event store; its existing tests are also in this isolated suite.

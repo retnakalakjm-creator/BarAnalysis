@@ -57,6 +57,40 @@ class StoryAcceptance(unittest.TestCase):
         self.assertFalse(gate['passed'])
         self.assertIn(gate['reason'],story_prose(result))
         self.assertIn('8 of 20',story_prose(result))
+        delivery = L.story_layer1(str(PILOT),'DIACABS','2026-11-16')['delivery_observation_pct']
+        self.assertIn(f'Delivery was {delivery:.2f}%',story_prose(result))
+        self.assertNotRegex(story_prose(result),r'\d+(?:\.\d+)?\s*[×x]')
+
+    def test_story_uses_current_gate_reason_not_a_hardcoded_count(self):
+        layer = copy.deepcopy(L.story_layer1(str(PILOT),'DIACABS','2026-11-16'))
+        gate = next(g for g in layer['availability']['gates'] if g['name']=='min_prior_sessions')
+        gate['reason'] = 'synthetic changed reason'
+        with patch.object(L,'story_layer1',return_value=layer):
+            result = R.story(str(PILOT),'DIACABS','2026-11-16','daily')
+        self.assertIn('synthetic changed reason',story_prose(result))
+        self.assertNotIn('8 of 20',story_prose(result))
+        self.assertNotRegex(story_prose(result),r'\d+(?:\.\d+)?\s*[×x]')
+
+    def test_delivery_gate_failure_does_not_suppress_valid_price_ratios(self):
+        original=L.gate_daily(str(PILOT),'DIACABS','2026-12-03',20,require_series='EQ')
+        forced=copy.deepcopy(original)
+        forced['delivery']['allowed']=False
+        forced['delivery']['reasons']=['synthetic delivery baseline withheld']
+        with patch.object(L,'gate_daily',return_value=forced):
+            result=R.story(str(PILOT),'DIACABS','2026-12-03','daily')
+        self.assertTrue(result['availability']['baseline_reliable'])
+        self.assertFalse(result['availability']['delivery_baseline_reliable'])
+        self.assertTrue(result['availability']['delivery_available'])
+        self.assertIn('Range was ',story_prose(result))
+        self.assertIn('Volume was ',story_prose(result))
+        self.assertRegex(story_prose(result),r'\d+(?:\.\d+)?\s*×')
+        self.assertIn('Delivery was ',story_prose(result))
+        self.assertFalse(next(g for g in result['availability']['gates'] if g['name']=='weekly_gate')['passed'])
+
+    def test_measured_muhurat_remains_ineligible_for_ordinary_ratios(self):
+        result=R.story(str(PILOT),'DIACABS','2026-11-08','daily')
+        self.assertTrue(result['availability']['special_session'])
+        self.assertFalse(result['availability']['baseline_reliable'])
         self.assertNotRegex(story_prose(result),r'\d+(?:\.\d+)?\s*[×x]')
 
     def test_gate_withholds_numeric_ratios_even_if_metrics_contain_them(self):
@@ -126,8 +160,12 @@ class StoryAcceptance(unittest.TestCase):
             self.assertTrue(after_late[1]['availability']['baseline_reliable'])
             self.assertIn('₹364.00',after_late[1]['where'])
             self.assertEqual(no_current[1]['status'],'UNAVAILABLE')
+            self.assertEqual(no_current[2]['status'],'UNAVAILABLE')
+            with sqlite3.connect(no_current[0]) as c:
+                self.assertEqual(c.execute("SELECT count(*) FROM bars WHERE symbol='DIACABS' AND date='2026-12-03'").fetchone()[0],0)
             self.assertEqual(set(no_current[1]['availability']),set(after_late[1]['availability']))
             self.assertIn('₹360.00',after_corrected[1]['where'])
+            self.assertNotIn('₹364.00',after_corrected[1]['where'])
             self.assertEqual(saved.read_bytes(),original_bytes)
             self.assertEqual(json.dumps({'daily':old_again[1],'weekly':old_again[2]},sort_keys=True).encode(),original_bytes)
             self.assertEqual(original[4],[])
