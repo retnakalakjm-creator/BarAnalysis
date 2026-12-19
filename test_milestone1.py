@@ -44,14 +44,14 @@ class Test01SeriesPreserved(Base):
         f = write_src(os.path.join(self.tmp, "d1.csv"), [
             src_row("AAA","EQ","03-Aug-2026",100), src_row("BBB","BE","03-Aug-2026",50),
             src_row("PGINVIT","IV","03-Aug-2026",90)])
-        M.ingest_file(self.db, f, "run-d1")
+        M.ingest_file(self.db, f, "run-d1", primary_scope="ALL")
         got = dict(self.q("SELECT symbol, series FROM bars WHERE date='2026-08-03'"))
         self.assertEqual(got, {"AAA":"EQ","BBB":"BE","PGINVIT":"IV"})
 
 class Test02NoEqOnlyFilter(Base):
     def test_be_session_is_stored_not_discarded(self):
         f = write_src(os.path.join(self.tmp, "d4.csv"), [src_row("DIACABS","BE","04-Aug-2026",200)])
-        M.ingest_file(self.db, f, "run-d4")
+        M.ingest_file(self.db, f, "run-d4", primary_scope="ALL")
         self.assertEqual(len(self.q("SELECT * FROM bars WHERE symbol='DIACABS' AND date='2026-08-04'")), 1)
 
 class Test03UncertainTransition(Base):
@@ -59,7 +59,7 @@ class Test03UncertainTransition(Base):
         # EQ on 14 Aug, no stored bar on 17 Aug (expected session), BE on 18 Aug
         f1 = write_src(os.path.join(self.tmp, "a.csv"), [src_row("ZZZ","EQ","14-Aug-2026",100)])
         f2 = write_src(os.path.join(self.tmp, "b.csv"), [src_row("ZZZ","BE","18-Aug-2026",100)])
-        M.ingest_file(self.db, f1, "run-a"); M.ingest_file(self.db, f2, "run-b")
+        M.ingest_file(self.db, f1, "run-a", primary_scope="ALL"); M.ingest_file(self.db, f2, "run-b", primary_scope="ALL")
         t = M.derive_transitions(self.db, "ZZZ")
         self.assertEqual(len(t), 1)
         self.assertEqual(t[0]["status"], "uncertain")
@@ -71,7 +71,7 @@ class Test04ExactTransition(Base):
     def test_consecutive_expected_sessions_are_exact(self):
         f1 = write_src(os.path.join(self.tmp, "a.csv"), [src_row("YYY","EQ","03-Aug-2026",100)])
         f2 = write_src(os.path.join(self.tmp, "b.csv"), [src_row("YYY","BE","04-Aug-2026",100)])
-        M.ingest_file(self.db, f1, "run-a"); M.ingest_file(self.db, f2, "run-b")
+        M.ingest_file(self.db, f1, "run-a", primary_scope="ALL"); M.ingest_file(self.db, f2, "run-b", primary_scope="ALL")
         t = M.derive_transitions(self.db, "YYY")
         self.assertEqual(t[0]["status"], "exact")
         self.assertEqual(t[0]["missing_sessions_between"], 0)
@@ -81,7 +81,7 @@ class Test05NoCrossTransitionRatio(Base):
         rows_eq = [src_row("XXX","EQ",d,100) for d in ["03-Aug-2026","04-Aug-2026","05-Aug-2026"]]
         rows_be = [src_row("XXX","BE",d,100) for d in ["06-Aug-2026","07-Aug-2026"]]
         for i, r in enumerate(rows_eq + rows_be):
-            M.ingest_file(self.db, write_src(os.path.join(self.tmp, f"x{i}.csv"), [r]), f"run-x{i}")
+            M.ingest_file(self.db, write_src(os.path.join(self.tmp, f"x{i}.csv"), [r]), f"run-x{i}", primary_scope="ALL")
         ok, reason = M.daily_ratio_allowed(self.db, "XXX", "2026-08-07", window_sessions=4)
         self.assertFalse(ok)
         self.assertIn("transition", reason)
@@ -91,7 +91,7 @@ class Test06TransitionWeek(Base):
         # Mixed week: EQ Mon-Tue, BE Wed-Fri (week of 3 Aug 2026)
         days = [("03-Aug-2026","EQ"),("04-Aug-2026","EQ"),("05-Aug-2026","BE"),("06-Aug-2026","BE")]
         for i,(d,s) in enumerate(days):
-            M.ingest_file(self.db, write_src(os.path.join(self.tmp, f"m{i}.csv"), [src_row("WWW",s,d,100)]), f"run-m{i}")
+            M.ingest_file(self.db, write_src(os.path.join(self.tmp, f"m{i}.csv"), [src_row("WWW",s,d,100)]), f"run-m{i}", primary_scope="ALL")
         comp, excluded = M.weekly_composition(self.db, "WWW", "2026-08-03")
         self.assertEqual(comp, "mixed_series_week")
         self.assertTrue(excluded)
@@ -100,16 +100,16 @@ class Test06TransitionWeek(Base):
         # Week of 10 Aug 2026: BE from Monday 10 Aug, EQ before (Friday 7 Aug)
         days = [("07-Aug-2026","EQ"),("10-Aug-2026","BE"),("11-Aug-2026","BE")]
         for i,(d,s) in enumerate(days):
-            M.ingest_file(self.db, write_src(os.path.join(self.tmp, f"n{i}.csv"), [src_row("VVV",s,d,100)]), f"run-n{i}")
+            M.ingest_file(self.db, write_src(os.path.join(self.tmp, f"n{i}.csv"), [src_row("VVV",s,d,100)]), f"run-n{i}", primary_scope="ALL")
         comp, excluded = M.weekly_composition(self.db, "VVV", "2026-08-10")
         self.assertEqual(comp, "new_series_only_transition_week")
         self.assertTrue(excluded)
 
 class Test07SeriesConflict(Base):
     def test_conflict_recorded_stored_kept_dependents_withheld_unaffected_available(self):
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "c1.csv"), [src_row("CCC","EQ","03-Aug-2026",100)]), "run-c1")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "c1.csv"), [src_row("CCC","EQ","03-Aug-2026",100)]), "run-c1", primary_scope="ALL")
         # second source says BE for the same session: series conflict
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "c2.csv"), [src_row("CCC","BE","03-Aug-2026",100)]), "run-c2")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "c2.csv"), [src_row("CCC","BE","03-Aug-2026",100)]), "run-c2", primary_scope="ALL")
         conf = M.conflicts_for(self.db, "CCC", "2026-08-03")
         self.assertEqual(len(conf), 1)
         self.assertEqual(conf[0]["field"], "series")
@@ -125,8 +125,8 @@ class Test07SeriesConflict(Base):
 
 class Test08DeliveryOnlyConflict(Base):
     def test_delivery_conflict_withholds_delivery_only(self):
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "e1.csv"), [src_row("DDD","EQ","03-Aug-2026",100,dq="500",dp="50.00")]), "run-e1")
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "e2.csv"), [src_row("DDD","EQ","03-Aug-2026",100,dq="700",dp="70.00")]), "run-e2")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "e1.csv"), [src_row("DDD","EQ","03-Aug-2026",100,dq="500",dp="50.00")]), "run-e1", primary_scope="ALL")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "e2.csv"), [src_row("DDD","EQ","03-Aug-2026",100,dq="700",dp="70.00")]), "run-e2", primary_scope="ALL")
         conf = M.conflicts_for(self.db, "DDD", "2026-08-03")
         self.assertTrue(any(c["field"] in ("deliv_qty","deliv_pct") for c in conf))
         val, reason = M.delivery_visible(self.db, "DDD", "2026-08-03")
@@ -137,7 +137,7 @@ class Test08DeliveryOnlyConflict(Base):
 
 class Test09PlaceholderIsMissing(Base):
     def test_dash_stored_as_null_with_token_kept(self):
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "p.csv"), [src_row("PPP","BE","03-Aug-2026",100,dq="-",dp="-")]), "run-p")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "p.csv"), [src_row("PPP","BE","03-Aug-2026",100,dq="-",dp="-")]), "run-p", primary_scope="ALL")
         row = self.q("SELECT deliv_qty, deliv_pct, delivery_status FROM bars WHERE symbol='PPP'")[0]
         self.assertIsNone(row[0]); self.assertIsNone(row[1])
         self.assertEqual(row[2], "placeholder")
@@ -149,10 +149,10 @@ class Test10Quarantine(Base):
     def test_quarantine_survives_reimport_and_other_runs(self):
         # Rows carry a trade date; the rule is keyed by date, so a second file for the same date is also withheld.
         # The 11 September 2026 quarantine is seeded by migrate_schema (first entry of the quarantine table).
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "q1.csv"), [src_row("QQQ","EQ","11-Sep-2026",100,dq="500",dp="50.00")]), "run-q1")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "q1.csv"), [src_row("QQQ","EQ","11-Sep-2026",100,dq="500",dp="50.00")]), "run-q1", primary_scope="ALL")
         # re-import of the same content, and a different file for the same date with the same values (no conflict)
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "q1b.csv"), [src_row("QQQ","EQ","11-Sep-2026",100,dq="500",dp="50.00")]), "run-q1-reimport")
-        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "q2.csv"), [src_row("QQQ","EQ","11-Sep-2026",100,dq="500",dp="50.00")]), "run-q2-different-file")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "q1b.csv"), [src_row("QQQ","EQ","11-Sep-2026",100,dq="500",dp="50.00")]), "run-q1-reimport", primary_scope="ALL")
+        M.ingest_file(self.db, write_src(os.path.join(self.tmp, "q2.csv"), [src_row("QQQ","EQ","11-Sep-2026",100,dq="500",dp="50.00")]), "run-q2-different-file", primary_scope="ALL")
         val, reason = M.delivery_visible(self.db, "QQQ", "2026-09-11")
         self.assertIsNone(val)
         self.assertIn("pending reconciliation", reason)
@@ -167,7 +167,7 @@ class Test11LifecycleAcrossTransition(Base):
     def test_candidate_crossing_unresolved_transition_has_no_outcome(self):
         f1 = write_src(os.path.join(self.tmp, "l1.csv"), [src_row("LLL","EQ","03-Aug-2026",100)])
         f2 = write_src(os.path.join(self.tmp, "l2.csv"), [src_row("LLL","BE","05-Aug-2026",100)])
-        M.ingest_file(self.db, f1, "run-l1"); M.ingest_file(self.db, f2, "run-l2")
+        M.ingest_file(self.db, f1, "run-l1", primary_scope="ALL"); M.ingest_file(self.db, f2, "run-l2", primary_scope="ALL")
         status = M.candidate_outcome_status(self.db, "LLL", opened="2026-08-03", horizon_sessions=5)
         self.assertEqual(status["outcome"], "interrupted")
         self.assertIsNone(status["confirmed_or_failed"])
