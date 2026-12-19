@@ -80,7 +80,7 @@ class LaterDeliveryConflicts(B.Base):
         run(self, "QTY", "2026-03-11", dq="500", dp="50.00", label="QTY-a")
         run(self, "QTY", "2026-03-11", dq="600", dp="50.00", label="QTY-b")
         fields = {r[0] for r in self.q("SELECT field FROM conflicts WHERE symbol='QTY' AND status='open'")}
-        self.assertEqual(fields, {"deliv_qty"})
+        self.assertEqual(fields, {"deliv_qty", "delivery_status"})  # changed quantity makes pair inconsistent
         val, reason = M.delivery_visible(self.db, "QTY", "2026-03-11")
         self.assertIsNone(val)
 
