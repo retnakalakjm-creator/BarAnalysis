@@ -1,0 +1,9 @@
+# DIACABS story path — isolated review
+
+The 3 December 2026 readings are deterministic templates generated from the 23-EQ-bar DIACABS research database, with source dates from 3 August through 3 December. The original research database and repository were not modified. The daily gate allows its post-return prior-20 comparison. The weekly gate rejects a completed weekly comparison because the week is in progress and fewer than 20 comparable weeks exist. Data are for a research pilot only and historical knowledge-time is unverified.
+
+The reader patch adds the weekly gate to weekly output and labels the missing knowledge-time proof. The separate test exercises a synthetic late-added interruption and later retraction using SQLite copies, confirms an earlier copied snapshot remains unchanged, and exercises event replay and persistence in a disposable copy. It does not test real source ingestion, immutable per-observation timestamps, or source correction/retraction end to end. It does not establish an operational point-in-time publication system.
+
+Both tests passed with python -m unittest -v test_story_time_demo. For reproduction, use the previously delivered DIACABS_Story_Reader_Pilot_V2 package and the project files from commit 168a3d9ef44bd2707d1152146504b23144f9ef64, together with the earlier isolated interruption pilot patch. The synthetic test also uses the snapshot's test helpers. The 3 December database is supplied by the prior DIACABS pilot, not duplicated here.
+
+Open: immutable observation/correction knowledge times and end-to-end as-of ingestion, rules-version coexistence and migration, full Market Story publication, and the four full-suite errors previously reported (two pre-existing mock issues; two caused by the version guard). No RAG or LLM is used in this pilot.

@@ -1,0 +1,45 @@
+{
+  "symbol": "DIACABS",
+  "as_of": "2026-12-03",
+  "scope": "EQ",
+  "research_pilot": true,
+  "knowledge_time_status": "UNVERIFIED",
+  "knowledge_time_note": "The source snapshot does not establish what was known at the historical cutoff.",
+  "lifecycle_events": [],
+  "status": "AVAILABLE",
+  "gate": {
+    "trade_date": "2026-12-03",
+    "observations": [
+      "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+    ],
+    "price_volume": {
+      "allowed": true,
+      "reasons": []
+    },
+    "delivery": {
+      "allowed": true,
+      "reasons": [],
+      "integrity_sessions": [],
+      "usable": 20,
+      "required_usable": 16
+    }
+  },
+  "weekly_status": "week to date",
+  "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+  "weekly_gate": {
+    "week_date": "2026-12-03",
+    "allowed": false,
+    "reasons": [
+      "withheld: week in progress (week to date), not a complete weekly candle",
+      "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+    ],
+    "baseline": [
+      null,
+      null
+    ],
+    "week_status": "week to date"
+  },
+  "where": "Week starting 2026-11-30 is in progress: high ₹372.00, low ₹338.15, latest close ₹364.00. The close is +0.29% against the prior-week close.",
+  "open_question": "Unavailable: fewer than 20 prior comparable weeks",
+  "watch": "Watch the prior-week low, ₹345.85, as a reference level."
+}

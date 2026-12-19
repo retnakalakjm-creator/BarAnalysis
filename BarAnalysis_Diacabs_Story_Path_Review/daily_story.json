@@ -1,0 +1,32 @@
+{
+  "symbol": "DIACABS",
+  "as_of": "2026-12-03",
+  "scope": "EQ",
+  "research_pilot": true,
+  "knowledge_time_status": "UNVERIFIED",
+  "knowledge_time_note": "The source snapshot does not establish what was known at the historical cutoff.",
+  "lifecycle_events": [],
+  "status": "AVAILABLE",
+  "gate": {
+    "trade_date": "2026-12-03",
+    "observations": [
+      "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+    ],
+    "price_volume": {
+      "allowed": true,
+      "reasons": []
+    },
+    "delivery": {
+      "allowed": true,
+      "reasons": [],
+      "integrity_sessions": [],
+      "usable": 20,
+      "required_usable": 16
+    }
+  },
+  "weekly_status": "week to date",
+  "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+  "where": "The close was ₹364.00, +4.99% against the previous trading close. The close was at 100.0% of the day’s range. It opened +1.44% from that close, then moved +3.50% from open to close.",
+  "open_question": "Range was 0.76× its prior-20 average; Volume was 0.85× its prior-20 average. Delivery was 56.72%; it is supporting participation context. The week is still in progress.",
+  "watch": "Watch the prior close, ₹346.70, as a reference for whether the latest advance is retained."
+}
