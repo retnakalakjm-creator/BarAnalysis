@@ -1,6 +1,7 @@
 """Fixtures for state_engine.py (rules version 3). Synthetic series; transitions worked out by hand."""
 import sqlite3
 import unittest
+from unittest import mock
 
 import metrics_v2 as M
 import state_engine as S
@@ -335,7 +336,9 @@ class CalendarFixtures(unittest.TestCase):
         rows.append(T.bar("2026-01-30", 100.0, 100.0, 101.0, 99.0, 100.0, 1000.0, 990.0))
         rows.append(T.bar("2026-02-01", 100.0, 100.0, 101.0, 99.0, 100.0, 12000000.0, 11000000.0))  # Budget Sunday
         rows.append(T.bar("2026-02-02", 100.0, 100.0, 101.0, 99.0, 100.5, 1000.0, 990.0))
-        r = M.compute_layer1("T", "2026-02-02", db=T.make_db(rows))["daily"]
+        sources = dict(M.SPECIAL_SESSION_SOURCES, **{"2026-02-01": "inferred_from_volume"})
+        with mock.patch.object(M, "SPECIAL_SESSION_SOURCES", sources):
+            r = M.compute_layer1("T", "2026-02-02", db=T.make_db(rows))["daily"]
         self.assertTrue(r["reference_provisional"])
 
 
