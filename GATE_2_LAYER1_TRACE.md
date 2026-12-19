@@ -131,100 +131,233 @@ weekly_facts/week_table independently aggregate data.
 This is a correctness consolidation, not a mechanical wrapper transfer.
 Use `metrics_v2.py` as the canonical deterministic core because replay already
 uses it, its EQ segment handling is correct on the pilot, and its calendar
-and per-session baseline policies are stricter. **Canonical adoption is
-blocked until the two correctness fixes below pass their regression checks.**
+and per-session baseline policies are stricter. Adoption is blocked until
+the canonical correctness fixes and availability-contract acceptance pass.
 
 ### Ordered implementation tasks
 
 | Task | Scope | Status |
 |---|---|---|
 | G2.1 — Trace all three calculation paths and record discrepancies | Diagnostic | Complete |
-| G2.2 — Fix Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Pending; prerequisite |
-| G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point | Focused canonical fix | Pending; prerequisite |
-| G2.4 — Move existing eligibility and availability contract into the canonical Layer 1 | Consolidation | Pending |
-| G2.5 — Retire app.py compute() calculation body; retain a thin adapter if needed | Small | Pending |
-| G2.6 — Retire duplicated calculations in app.py metric/report-fact helpers | Medium; independent helper comparisons | Pending |
-| G2.7 — Retire metrics.py calculations or convert to a compatibility adapter; audit callers including replay | Consolidation | Pending |
+| G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Pending; prerequisite |
+| G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Pending; prerequisite |
+| G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Pending; prerequisite |
+| G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Pending |
+| G2.6a — Consolidate weekly_facts() | Helper comparison | Pending |
+| G2.6b — Consolidate week_table() aggregation | Helper comparison | Pending |
+| G2.6c — Consolidate daily_summary_text() | Helper comparison | Pending |
+| G2.6d — Consolidate previous_sessions_text() using historical Layer 1 calls | Separate, non-trivial historical evaluation | Pending |
+| G2.7 — Convert metrics.py calculations to compatibility forwarders; audit callers including replay | Consolidation | Pending |
 | G2.8 — Compare Gate 1 and Gate 2 story payloads on a fresh source-reconciled working copy | Acceptance | Pending |
-| G2.9 — Run negative controls, regression suite and record intentional behaviour changes | Acceptance | Pending |
+| G2.9 — Full project suite, five decisive cases, negative controls and before/after behaviour-change deliverable | Acceptance | Pending |
 
-Tasks G2.2 and G2.3 must pass before any existing calculation path is
-retired or redirected to the canonical engine. No production activation
-or real database migration is implied by this plan.
+G2.2 and G2.3 must pass before any existing calculation path is retired
+or redirected. G2.4 must complete before G2.5 (and before other ordinary
+equity consumers are switched to the canonical publication contract).
+No production activation or real database migration is implied.
 
 ### G2.2 — Delivery integrity must be enforced inside the metric engine
 
 A source Delivery percentage that disagrees with quantity-derived percentage
 under the accepted tolerance is not verified Delivery evidence. Correct
 `metrics_v2.py` itself, not just a reader or presentation wrapper.
-Preserve both source values for diagnosis; withhold the affected individual
-Delivery observation and dependent rolling comparisons when the measured
-session or applicable prior window has an unresolved integrity mismatch.
-Preserve independently valid price and volume outputs. Apply the existing
-Gate 1 coverage and integrity rules; do not invent a new threshold.
 
-Required checks: the synthetic 3 December source percentage of 80%
-(implied 56.7234%) must no longer produce a usable Delivery comparison.
-A mismatched prior observation must also withhold the affected rolling
-Delivery output; price and volume must be unchanged. Retest a valid
-individual Delivery observation on 16 November with insufficient rolling history,
-and a normal valid measured pair on 3 December.
+| Condition | Expected result |
+|---|---|
+| Valid measured Delivery, insufficient prior coverage | Individual observation available; rolling comparison withheld |
+| Measured Delivery pair inconsistent | Individual Delivery and dependent comparisons withheld |
+| Integrity mismatch within required prior window | Affected rolling Delivery comparison withheld; separately valid measured observation stays available |
+| Delivery-only integrity problem | Independently valid price and volume unchanged |
+| Source percentage differs from recomputed percentage | Preserve both separately as internal audit evidence, including mismatch reason; neither conflicting value is publication-ready and the narrative must not publish either |
+
+Apply the existing Gate 1 coverage and integrity rules; do not invent new
+thresholds. This applies to **Daily and Weekly** calculations. A mismatch
+in a required prior comparable week bars the affected Weekly Delivery
+comparison, even when the measured week's Delivery is independently
+valid. A valid measured Weekly Delivery percentage uses the sum of
+delivered quantity divided by the sum of corresponding traded quantity
+times 100, subject to the existing weekly coverage, integrity and
+publication gates. A measured week with an unresolved applicable Delivery
+mismatch cannot publish that affected aggregate as verified; do not
+silently omit offending sessions to manufacture a complete total.
+A valid descriptive Weekly/WTD observation does not authorize a gate-denied
+rolling comparison.
+
+Required Daily checks: the synthetic 3 December source percentage of 80%
+(implied 56.7234%) no longer produces usable Delivery metrics; preserve both
+for internal inspection only. A mismatched prior observation withholds
+the affected rolling Delivery output; price and volume are unchanged.
+Retest valid individual Delivery on 16 November and a valid measured
+pair on 3 December. Required Weekly checks: use a synthetic complete
+week with an otherwise sufficient 20-week baseline, inject a mismatch
+in a prior week and separately in the measured week; assert withheld
+weekly Delivery comparisons, independently valid price/volume unchanged,
+and show the valid measured weekly total only when otherwise eligible.
+Retain the existing coverage boundary controls (15/20 withheld; 16/20
+ordinary valid Delivery coverage where all other eligibility rules pass).
 
 ### G2.3 — Explicit scope is an enforced contract, not a caller convention
 
 Ordinary NSE equity analysis must use one canonical entry point that
-enforces EQ scope. Prefer requiring an explicit scope in the underlying
-general-purpose metric engine: omitted/None scope fails closed rather
-than falling back to ALL. Any intentional ALL-series research path must
-explicitly request ALL and must not be reachable through the ordinary
-equity reader. Audit the loaders and call chain (including replay,
-application adapters and historical summaries) for implicit ALL defaults
-before retiring duplicate calculations.
+hard-codes EQ scope and rejects any scope override. The underlying
+general-purpose metric engine must require an explicit supported scope:
+omitted/None scope fails closed rather than falling back to ALL.
+An intentional ALL research path explicitly requests ALL and is not
+reachable through ordinary equity analysis. Log explicitly non-EQ
+general-engine invocations using ordinary application logging, not a
+new audit subsystem.
 
-Required checks: the ordinary equity entry point withholds the 2 December
-ratios (19 comparable prior sessions) and allows the supported 3 December
-ratios (20 comparable prior sessions). The 16 November count is eight.
-An omitted/None scope cannot silently produce the premature ALL-series
-result. An explicitly requested ALL research control may remain for
-diagnostics, but is not accepted ordinary-equity output.
+Scope applies to all Daily and Weekly inputs and references, including
+historical summaries and replay. No observed non-EQ interruption period,
+pre-return segment, unknown-series session or incomplete resumption week
+may enter a compatible post-return baseline. A mixed/interrupted
+transition week is not an ordinary comparable baseline week.
 
-### G2.4–G2.7 — One implementation, separate application tasks
+Required audit: search equity code paths (`app.py`, `state_engine.py`,
+story reader, metric loaders, historical helpers and other reachable
+callers) for explicit ALL, None and omitted-scope calls, including the
+actual parameter names `primary_scope` and `require_series`. Resolve
+each unsafe hit or demonstrate that it belongs exclusively to deliberate
+research/test code; retain a short caller disposition in the acceptance
+record. Static search is not the sole guarantee: exercise entry-point
+rejection of an attempted ALL/None override, and verify underlying
+engine rejection of omitted/None scope. Use the shared five decisive
+cases below for ordinary-equity results, including both Daily restart
+and incomplete Weekly resumption. Retain an explicitly ALL-scoped
+research negative control; it must not enter the ordinary equity path.
 
-Freeze the intentional differences: interruption boundaries, immediately
-previous trading-session reference including Muhurat, measured special
-suppression, incomplete-data week handling, prior-week comparability,
-per-session Weekly volume/Delivery normalization, Delivery coverage and
-independent integrity withholding. Preserve independently valid individual
-Delivery on short Daily baselines. The existing Weekly gate continues
-to govern publication, including WTD comparisons that it denies.
+### G2.4 — Canonical availability acceptance
 
-Retiring `app.compute()` is a narrow adapter change (G2.5). Retiring the
-report-fact helpers is separate work (G2.6), not assumed complete because
-compute() delegates. Preserve presentation and compatible keys where
-needed, and eliminate duplicate calculations in:
+Use the existing Gate 1 `isolated_story_path/milestone1.py::story_layer1()`
+availability dictionary as the reference, not a new schema or a simplified
+example. The entire available/unavailable-session contract must match on
+unchanged admissible pilot inputs, including field names, types, counts,
+boolean decisions, ordered gate entries (scope/name/passed/reason) and
+reason strings. Fields include `session_status`, `baseline_n`,
+`baseline_window`, `baseline_reliable`, `delivery_available`,
+`delivery_baseline_reliable`, `week_complete`, `weekly_comparison_reliable`,
+`weekly_candle_available`, `week_in_progress`, `week_status`,
+`weekly_ratio_basis`, `special_session`, `close_comparison_available`,
+`close_location_available`, `gap_and_intraday_available`,
+`prior_week_return_available`, `prior_week_low_available` and `gates`.
+Compare complete dictionaries against Gate 1 on the same fresh copy,
+not merely the presence of selected keys. Cover paused/missing EQ sessions
+and independent Delivery denial too.
 
-| Helper | Required focused comparison |
+On 16 November assert baseline_n=8, baseline_window=20,
+baseline_reliable=false, the min_prior_sessions gate reason exactly
+"8 of 20 prior sessions", delivery_available=true (58.83% displayed),
+and delivery_baseline_reliable=false. On 2 December assert 19/20 and
+unreliable Daily ratios; on 3 December assert 20/20 and reliable Daily
+price/volume and Delivery ratios. The latter does **not** imply Weekly
+comparison approval: the WTD/short Weekly baseline stays withheld in
+the Gate 1 publication contract. The measured-Muhurat and incomplete-week
+cases below must also preserve their respective withholding semantics.
+The original Gate 1 reader's reason-string negative control must still
+work, and no ratio may be published for a denied applicable gate even
+if an internal field exists. Corrected-integrity cases must pass G2.2;
+do not require parity with a known defective raw legacy metric.
+G2.4 is complete only when the contract tests pass, before forwarding
+app.compute().
+
+### G2.5–G2.7 — Forwarders, not deletion
+
+The default definition of retirement is **forwarder-only**: keep the
+existing public function while delegating calculations to canonical EQ
+Layer 1. A compatibility forwarder may translate argument/field names
+and format output, but must contain no independent metric arithmetic,
+threshold, baseline eligibility rule or special-session decision branch.
+Keep explicit research scope isolated. Deleting an exported function
+is not required for this milestone. Audit remaining callers to determine
+which use the canonical entry point directly and which retain an adapter.
+The original three-engine diagnostic remains evidence pinned to its
+original pre-consolidation source blobs, even after forwarders replace
+the former implementations.
+
+Retiring app.compute() (G2.5) is one narrow adapter change. G2.6 must
+separately replace metric logic in each report-fact helper:
+
+| Subtask | Required focused comparison |
 |---|---|
-| `weekly_facts()` (and `week_table()` aggregation it uses) | Completed, shortened, incomplete and interrupted weeks; WTD withholding; approved Weekly normalization and Delivery |
-| `daily_summary_text()` | Daily direction, gap, retention, special-session treatment, available and withheld Daily ratios and individual Delivery |
-| `previous_sessions_text()` | Prior-session selection and each historical metric/availability result at that session's cutoff |
+| G2.6a — weekly_facts() | Completed, shortened, incomplete and interrupted weeks; WTD withholding; approved Weekly normalization and Delivery |
+| G2.6b — week_table() | Canonical session grouping, weekly aggregation, complete/incomplete/resumption-week status and eligibility |
+| G2.6c — daily_summary_text() | Daily direction, gap, retention, special-session treatment, available and withheld Daily ratios and individual Delivery |
+| G2.6d — previous_sessions_text() | Historical session selection and a separate canonical Layer 1 evaluation at each historical session cutoff, with its own applicable prior-20 window and availability; append a later bar and verify that earlier effective-date results do not change on the same knowledge snapshot |
 
-Each helper needs its own before/after comparison against canonical facts.
-Record intentional behaviour changes rather than forcing parity with a
-known defective calculation. Retire `metrics.py` calculations or make
-it a compatibility adapter only after auditing callers. Do not introduce
-a fourth metric implementation.
+G2.6d is a non-trivial historical evaluation, not a single current-day
+metrics call. Use existing canonical computations rather than a new
+replay engine or a new historical-arrival-time system. For each helper,
+compare against approved canonical facts and record intentional changes,
+rather than forcing numerical parity with defective legacy paths.
+G2.7 converts remaining metrics.py formulas to compatibility forwarders
+and verifies no reachable duplicate deterministic calculation remains.
+Do not introduce a fourth implementation.
 
-### G2.8–G2.9 — Acceptance
+### G2.8 — Shared five decisive regression cases
 
-On a fresh source-reconciled scratch DB, compare Daily and Weekly Gate 1
-and consolidated application story evidence/results, including 16 November
-and 2/3 December. Assert that a changed bar changes the applicable result.
-Run the relevant regression suite, including checks for the two canonical
-fixes and each helper listed above; record the actual results and intentional
-behaviour changes. Raw dictionaries of the old engines have different
-schemas; A == B applies to equivalent canonical story payloads, not
-legacy field names or nondeterministic LLM responses.
+Use this same list for G2.3, G2.4, G2.8 and final G2.9 acceptance, on
+the retained real DIACABS inputs (with existing labelled synthetic
+controls where a real data case cannot detect a leak).
+
+| Case | Canonical outcome | Evidence to compare |
+|---|---|---|
+| 16 Nov 2026 | 8/20; no Daily ratios; valid individual Delivery 58.83% | Exact availability, Daily and Weekly story evidence |
+| 2 Dec 2026 | 19/20; no Daily ratios across interruption | Negative boundary control; deliberate ALL research result differs |
+| 3 Dec 2026 | 20/20; supported Daily ratios available, Weekly comparisons still withheld | Positive arithmetic control; exact availability and Daily/Weekly story payloads |
+| 8 Nov 2026 Muhurat | Measured special session; ordinary Daily ratios withheld | Daily special classification and withheld ratios, including synthetic sufficient-baseline control |
+| Week ending 8 Nov 2026 | Incomplete resumption week, excluded from comparable Weekly baseline | Weekly status/eligibility and withholding; verify its exclusion from subsequent baseline counts |
+
+Compare Gate 1 (A) and consolidated application story path (B) on a fresh
+source-reconciled scratch copy for all five cases. Compare canonical
+availability and equivalent deterministic story facts, not legacy
+dictionary names or nondeterministic LLM prose. Assert the output changes
+specifically when an eligible source bar changes, using the existing
+negative control; also verify the withheld paths do not emit disallowed
+ratios. Neither this effective-date comparison nor a working-copy run
+proves historical pre-journal knowledge time.
+
+### G2.9 — Required behaviour-change record and full acceptance
+
+The following is the pre-implementation change register, not a claim
+that any after-result has been implemented. Use it as the deliverable
+template: for every row record observed before/after values or statuses,
+test name/result and the resolved policy; add any other actual changes
+discovered by the full suite.
+
+| Behaviour | Before (traced legacy/raw path) | Required after | Policy basis |
+|---|---|---|---|
+| 16 Nov prior Daily sessions | 9 including 3 Aug | 8 starting 3 Nov | Agreed EQ restart |
+| 2 Dec Daily ratios | Premature ratios shown by raw legacy/ALL computation | Withheld, 19/20 | Agreed EQ restart |
+| Measured Muhurat ordinary ratios | Legacy raw computation produces ratios with enough prior data | Withheld | Existing normal-session rule |
+| Session after Muhurat (9 Nov) return reference | metrics.py uses previous normal 6 Nov close (app uses file previous close) | Immediately preceding trading session, 8 Nov close | Existing v2 reference policy |
+| Week ending 8 Nov | Legacy complete | Incomplete, not a comparable week | Agreed resumption-week rule |
+| WTD range ratio | app raw range ratio with 20 weeks | Withheld | Gate 1 comparison contract |
+| Weekly volume normalization | Legacy week-total vs week-total comparison | Canonical v2 per-session normalization for otherwise eligible comparisons | Existing v2 target; retain Gate 1 publication gate |
+| Delivery baseline 15/20 | Legacy ratio available | Withheld | Existing 16/20 coverage policy |
+| Measured Delivery discrepancy | v2 flags mismatch but retains ratio | Withhold affected Delivery; preserve price/volume and audit-only raw values | Gate 1 integrity contract |
+| 16 Nov individual Delivery | metrics.py suppresses; app and v2 expose it | Show valid 58.83%; rolling Delivery withheld | Gate 1 independent observation contract |
+
+These are the governing targets from the accepted EQ/Gate 1 policy and
+chosen v2 semantics, not permission to change unrelated formulas. Any
+new behaviour not covered by the agreed policy must be resolved before
+changing it; record the decision. The register remains pending until
+actual consolidated-path results and test evidence are supplied.
+
+**Gate 2 acceptance requires all of the following:**
+
+1. The full project suite passes on the consolidation candidate, including
+   G2.2–G2.7 targeted tests (Daily and Weekly integrity/scope, full availability
+   contract parity, separate helper comparisons and caller audit).
+2. All five decisive regression cases pass.
+3. The before/after behaviour-change record is complete and reviewed.
+4. A == B holds for the equivalent canonical story evidence and withholding
+   decisions on all five cases, with the specific changed-bar negative
+   control active and effective.
+
+Report actual commands, counts, failures and environment limitations.
+A focused-suite pass alone does not close Gate 2, nor does a skipped or
+unexecutable full suite. A failure is not a reason to silently weaken
+expectations or extend scope. No production release is authorized here.
 
 Gate 3 stays deferred: replay through the last retained DIACABS date,
 3 December, using root state_engine and EQ scope returned zero events.
