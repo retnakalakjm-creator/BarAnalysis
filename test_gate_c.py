@@ -53,11 +53,12 @@ class B_EQScope(B.Base):
         self.assertFalse(g["price_volume"]["allowed"])
         self.assertTrue(any("requires series EQ" in r for r in g["price_volume"]["reasons"]), g["price_volume"]["reasons"])
 
-    def test_same_series_alone_is_allowed_when_no_primary_scope_is_set(self):
-        # documents the current pre-EQ-only behaviour: same-series matching alone does not withhold
+    def test_same_series_research_override_is_allowed(self):
+        # Explicit BE research override; default remains EQ.
         for d in ["2026-03-09", "2026-03-10", "2026-03-11"]:
             put(self.db, "BEW2", d, series="BE", dstatus="placeholder", dq=None, dp=None)
-        self.assertTrue(M.gate_daily(self.db, "BEW2", "2026-03-11", window_sessions=2)["price_volume"]["allowed"])
+        self.assertFalse(M.gate_daily(self.db, "BEW2", "2026-03-11", window_sessions=2)["price_volume"]["allowed"])
+        self.assertTrue(M.gate_daily(self.db, "BEW2", "2026-03-11", window_sessions=2, require_series="BE")["price_volume"]["allowed"])
 
 class C_Delivery(B.Base):
     def test_placeholder_measured_delivery_withholds_delivery_only(self):
