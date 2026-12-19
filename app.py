@@ -344,65 +344,40 @@ def weekly_facts(df, day):
     return f
 
 def compute(symbol, day):
-    with conn() as c:
-        rows = c.execute("SELECT * FROM bars WHERE symbol=? AND date<=? ORDER BY date",
-                         (symbol, day)).fetchall()
-    df = pd.DataFrame([dict(r) for r in rows])
-    if df.empty or df.iloc[-1]["date"] != day:
-        raise ValueError("no stored session for this stock on that date")
-    for col in ["prev_close", "open", "high", "low", "close", "volume", "deliv_qty", "deliv_pct"]:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-    df["special"] = pd.to_datetime(df["date"]).dt.weekday >= 5   # Sunday Muhurat etc.
-    df["range"] = df["high"] - df["low"]
-    df["dq_pct"] = df["deliv_qty"] / df["volume"].where(df["volume"] > 0) * 100
-
-    t = df.iloc[-1]
-    comparable = df.iloc[:-1]
-    comparable = comparable[~comparable["special"]]
-    base = comparable.tail(BASELINE_N)
-    enough = len(base) >= BASELINE_N
-
-    def ratio(value, column):
-        if not enough or unavail(value):
-            return None
-        return safe_div(value, base[column].mean())
-
-    rng = t["range"]
-    close_loc = (t["close"] - t["low"]) / rng * 100 if rng > 0 else None
-    med = base["dq_pct"].median() if enough else None
-    dq_today = t["dq_pct"]
-
-    f = {
-        "date": day,
-        "special_session": bool(t["special"]),
-        "prev_close": t["prev_close"], "open": t["open"], "high": t["high"],
-        "low": t["low"], "close": t["close"],
-        "result_pct": (t["close"] / t["prev_close"] - 1) * 100,
-        "gap_pct": (t["open"] / t["prev_close"] - 1) * 100,
-        "close_loc_pct": close_loc,
-        "spread_ratio": ratio(rng, "range"),
-        "volume_ratio": ratio(t["volume"], "volume"),
-        "delivery_qty_ratio": ratio(t["deliv_qty"], "deliv_qty"),
-        "delivery_pct": None if unavail(dq_today) else dq_today,
-        "delivery_pct_median_20": None if unavail(med) else med,
-        "sessions_in_baseline": len(base),
+    """Compatibility forwarder: translate canonical publication facts, never calculate them."""
+    import metrics_v2 as M
+    facts = M.application_publication_facts(DB, symbol, day)
+    d, w = facts["daily"], facts["weekly"]
+    return {
+        "date": d["date"], "special_session": d["special_session"],
+        "prev_close": d["prev_close"], "open": d["open"], "high": d["high"],
+        "low": d["low"], "close": d["close"],
+        "result_pct": d["close_to_close_pct"], "gap_pct": d["gap_pct"],
+        "close_loc_pct": d["close_location_pct"],
+        "spread_ratio": d["spread_ratio"], "volume_ratio": d["volume_ratio"],
+        "delivery_qty_ratio": d["dly_qty_ratio"], "delivery_pct": d["dly_pct"],
+        "delivery_pct_median_20": d["dly_pct_median_20"],
+        "sessions_in_baseline": d["baseline_sessions_used"],
+        "recent_high": d["rolling_20_high"], "recent_low": d["rolling_20_low"],
+        # No canonical equivalent yet; G2.6 owns the report helpers.
+        "recent_high_date": None, "recent_low_date": None, "prev_session_low": None,
+        "effort_result": "Unavailable", "previous_sessions": "Unavailable",
+        "wk_start": w["week_start"], "wk_status": w["week_status"],
+        "wk_title": None, "wk_asof": None, "wk_sessions": w["sessions"], "wk_open": None,
+        "wk_high": w["high"], "wk_low": w["low"], "wk_close": w["close"],
+        "wk_prev_close": w["prior_week_close"], "wk_result_pct": w["result_pct"],
+        "wk_gap_pct": None, "wk_open_to_close_pct": None, "wk_close_loc_pct": w["close_location_pct"],
+        "wk_range_ratio": w["range_ratio"], "wk_volume_ratio": w["volume_ratio"],
+        "wk_delivery_qty_ratio": w["dly_qty_ratio"], "wk_delivery_pct": w["dly_pct"],
+        "wk_delivery_pct_median_20": w["dly_pct_median_20"],
+        "wk_baseline_weeks_used": w["prior_weeks_used"],
+        "wk_prior_week_start": w["prior_week_start"], "wk_prior_high": w["prior_week_high"],
+        "wk_prior_low": w["prior_week_low"], "wk_prior_close": w["prior_week_close"],
+        "wk_high_vs_prior_week": w["high_vs_prior"], "wk_low_vs_prior_week": w["low_vs_prior"],
+        "wk_recent_high_20w": None, "wk_recent_low_20w": None, "wk_effort_result": "Unavailable",
+        "wk_previous_weeks": "Unavailable", "wk_daily_summary": "Unavailable",
     }
 
-    if len(base):
-        f["recent_high"] = base["high"].max()
-        f["recent_high_date"] = base.loc[base["high"].idxmax(), "date"]
-        f["recent_low"] = base["low"].min()
-        f["recent_low_date"] = base.loc[base["low"].idxmin(), "date"]
-    else:
-        f.update(recent_high=None, recent_high_date=None, recent_low=None, recent_low_date=None)
-    f["prev_session_low"] = comparable["low"].iloc[-1] if len(comparable) else None
-
-    v, r = f["volume_ratio"], f["result_pct"]
-    f["effort_result"] = "Unavailable" if v is None else f"{effort_label(v)} effort, {result_label(r)}"
-    f["previous_sessions"] = previous_sessions_text(df, day)
-
-    f.update(weekly_facts(df, day))
-    return f
 
 def daily_table(f):
     p = f.get("delivery_pct")
@@ -415,7 +390,7 @@ def daily_table(f):
         ("Open", money(f.get("open")) + ("" if unavail(gap) else f" (gap {gap:+.2f}%)")),
         ("High / Low", f"{money(f.get('high'))} / {money(f.get('low'))}"),
         ("Close", money(f.get("close"))),
-        ("Result", f"{f['result_pct']:+.2f}%"),
+        ("Result", "Unavailable" if unavail(f["result_pct"]) else f"{f['result_pct']:+.2f}%"),
         ("Spread vs prior 20", ratio_txt(f.get("spread_ratio"))),
         ("Volume vs prior 20", ratio_txt(f.get("volume_ratio"))),
         ("Close location", "Unavailable" if unavail(cl) else f"{cl:.0f}% from the low"),
@@ -551,7 +526,7 @@ def build_prompt(symbol, f, avoid, keys):
     return p
 
 def call_gemini(system, prompt):
-    key = "AQ.Ab8RN6IWxvz6qA2wins7GMNdrWO5V_N1WtyC45p3jmgd9sYgpg"
+    key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("no key set")
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -564,7 +539,7 @@ def call_gemini(system, prompt):
     return r.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 def call_groq(system, prompt):
-    key = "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"
+    key = os.getenv("GROQ_API_KEY", "").strip()
     if not key:
         raise RuntimeError("no key set")
     r = requests.post("https://api.groq.com/openai/v1/chat/completions",
@@ -783,8 +758,10 @@ def index():
     if symbol and day:
         try:
             text, f = get_report(symbol, day, bool(request.args.get("regen")))
-            if f["sessions_in_baseline"] < BASELINE_N:
-                messages.append(f"Only {f['sessions_in_baseline']} prior sessions are stored, so the ratios use a short baseline. Upload earlier bhavcopy files for reliable readings.")
+            if f["sessions_in_baseline"] is None:
+                messages.append("Prior-session baseline unavailable.")
+            elif f["sessions_in_baseline"] < BASELINE_N:
+                messages.append(f"Only {f['sessions_in_baseline']} comparable prior sessions are available; ordinary ratios are withheld.")
             table = daily_table(f)
         except Exception as e:
             messages.append(f"Could not build report: {e}")
@@ -814,8 +791,10 @@ def weekly():
                 messages.append("This week is not complete yet. The weekly conclusion can be generated once the last session of the week is stored, or the remaining days are marked as holidays.")
             elif text is None:
                 messages.append("No weekly conclusion yet for this week. Press Generate.")
-            if wk_f.get("wk_baseline_weeks_used", 0) < BASELINE_N:
-                messages.append(f"Only {wk_f.get('wk_baseline_weeks_used', 0)} prior comparable weeks are stored, so the weekly ratios use a short baseline or are unavailable.")
+            if wk_f.get("wk_baseline_weeks_used") is None:
+                messages.append("Prior-week baseline unavailable.")
+            elif wk_f["wk_baseline_weeks_used"] < BASELINE_N:
+                messages.append(f"Only {wk_f['wk_baseline_weeks_used']} prior comparable weeks are available; weekly ratios are withheld.")
             facts = [(LABELS.get(k, k), fmt(v)) for k, v in wk_f.items()]
         except Exception as e:
             messages.append(f"Could not build weekly view: {e}")

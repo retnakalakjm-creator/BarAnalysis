@@ -142,8 +142,8 @@ the canonical correctness fixes and availability-contract acceptance pass.
 | G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Accepted; full Gate 2 review pending |
 | Pre-G2.3 — Repair and establish current test baseline | Test fixtures/expectations only; no engine changes | Passed: 335 root cases + 29 isolated |
 | G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Accepted to proceed to G2.4 |
-| G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Implemented; unchanged-reader parity verified, awaiting review |
-| G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Pending |
+| G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Accepted to proceed to G2.5 |
+| G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Implemented; focused and regression verification passed, awaiting review |
 | G2.6a — Consolidate weekly_facts() | Helper comparison | Pending |
 | G2.6b — Consolidate week_table() aggregation | Helper comparison | Pending |
 | G2.6c — Consolidate daily_summary_text() | Helper comparison | Pending |
@@ -719,3 +719,184 @@ SBIN scratch SHA-256 is unchanged:
 G2.4 implementation candidate is ready for review, not final G2.9
 acceptance. No entry-point retirement or application integration yet.
 No live DB changes, migration, main-branch changes, RAG or AI expansion.
+
+## G2.5 implementation checkpoint — 19 December 2026
+
+Starting commit `e011796ba21b2c02cbf126b6419eecfd14af6237`.
+Owner authorised G2.5 and required the remaining G2.3 fail-closed
+interruption metadata prerequisite. Isolated review branch only;
+no production switch, real DB write, migration or main-branch change.
+
+### Prerequisite and single-source check
+
+The old `metrics_v2._segment_start()` returned None on OperationalError.
+This confused absent/malformed interruption metadata with a valid empty
+interruption table. It now verifies the columns required by interruption
+segment/eligibility queries and raises a named RuntimeError on SQL
+failure. A valid empty table still means no recorded interruption.
+A known resumption still bounds the EQ segment. Explicit ALL research
+does not require or use interruption metadata. Direct compute_equity,
+explicit EQ compute_layer1, and EQ State Engine replay all reject both
+missing and truncated metadata. No state rules changed. The common
+synthetic EQ fixture in test_metrics_v2.py now declares the empty
+interruption table as part of its known EQ history; no existing test
+assertion, expected outcome, or selection was weakened.
+
+Canonical Weekly publication reasons originate exclusively in
+`milestone1.gate_story_weekly()`. The G2.4 `story_layer1()` calls it
+and exposes its verdict/reasons in availability. The metrics engine
+still emits numerical metric notes and week_ratio_basis (e.g. calendar
+unverified, insufficient comparable weeks, normalization); those are
+metric facts, not a second publication gate. The G2.5 publication
+projection reads the existing availability flags, does not create another
+gate reason, and has no independent threshold or baseline computation.
+The frozen isolated Gate 1 gate remains separately present for reference
+parity only, not in the application forwarding path.
+
+### Consumer/shape audit and changes
+
+Before: app.compute(symbol, day) returned a flat dict of Daily facts and
+wk_* fields (54 keys on all five decisive cases). It read raw bars itself,
+computed ratios, called previous_sessions_text and weekly_facts.
+Consumers: get_report (daily_table and PROMPT_KEYS via build_prompt);
+make_week_conclusion (wk_* prompt plus wk_daily_summary); weekly route
+(wk_* LABELS/fmt, completion status and prior-week count); metrics.py
+compare_with_app diagnostic; gate2_layer1_trace.py AST diagnostic.
+The HTML templates receive formatted facts, table, and report text,
+not a different metric engine payload.
+
+After: app.compute retains signature and the 54-key flat dictionary.
+Its sole call is metrics_v2.application_publication_facts(DB,symbol,day),
+which projects story_layer1's existing decisions and canonical numeric
+values. The forwarder only renames/reorganises fields or returns explicit
+unavailability for absent fields. No arithmetic, threshold, branch,
+SQL, cache, fallback number, or report-helper call. An AST assertion
+checks those properties. Canonical publication uses Daily baseline,
+Delivery observation and Delivery baseline independently, masks all
+Weekly comparisons on gate denial, and masks incomplete Weekly candle
+values. WTD descriptive values survive where candle availability allows.
+Weekly result is not labelled a prior-week result when the actual
+engine anchor is first_session_prev_close. Prior-return/close/gap and
+retention use canonical availability, never exchange fallback values.
+The 19-field Gate 1 availability payload and reader are unchanged.
+
+| Legacy shape field | Canonical source / handling |
+|---|---|
+| date, special_session, OHLC, prev_close | canonical Daily / availability; prev_close is verified return reference |
+| result_pct, gap_pct, close_loc_pct | close_to_close_pct, gap_pct, close_location_pct (own availability) |
+| spread_ratio, volume_ratio, sessions_in_baseline | canonical values, Daily publication gate; count itself retained |
+| delivery_pct | validated single-session observation from story_layer1 (source percentage) |
+| delivery_qty_ratio, delivery_pct_median_20 | canonical dly_qty_ratio, dly_pct_median_20, independently gated |
+| recent_high, recent_low | rolling_20_high/low when Daily baseline reliable |
+| wk_start, wk_status, wk_sessions, wk_baseline_weeks_used | canonical week_start/status, week or WTD count, prior_weeks_used |
+| wk_high, wk_low, wk_close, wk_close_loc_pct, wk_delivery_pct | available canonical completed or WTD candle values |
+| wk_result_pct, wk_range_ratio, wk_volume_ratio, wk_delivery_qty_ratio, wk_delivery_pct_median_20 | comparison-gated canonical values; result also requires prior-week anchor |
+| wk_prev_close, wk_prior_week_start/high/low/close, wk_high_vs_prior_week, wk_low_vs_prior_week | comparison-gated canonical prior-week reference |
+| recent_high_date, recent_low_date, prev_session_low, wk_title, wk_asof, wk_open, wk_gap_pct, wk_open_to_close_pct, wk_recent_high_20w, wk_recent_low_20w | No equivalent canonical publication field; None, not invented |
+| effort_result, previous_sessions, wk_effort_result, wk_previous_weeks, wk_daily_summary | No equivalent canonical publication field; Unavailable, not legacy helper calls |
+
+The last two rows are deliberate temporary field-value gaps rather than
+deleted keys. They affect the legacy report prompts (including title
+and historical summaries) and Weekly displayed facts. Resolve the
+applicable canonical fields/formatting with G2.6; do not restore duplicate
+helper arithmetic. G2.5 is not permission to generate accepted production
+Market Stories. Legacy cached reports can still exist; their publication
+handling is outside G2.5/G2.8 integration. No report was generated or
+LLM called. The Daily table now accepts a withheld return (None),
+and Daily/Weekly page count messages tolerate unavailable counts and no
+longer claim a short-baseline ratio is used. No template markup change.
+All four G2.6 named helper bodies, additional legacy helpers, metrics.py,
+state_engine.py, milestone1.py, isolated reference and reader unchanged.
+
+### Observed before/after register — G2.5 evidence
+
+Re-executed G2.4's committed app.compute and its actual transitive helpers
+via AST on the same retained DIACABS copy and the same labelled synthetic
+control construction as the original diagnostic. Compared G2.5's actual
+function body. Raw values retained below (rounded only for this record).
+
+| Register row | Before (G2.4 app) | After (G2.5 app) | Policy / evidence |
+|---|---|---|---|
+| 1. 16 Nov Daily prior sessions (real) | 9 | 8; ratios unavailable; individual Delivery 58.83% | EQ restart Nov 3, test_five_real_cases_and_canonical_value_mapping |
+| 2. 2 Dec Daily ratios (real) | 20; spread 0.548223, volume 1.195860, DQ 0.718298 | 19; all three None; individual Delivery 33.12% | EQ restart, same test |
+| 3. 8 Nov measured Muhurat (real + synthetic full history) | Real 5 prior, no ratios; synthetic 20 and all three 1.0 | Both explicitly special, ordinary count None and all three None, synthetic single Delivery 50% | Normal-session-only ratios, test_synthetic_full_baselines_muhurat_wtd_and_complete_week |
+| 4. 9 Nov close reference (real) | app 371.35 (file prev close); 0.0807863% | same canonical immediate trading close and return (8 Nov); legacy metrics.py retirement is G2.7 | Verified immediate trading session reference, direct before/after; G2.3 baseline test |
+| 5. Week ending 8 Nov (real) | complete; high 398.5; return +5.90%; later 3 Dec prior weeks 4 | incomplete_data; high and comparison unavailable; 3 Dec prior weeks 3 | Eq interruption, incomplete resumption week excluded, test_five_real_cases_and_canonical_value_mapping |
+| 6. WTD range/volume (synthetic full history 3 Dec) | range 1.0, volume 0.842105, DQ 0.842105 | all None, 20 prior weeks; descriptive candle retained | Gate 1 comparisons withheld until complete, test_synthetic_full_baselines_muhurat_wtd_and_complete_week |
+| 7. Weekly volume normalization (synthetic complete 4 Dec) | 1.052632 | 1.0 | v2 per-session normalization; same test |
+| 8. Delivery coverage 15/20 (synthetic 3 Dec) | DQ 1.0 | DQ None; volume unchanged; single Delivery 50% | 16/20 and integrity policy; same test |
+| 9. Measured Delivery mismatch (controlled DIACABS 3 Dec source 80%) | qty ratio 0.895038 and inferred percentage 56.7234% still displayed | both None, spread and volume unchanged | G2.2/Gate 1 withholding; executed before/after and G2.2 tests |
+| 10. 16 Nov single Delivery (real) | app recomputed 58.82839%; legacy metrics.py suppresses | 58.83% verified source; rolling DQ unavailable | Independent observation; same real-case test; metrics.py remains G2.7 |
+
+Additional intended differences: on real 8 Nov previous close/return
+are withheld (legacy used 370.65 and +0.188857%). 16 Nov, 2 Dec and 3 Dec
+WTD comparison returns/levels previously displayed even when baseline
+was short; now withheld (3 Dec +0.289296%, prior low 345.85 -> None).
+Real 3 Dec Daily spread 0.760901, volume 0.848906, DQ 0.895038 remain
+available. Verified source Delivery is 56.72% instead of the more precise
+legacy recomputed percentage; the engine has verified their consistency.
+This is existing Gate 1 display policy. The field availability gaps and
+three consumer formatting changes above are recorded for G2.6/G2.9.
+The 9 Nov reference row does not retire legacy metrics.py or prove
+its eventual corrected behaviour. No changes to lifecycle rules;
+known metadata absence now fails explicitly rather than weakening scope.
+No real multi-symbol lifecycle test claim.
+
+### Verification and remaining limits
+
+Eight new tests in test_g25_forwarder.py passed. Root suite executed
+all 357 test identities (349 from G2.4 + 8), groups 67/67, 94/94,
+131/133 (two optional real SBIN skips), 63/63. The two skipped cases
+both passed separately with the retained SBIN scratch copy using
+`VSA_DB="../g2baseline/sbin_regression_scratch.sqlite" python -m unittest -v test_metrics_v2.RealDataRegression`.
+Isolated suite 29/29 using
+`PYTHONPATH=. python -m unittest discover -s isolated_story_path -p 'test_*.py' -v`.
+Total 386/386 accounted for; no old test identity missing.
+Focused command: `python -m unittest -v test_g25_forwarder`.
+Full root discovery was partitioned round-robin across four processes
+by sorted test module names. The app function bodies and formatting
+consumers were executed exactly from AST (same technique as G2 diagnostic)
+because Flask is not installed in this execution environment.
+No Flask server/browser, live report generation, cache invalidation,
+full G2.8 story parity or historical knowledge-time proof is claimed.
+Source-reconciled DIACABS SHA-256 unchanged:
+`8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba`.
+SBIN scratch SHA-256 unchanged:
+`12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f`.
+Caller audit: all three app calls and metrics.py compare_with_app call
+the sole forwarder; AST trace resolves that same definition. No consumer
+bypasses it into the retired compute body. The separately existing
+metrics.py and report helpers are intentionally still present until
+G2.6/G2.7, not claimed retired. G2.5 ready for review; G2.6 not started.
+
+The current diagnostic also completed using `python gate2_layer1_trace.py --output g25_trace.json` on the working copy. Source checksum before/after matched; DIACABS event replay remained empty. The historical pre-consolidation diagnostic remains pinned to its earlier checkpoint; the new trace is not an overwrite.
+
+### Approved credential-configuration prerequisite before commit
+
+The first attempt to commit G2.5 was blocked because app.py contained
+pre-existing hard-coded provider credentials. Owner approved replacing
+the literals with environment-variable lookups. Inspection identified
+two providers, Gemini and Groq; both assignments now read
+`GEMINI_API_KEY` and `GROQ_API_KEY` respectively at call time, with no
+literal fallback. Missing/blank values raise the existing no-key error
+before network access. No other provider/request logic changed.
+Both previous literal values were checked locally and are absent
+from all five proposed commit files; no credentials were sent to a
+provider. Removing literals from the new tree does not revoke existing
+credentials or erase past repository history. Owner must revoke/rotate
+any genuine exposed credentials and configure replacement values outside
+the repository before live cloud narrative generation. No credential
+value or real request was used in tests. Existing provider error
+handling and live API behaviour were not audited in this milestone.
+
+Two additional tests (CredentialConfiguration) execute the actual
+provider bodies with a fake transport: missing/blank configuration
+makes no POST, and call-time environment configuration is used for
+each provider. Focused G2.5 suite 10/10. After the approved security
+change, the full root suite again ran with all 359 test identities
+(357 previously verified plus two, no baseline identities missing).
+Root groups: 67/67, 94/94, 131/133 (two optional SBIN skips), 65/65.
+Both optional SBIN cases passed separately on the same retained scratch
+copy; isolated suite 29/29. Total 388/388 accounted for. No Flask
+server or live provider call. G2.6 and production migration remain
+outside scope.

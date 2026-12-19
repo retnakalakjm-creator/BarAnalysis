@@ -238,11 +238,16 @@ def _segment_start(db, symbol, day):
     day). Earlier history is not part of the metric input, so no baseline crosses an observed interruption."""
     try:
         with sqlite3.connect(db) as c:
+            # An empty, validated table is evidence of no recorded interruption.
+            # A missing table/column is not. Validate the columns needed by
+            # both segment selection and interruption eligibility.
+            c.execute("SELECT symbol, observed_series, first_non_eq_session, last_eq_before, "
+                      "first_eq_after, status, cause FROM series_interruptions LIMIT 0")
             r = c.execute("SELECT MAX(first_eq_after) FROM series_interruptions WHERE symbol=? "
                           "AND status IN ('open','closed') AND first_eq_after IS NOT NULL AND first_eq_after<=?",
                           (symbol, day)).fetchone()
-    except sqlite3.OperationalError:
-        return None
+    except sqlite3.OperationalError as e:
+        raise RuntimeError(f"EQ-scoped metrics require compatible series_interruptions metadata: {e}") from e
     return r[0] if r else None
 
 
@@ -1377,6 +1382,63 @@ def story_layer1(db_path, symbol, trade_date):
     return {"metrics": metrics, "availability": availability, "delivery_observation_pct": delivery_value,
             "daily_gate": daily, "weekly_gate": weekly, "bar": bar, "prior": prior,
             "interruption": interruption}
+
+
+def application_publication_facts(db_path, symbol, trade_date):
+    """Gate-approved facts for the legacy application adapter.
+
+    No numerical recalculation: use the decisions in story_layer1, including
+    independent single-session Delivery and Weekly comparison withholding.
+    Historical text and fields not emitted by the canonical engine are left
+    unavailable until the report-helper consolidation.
+    """
+    layer = story_layer1(db_path, symbol, trade_date)
+    a = layer["availability"]
+    if a["session_status"] != "AVAILABLE":
+        raise ValueError(a["gates"][0]["reason"])
+    d, w = layer["metrics"]["daily"], layer["metrics"]["weekly"]
+    prefix = "wtd_" if a["week_in_progress"] else "week_"
+    def daily(key, permitted=True):
+        return d.get(key) if permitted else None
+    def weekly(key, permitted=True):
+        return w.get(key) if permitted else None
+    pv = a["baseline_reliable"]
+    delivery = a["delivery_baseline_reliable"]
+    comparison = a["weekly_comparison_reliable"]
+    candle = a["weekly_candle_available"]
+    return {
+        "daily": {
+            "date": d["date"], "special_session": a["special_session"],
+            "prev_close": daily("return_reference_close", a["close_comparison_available"]),
+            **{k: daily(k) for k in ("open", "high", "low", "close")},
+            "close_to_close_pct": daily("close_to_close_pct", a["close_comparison_available"]),
+            "gap_pct": daily("gap_pct", a["gap_and_intraday_available"]),
+            "close_location_pct": daily("close_location_pct", a["close_location_available"]),
+            "spread_ratio": daily("spread_ratio", pv), "volume_ratio": daily("volume_ratio", pv),
+            "dly_qty_ratio": daily("dly_qty_ratio", delivery),
+            "dly_pct": layer["delivery_observation_pct"],
+            "dly_pct_median_20": daily("dly_pct_median_20", delivery),
+            "baseline_sessions_used": a["baseline_n"],
+            "rolling_20_high": daily("rolling_20_high", pv),
+            "rolling_20_low": daily("rolling_20_low", pv),
+        },
+        "weekly": {
+            "week_start": w["week_start"], "week_status": a["week_status"],
+            "sessions": weekly(prefix + "sessions"),
+            **{k: weekly(prefix + k, candle) for k in ("high", "low", "close", "close_location_pct", "dly_pct")},
+            "result_pct": weekly(prefix + "result_pct", comparison and a["prior_week_return_available"]
+                                 and w.get("week_anchor") == "prior_week_close"),
+            "range_ratio": weekly(prefix + "range_ratio", comparison),
+            "volume_ratio": weekly(prefix + "volume_ratio", comparison),
+            "dly_qty_ratio": weekly(prefix + "dly_qty_ratio", comparison),
+            "dly_pct_median_20": weekly("week_dly_pct_median_20", comparison),
+            "prior_weeks_used": weekly("prior_weeks_used"),
+            **{k: weekly(k, comparison) for k in ("prior_week_start", "prior_week_high",
+                                                   "prior_week_low", "prior_week_close")},
+            "high_vs_prior": weekly(prefix + "high_vs_prior", comparison),
+            "low_vs_prior": weekly(prefix + "low_vs_prior", comparison),
+        },
+    }
 
 
 if __name__ == "__main__":

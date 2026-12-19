@@ -49,6 +49,11 @@ def make_db(rows, holidays=None, *, series_aware=True):
     c.executemany("INSERT INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
     if series_aware:
         c.execute("ALTER TABLE bars ADD COLUMN series TEXT DEFAULT 'EQ'")
+        # Synthetic EQ histories explicitly have no observed interruption.
+        c.execute("""CREATE TABLE series_interruptions (
+            interruption_id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, observed_series TEXT,
+            first_non_eq_session TEXT, last_eq_before TEXT, first_eq_after TEXT, status TEXT,
+            cause TEXT, source_run_id TEXT)""")
     if holidays is not None:
         c.execute("CREATE TABLE holidays (date TEXT PRIMARY KEY)")
         c.executemany("INSERT INTO holidays VALUES (?)", [(h,) for h in holidays])
