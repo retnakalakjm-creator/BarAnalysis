@@ -40,12 +40,15 @@ SCHEMA = ("CREATE TABLE bars (symbol TEXT, date TEXT, prev_close REAL, open REAL
           "PRIMARY KEY (symbol, date))")
 
 
-def make_db(rows, holidays=None):
+def make_db(rows, holidays=None, *, series_aware=True):
+    """Synthetic ordinary-equity rows are explicitly EQ; opt out for legacy-schema tests."""
     fd, path = tempfile.mkstemp(suffix=".db")
     os.close(fd)
     c = sqlite3.connect(path)
     c.execute(SCHEMA)
     c.executemany("INSERT INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
+    if series_aware:
+        c.execute("ALTER TABLE bars ADD COLUMN series TEXT DEFAULT 'EQ'")
     if holidays is not None:
         c.execute("CREATE TABLE holidays (date TEXT PRIMARY KEY)")
         c.executemany("INSERT INTO holidays VALUES (?)", [(h,) for h in holidays])
