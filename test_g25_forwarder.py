@@ -176,11 +176,15 @@ class Forwarder(unittest.TestCase):
 
     def test_deferred_legacy_fields_are_explicitly_unavailable(self):
         f = self.read("2026-12-03")
-        for k in ("recent_high_date","recent_low_date","prev_session_low","wk_title","wk_asof","wk_open","wk_gap_pct",
-                  "wk_open_to_close_pct","wk_recent_high_20w","wk_recent_low_20w"):
-            self.assertIsNone(f[k],k)
-        for k in ("effort_result","previous_sessions","wk_effort_result","wk_previous_weeks","wk_daily_summary"):
-            self.assertEqual(f[k],"Unavailable")
+        # G2.6 supersedes the temporary G2.5 placeholders: supported
+        # facts must return, and denied Weekly comparisons must stay absent.
+        for k in ("recent_high_date","recent_low_date","prev_session_low","wk_title","wk_asof",
+                  "wk_open","wk_open_to_close_pct","effort_result","previous_sessions",
+                  "wk_previous_weeks","wk_daily_summary"):
+            self.assertNotIn(f[k], (None, "Unavailable"), k)
+        for k in ("wk_gap_pct","wk_recent_high_20w","wk_recent_low_20w"):
+            self.assertIsNone(f[k], k)
+        self.assertEqual(f["wk_effort_result"], "Unavailable")
 
     def test_missing_or_paused_session_cannot_publish_old_facts(self):
         for day in ("2026-08-04","2026-12-04"):

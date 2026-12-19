@@ -143,11 +143,11 @@ the canonical correctness fixes and availability-contract acceptance pass.
 | Pre-G2.3 — Repair and establish current test baseline | Test fixtures/expectations only; no engine changes | Passed: 335 root cases + 29 isolated |
 | G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Accepted to proceed to G2.4 |
 | G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Accepted to proceed to G2.5 |
-| G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Implemented; focused and regression verification passed, awaiting review |
-| G2.6a — Consolidate weekly_facts() | Helper comparison | Pending |
-| G2.6b — Consolidate week_table() aggregation | Helper comparison | Pending |
-| G2.6c — Consolidate daily_summary_text() | Helper comparison | Pending |
-| G2.6d — Consolidate previous_sessions_text() using historical Layer 1 calls | Separate, non-trivial historical evaluation | Pending |
+| G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Accepted intermediate; no production release |
+| G2.6a — Consolidate weekly_facts() | Helper comparison | Implemented; focused verification passed, awaiting review |
+| G2.6b — Consolidate week_table() aggregation | Helper comparison | Implemented; focused verification passed, awaiting review |
+| G2.6c — Consolidate daily_summary_text() | Helper comparison | Implemented; focused verification passed, awaiting review |
+| G2.6d — Consolidate previous_sessions_text() using historical Layer 1 calls | Separate, non-trivial historical evaluation | Implemented; focused verification passed, awaiting review |
 | G2.7 — Convert metrics.py calculations to compatibility forwarders; audit callers including replay | Consolidation | Pending |
 | G2.8 — Compare Gate 1 and Gate 2 story payloads on a fresh source-reconciled working copy | Acceptance | Pending |
 | G2.9 — Full project suite, five decisive cases, negative controls and before/after behaviour-change deliverable | Acceptance | Pending |
@@ -900,3 +900,142 @@ Both optional SBIN cases passed separately on the same retained scratch
 copy; isolated suite 29/29. Total 388/388 accounted for. No Flask
 server or live provider call. G2.6 and production migration remain
 outside scope.
+
+## G2.6 implementation checkpoint — 19 December 2026
+
+Starting commit `142c14963efcbbaafbaee3801dbcc712cfccc5d4`. Owner
+approved G2.6 following the scope clarifications below. This remains an
+isolated review candidate with an explicit **no-production-publish hold**
+through G2.8/G2.9. No main branch changes, reports on the real DB,
+deployments, migrations, RAG, or lifecycle-rule changes.
+
+### G2.5 clarifications (owner review)
+
+* Credential configuration was two existing key literals changed to
+  environment lookups (Gemini and Groq), to satisfy a GitHub security
+  rejection of the original G2.5 upload. It was not an analytical
+  prerequisite, and no test of the forwarder required it. It should
+  have been a separate approved security prerequisite commit, not
+  bundled with analytical changes. Retain the published review-branch
+  history; no history rewrite performed. Report 386 analytical/
+  existing regression tests (378 baseline + 8 new G2.5 tests), plus
+  two separately classified security configuration tests = 388 total
+  execution tests. The two are not evidence of analytical correctness.
+* G2.5's 15 restored-key/withheld-value placeholders were a deliberately
+  degraded intermediate application state, not an accepted feature loss.
+  No production publication from that state. All 15 values must have
+  a canonical path in G2.6 and be populated when supported, not forced
+  available on a data-deficient or interrupted window.
+* _segment_start() strict metadata checking was the agreed forwarder
+  fail-closed prerequisite; direct EQ callers and replay needed it,
+  not a new lifecycle rule. It does NOT close the separate isolated
+  forward-session helper keyword-signature defect, which remains in
+  the previously recorded G2.9 register.
+* Flask 3.1.3 and the additional missing import requests 2.34.2 were
+  installed into the execution environment. App imports, seven routes
+  registered. HTTP acceptance remains required in G2.8, not redefined.
+  The new smoke test uses Flask's real test client on a fresh DB copy
+  and a mocked narrative boundary, exercises Daily GET, WTD Weekly GET,
+  completed Weekly POST and readback. No actual provider or browser
+  visual verification; no full five-case G2.8 evidence parity claim.
+
+### Field decisions and one source
+
+The four helpers now take explicit (symbol, effective cutoff) rather
+than accepting arbitrary preprocessed DataFrames; the caller audit
+found no surviving external application consumers of their old
+signatures. The application compute signature and its 54-key flat
+shape are unchanged. All internal report consumers continue through
+compute. weekly_facts filters the same canonical projection through
+compute (no second computation); week_table projects the canonical
+table with legacy column aliases, plus eligibility/status/audit data.
+This is an inspection table, not permission to publish an incomplete
+candle. Canonical _weekly_table is extracted from _weekly_metrics,
+with original aggregation and eligibility logic; _weekly_status
+extracts the original calendar-completion rule and is shared. No
+existing numerical ratio normalization or coverage rule changed.
+
+Daily historical contexts call the same gated _publication_at for
+each selected normal session at its own effective cutoff, not the
+current denominator or a future row; previous weeks likewise use each
+completed eligible week's last stored observation including recognized
+special sessions as the cutoff. Selection remains within the current
+EQ segment. Summary text lists up to three earlier normal sessions
+(newest first, legacy order) or the observed normal sessions of the
+current week (chronological); prior eligible weeks latest first.
+No new state replay, no synthetic fill for absent sessions. Canonical
+effort/result classification retains the original label boundaries
+and now requires both approved operands. The old companion helpers
+effort_label, result_label, week_status and previous_weeks_text also
+delegate rather than retaining a second decision/calculation. Formatting
+only in the canonical report context. G2.6d is individually tested,
+not a general historical replay infrastructure.
+
+| Deferred field(s) | Canonical restoration and eligibility |
+|---|---|
+| recent_high_date, recent_low_date | Same existing eligible 20-session baseline extrema, earliest matching date; Daily gate |
+| prev_session_low | Valid previous-normal low from existing reference selection; no stale reference fallback, valid return reference required |
+| effort_result | Original effort/result label boundaries, canonical Daily volume ratio and return, both available |
+| previous_sessions | Each of up to 3 prior normal sessions independently gated at own date |
+| wk_title, wk_asof | First/last normal candle dates and session count; WTD heading explicitly WTD; incomplete candle unavailable |
+| wk_open | First normal session open of canonical candle |
+| wk_gap_pct | Open relative to verified preceding week close; requires Weekly comparison and true prior-week anchor |
+| wk_open_to_close_pct | Within available candle, descriptive (not a prior-week comparison) |
+| wk_recent_high_20w, wk_recent_low_20w | Same canonical prior_all comparable-week baseline, enough and unbroken; Weekly comparison gate |
+| wk_effort_result | Gated normalized weekly volume ratio and valid prior-week return |
+| wk_previous_weeks | Up to 3 completed eligible preceding weeks at their own cutoffs |
+| wk_daily_summary | Each observed ordinary session of current week evaluated separately at its own cutoff |
+
+All 15 have an available positive-control value on the complete
+synthetic 4 Dec 2026 week. Real DIACABS 3 Dec has 11/15 populated,
+including actual extremum dates 5 Nov and 1 Dec, previous normal low
+342.55, normal effort/decisive result, WTD title 30 Nov–3 Dec (4 sessions),
+WTD open 364.80, open-to-close -0.219298%, and the three historical
+summaries. Four legitimately withheld: wk_gap_pct,
+wk_recent_high_20w, wk_recent_low_20w, wk_effort_result. Those are not
+permanent placeholders: the eligible full-history positive case
+establishes restoration. Availability flags from Gate 1 are unchanged;
+only additive scalar facts and the application evidence projection
+are extended. No reader edits.
+
+### Four helper acceptance / before–after register
+
+| G2.6 subgate | Before (pre-G2.5 app helper) | After | Verification |
+|---|---|---|---|
+| a weekly_facts | Synthetic 4 Dec total-volume ratio 1.052632; WTD 3 Dec range 1.0, volume 0.842105 | Per-session 1.0 on complete week; WTD comparisons None; verified shortened DIACABS 23–27 Nov 4 sessions complete | test_weekly_facts_and_table_share_canonical_week; test_all_15_fields_restore_when_evidence_permits; existing G2.5 synthetic control |
+| b week_table | Real resumption 8 Nov 4 ordinary rows called complete, 3 Dec prior weeks 4 | Same observed normal rows, missing 2 Nov identified, incomplete_data / ineligible; 3 Dec prior eligible weeks 3; WTD raw audit candle distinguished from publication | test_weekly_facts_and_table_share_canonical_week |
+| c daily_summary_text | 2 Dec included spread 0.55x, volume 1.20x on raw 20; 3 Dec valid 0.76x/0.85x; legacy 15/20 Delivery ratio 1.0 | 2 Dec both unavailable on 19/20; 3 Dec values preserved; 15/20 Delivery quantity comparison withheld, individual observation 50% remains; Muhurat excluded | test_historical_summaries_use_own_cutoffs_and_never_future_bar; test_15_of_20_delivery_and_muhurat_still_withheld |
+| d previous_sessions_text | 3 Dec report printed 2 Dec volume 1.20x, prior normal highs/lows; 1 Dec and 30 Nov ratios unavailable | 2 Dec volume explicitly unavailable, same dates and supported OHLC/returns; immutable earlier effective-date payload after 4 Dec bar append on same DB copy | test_historical_summaries_use_own_cutoffs_and_never_future_bar |
+
+These are actual before/after rows from old app AST diagnostic and
+new helper execution, supplementing the ten-row G2.9 register
+(rows 2/3/5/6/7/8/10); earlier unchanged rows remain for G2.7/G2.9.
+The G2.5 positive case on 3 Dec remains same supported price/volume
+and Delivery numbers. Test that checked all G2.5 temporary empty
+fields was deliberately superseded in-place: it now requires real
+restoration of the 11 supported fields and continued withholding of
+the four denied fields, with a separate six-test G2.6 module including
+the positive 15/15 test. No unrelated assertion or test identity removed.
+
+### Verification
+
+365 root test identities (359 previous + six G2.6), groups 66/66,
+65/65, 124/124, 108/110 (two optional SBIN skips); both optional
+SBIN checks passed separately with retained scratch DB via
+`VSA_DB="../g2baseline/sbin_regression_scratch.sqlite" python -m unittest -v test_metrics_v2.RealDataRegression`.
+29/29 isolated suite. Total 394/394 accounted for, including two
+separately classified credential-configuration tests (392 analytical/
+existing project regression tests). 16 focused G2.5/G2.6 passed.
+The source-reconciled DIACABS and SBIN scratch hashes remain
+`8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba`
+and `12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f`.
+No production publication, actual provider call or real DB write.
+G2.7 remains pending. G2.6 is a review candidate, not final Gate 2
+acceptance.
+
+After the full suite, the same six focused helper tests were strengthened
+with the real four-session Nov 23 week, a non-zero synthetic Weekly
+opening gap/intraday move (1.0%, 0.990099%, respectively), explicit
+exclusion of week starting 2 Nov, and direct canonical Weekly context
+parity; all six passed again. No implementation changed after the
+full suite. Focused command: `python -m unittest -v test_g26_helpers`.

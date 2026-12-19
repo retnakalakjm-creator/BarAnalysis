@@ -140,21 +140,13 @@ def ratio_txt(x):
     return "Unavailable" if unavail(x) else f"{x:.2f}×"
 
 def effort_label(v):
-    if v > 2.5:
-        return "heavy"
-    if v >= 1.5:
-        return "elevated"
-    if v > 0.8:
-        return "normal"
-    return "light"
+    import metrics_v2 as M
+    return M.effort_label(v)
+
 
 def result_label(r):
-    a = abs(r)
-    if a >= 1.0:
-        return "decisive result"
-    if a < 0.5:
-        return "little result"
-    return "modest result"
+    import metrics_v2 as M
+    return M.result_label(r)
 
 def week_start_of(d):
     dt = pd.Timestamp(d)
@@ -200,148 +192,35 @@ LABELS = {
 }
 
 # ---------- daily measures (only data up to the chosen date) ----------
-def previous_sessions_text(df, day):
-    normal_idx = list(df.index[(~df["special"]) & (df["date"] < day)])[-3:][::-1]
-    lines = []
-    for idx in normal_idx:
-        row = df.iloc[idx]
-        hist = df.iloc[:idx]
-        hist = hist[~hist["special"]].tail(BASELINE_N)
-        rng = row["high"] - row["low"]
-        result = (row["close"] / row["prev_close"] - 1) * 100
-        cl = (row["close"] - row["low"]) / rng * 100 if rng > 0 else None
-        vr = safe_div(row["volume"], hist["volume"].mean()) if len(hist) >= BASELINE_N else None
-        lines.append(
-            f"{row['date']}: result {result:+.2f}%, close within range {fmt_or_na(cl, '%')}, "
-            f"volume vs prior 20 {fmt_or_na(vr, 'x')}, high {row['high']}, low {row['low']}, close {row['close']}")
-    return " | ".join(lines) if lines else "Unavailable"
+def previous_sessions_text(symbol, day):
+    import metrics_v2 as M
+    return M.canonical_previous_sessions_text(DB, symbol, day)
 
-# ---------- weekly measures (only data up to the chosen date) ----------
-def week_table(df):
-    cols = ["week", "n", "first", "last", "open", "high", "low", "close", "prev_close",
-            "range", "volume", "deliv_qty", "deliv_pct"]
-    d = df[~df["special"]].copy()
-    if d.empty:
-        return pd.DataFrame(columns=cols)
-    d["week"] = d["date"].apply(week_start_of)
-    rows = []
-    for wk, g in d.groupby("week", sort=True):
-        g = g.sort_values("date")
-        hi, lo = g["high"].max(), g["low"].min()
-        vol = g["volume"].sum()
-        dq = g["deliv_qty"].sum() if g["deliv_qty"].notna().all() else None
-        rows.append({
-            "week": wk, "n": len(g), "first": g["date"].iloc[0], "last": g["date"].iloc[-1],
-            "open": g["open"].iloc[0], "high": hi, "low": lo,
-            "close": g["close"].iloc[-1], "prev_close": g["prev_close"].iloc[0],
-            "range": hi - lo, "volume": vol, "deliv_qty": dq,
-            "deliv_pct": dq / vol * 100 if (dq is not None and vol > 0) else None,
-        })
-    out = pd.DataFrame(rows, columns=cols)
-    out[["deliv_qty", "deliv_pct"]] = out[["deliv_qty", "deliv_pct"]].apply(pd.to_numeric, errors="coerce")
-    return out
 
-def week_status(day, cur_week):
-    d = pd.Timestamp(day)
-    friday = pd.Timestamp(cur_week) + pd.Timedelta(days=4)
-    if d >= friday:
-        return "complete"
-    rest = pd.bdate_range(d + pd.Timedelta(days=1), friday)
-    with conn() as c:
-        hol = {r[0] for r in c.execute("SELECT date FROM holidays")}
-    if len(rest) and all(x.strftime("%Y-%m-%d") in hol for x in rest):
-        return "complete"
-    return "week to date"
+def week_table(symbol, day):
+    import metrics_v2 as M
+    return M.canonical_week_table(DB, symbol, day).rename(
+        columns={"vol_sum": "volume", "dq_sum": "deliv_qty",
+                 "first_prev_close": "prev_close", "dly_pct": "deliv_pct"})
 
-def previous_weeks_text(prior):
-    lines = []
-    for _, w in prior.tail(3).iloc[::-1].iterrows():
-        rng = w["high"] - w["low"]
-        cl = (w["close"] - w["low"]) / rng * 100 if rng > 0 else None
-        res = (w["close"] / w["prev_close"] - 1) * 100
-        lines.append(
-            f"week of {w['week']}: result {res:+.2f}%, close within range {fmt_or_na(cl, '%')}, "
-            f"high {w['high']}, low {w['low']}, close {w['close']}, "
-            f"delivery {fmt_or_na(w['deliv_pct'], '%')}")
-    return " | ".join(lines) if lines else "Unavailable"
 
-def daily_summary_text(df, cur_week):
-    lines = []
-    for pos in range(len(df)):
-        row = df.iloc[pos]
-        if row["special"] or week_start_of(row["date"]) != cur_week:
-            continue
-        hist = df.iloc[:pos]
-        hist = hist[~hist["special"]].tail(BASELINE_N)
-        enough = len(hist) >= BASELINE_N
-        rng = row["range"]
-        res = (row["close"] / row["prev_close"] - 1) * 100
-        cl = (row["close"] - row["low"]) / rng * 100 if rng > 0 else None
-        sp = safe_div(rng, hist["range"].mean()) if enough else None
-        vr = safe_div(row["volume"], hist["volume"].mean()) if enough else None
-        lines.append(
-            f"{row['date']}: result {res:+.2f}%, spread {fmt_or_na(sp, 'x')}, "
-            f"volume {fmt_or_na(vr, 'x')} vs prior 20 sessions, "
-            f"close within range {fmt_or_na(cl, '%')}, delivery {fmt_or_na(row['dq_pct'], '%')}")
-    return " | ".join(lines) if lines else "Unavailable"
+def week_status(symbol, day):
+    return weekly_facts(symbol, day)["wk_status"]
 
-def weekly_facts(df, day):
-    wt = week_table(df)
-    cur_week = week_start_of(day)
-    cur_rows = wt[wt["week"] == cur_week]
-    if cur_rows.empty:
-        return {"wk_start": cur_week, "wk_status": "Unavailable"}
-    cur = cur_rows.iloc[0]
-    prior = wt[(wt["week"] < cur_week) & (wt["n"] >= MIN_WEEK_SESSIONS)].tail(BASELINE_N)
-    enough = len(prior) >= BASELINE_N
 
-    def base_ratio(value, col):
-        if not enough or unavail(value):
-            return None
-        return safe_div(value, prior[col].mean())
+def previous_weeks_text(symbol, day):
+    return weekly_facts(symbol, day)["wk_previous_weeks"]
 
-    med = prior["deliv_pct"].median() if enough else None
-    rng = cur["range"]
-    f = {
-        "wk_start": cur_week,
-        "wk_status": week_status(day, cur_week),
-        "wk_title": f"Weekly conclusion \u2014 {week_label(cur['first'], cur['last'])} ({int(cur['n'])} sessions)",
-        "wk_asof": f"{pd.Timestamp(cur['last']).day} {pd.Timestamp(cur['last']).strftime('%b')}",
-        "wk_sessions": int(cur["n"]),
-        "wk_open": cur["open"], "wk_high": cur["high"], "wk_low": cur["low"], "wk_close": cur["close"],
-        "wk_prev_close": cur["prev_close"],
-        "wk_result_pct": (cur["close"] / cur["prev_close"] - 1) * 100,
-        "wk_gap_pct": (cur["open"] / cur["prev_close"] - 1) * 100,
-        "wk_open_to_close_pct": (cur["close"] / cur["open"] - 1) * 100,
-        "wk_close_loc_pct": (cur["close"] - cur["low"]) / rng * 100 if rng > 0 else None,
-        "wk_range_ratio": base_ratio(rng, "range"),
-        "wk_volume_ratio": base_ratio(cur["volume"], "volume"),
-        "wk_delivery_qty_ratio": base_ratio(cur["deliv_qty"], "deliv_qty"),
-        "wk_delivery_pct": None if unavail(cur["deliv_pct"]) else cur["deliv_pct"],
-        "wk_delivery_pct_median_20": None if unavail(med) else med,
-        "wk_baseline_weeks_used": len(prior),
-    }
-    if len(prior):
-        prev = prior.iloc[-1]
-        f["wk_prior_week_start"] = prev["week"]
-        f["wk_prior_high"] = prev["high"]
-        f["wk_prior_low"] = prev["low"]
-        f["wk_prior_close"] = prev["close"]
-        f["wk_high_vs_prior_week"] = ("higher" if cur["high"] > prev["high"]
-                                      else "lower" if cur["high"] < prev["high"] else "equal")
-        f["wk_low_vs_prior_week"] = ("higher" if cur["low"] > prev["low"]
-                                     else "lower" if cur["low"] < prev["low"] else "equal")
-        f["wk_recent_high_20w"] = prior["high"].max()
-        f["wk_recent_low_20w"] = prior["low"].min()
-    else:
-        for k in ["wk_prior_week_start", "wk_prior_high", "wk_prior_low", "wk_prior_close",
-                  "wk_high_vs_prior_week", "wk_low_vs_prior_week", "wk_recent_high_20w", "wk_recent_low_20w"]:
-            f[k] = None
-    v, r = f["wk_volume_ratio"], f["wk_result_pct"]
-    f["wk_effort_result"] = "Unavailable" if v is None else f"{effort_label(v)} effort, {result_label(r)}"
-    f["wk_previous_weeks"] = previous_weeks_text(prior)
-    f["wk_daily_summary"] = daily_summary_text(df, cur_week)
-    return f
+
+def daily_summary_text(symbol, day):
+    import metrics_v2 as M
+    return M.canonical_daily_summary_text(DB, symbol, day)
+
+
+def weekly_facts(symbol, day):
+    """Legacy Weekly shape, via the same canonical projection as compute."""
+    return {k: v for k, v in compute(symbol, day).items() if k.startswith("wk_")}
+
 
 def compute(symbol, day):
     """Compatibility forwarder: translate canonical publication facts, never calculate them."""
@@ -359,14 +238,14 @@ def compute(symbol, day):
         "delivery_pct_median_20": d["dly_pct_median_20"],
         "sessions_in_baseline": d["baseline_sessions_used"],
         "recent_high": d["rolling_20_high"], "recent_low": d["rolling_20_low"],
-        # No canonical equivalent yet; G2.6 owns the report helpers.
-        "recent_high_date": None, "recent_low_date": None, "prev_session_low": None,
-        "effort_result": "Unavailable", "previous_sessions": "Unavailable",
+        "recent_high_date": d["rolling_20_high_date"], "recent_low_date": d["rolling_20_low_date"],
+        "prev_session_low": d["previous_normal_low"],
+        "effort_result": d["effort_result"], "previous_sessions": d["previous_sessions"],
         "wk_start": w["week_start"], "wk_status": w["week_status"],
-        "wk_title": None, "wk_asof": None, "wk_sessions": w["sessions"], "wk_open": None,
+        "wk_title": w["title"], "wk_asof": w["asof"], "wk_sessions": w["sessions"], "wk_open": w["open"],
         "wk_high": w["high"], "wk_low": w["low"], "wk_close": w["close"],
         "wk_prev_close": w["prior_week_close"], "wk_result_pct": w["result_pct"],
-        "wk_gap_pct": None, "wk_open_to_close_pct": None, "wk_close_loc_pct": w["close_location_pct"],
+        "wk_gap_pct": w["gap_pct"], "wk_open_to_close_pct": w["open_to_close_pct"], "wk_close_loc_pct": w["close_location_pct"],
         "wk_range_ratio": w["range_ratio"], "wk_volume_ratio": w["volume_ratio"],
         "wk_delivery_qty_ratio": w["dly_qty_ratio"], "wk_delivery_pct": w["dly_pct"],
         "wk_delivery_pct_median_20": w["dly_pct_median_20"],
@@ -374,8 +253,9 @@ def compute(symbol, day):
         "wk_prior_week_start": w["prior_week_start"], "wk_prior_high": w["prior_week_high"],
         "wk_prior_low": w["prior_week_low"], "wk_prior_close": w["prior_week_close"],
         "wk_high_vs_prior_week": w["high_vs_prior"], "wk_low_vs_prior_week": w["low_vs_prior"],
-        "wk_recent_high_20w": None, "wk_recent_low_20w": None, "wk_effort_result": "Unavailable",
-        "wk_previous_weeks": "Unavailable", "wk_daily_summary": "Unavailable",
+        "wk_recent_high_20w": w["prior_20_week_high"], "wk_recent_low_20w": w["prior_20_week_low"],
+        "wk_effort_result": w["effort_result"],
+        "wk_previous_weeks": w["previous_weeks"], "wk_daily_summary": w["daily_summary"],
     }
 
 

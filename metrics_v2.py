@@ -111,6 +111,9 @@ WEEK_KEYS = [
     "week_start", "week_status", "week_partial", "week_sessions", "week_delivery_sessions",
     "week_missing_sessions", "week_unresolved_sessions", "week_data_complete", "week_calendar_verified",
     "week_high", "week_low", "week_close", "week_anchor", "week_anchor_close",
+    "week_open", "week_first_session", "week_last_session", "week_gap_pct", "week_open_to_close_pct",
+    "wtd_open", "wtd_first_session", "wtd_last_session", "wtd_gap_pct", "wtd_open_to_close_pct",
+    "prior_20_week_high", "prior_20_week_low",
     "week_result_pct", "week_direction", "week_close_location_pct", "week_dly_pct",
     "week_dly_pct_median_20", "week_volume_ratio", "week_dly_qty_ratio", "week_range_ratio",
     "week_ratio_basis", "prior_weeks_used",
@@ -133,6 +136,11 @@ WEEK_KEYS = [
 # partial-week fields are published under wtd_ names only (P1-3)
 PARTIAL_RENAME = {
     # current-week measurements and counts: a partial week reports them under wtd_ names only
+    "week_open": "wtd_open",
+    "week_first_session": "wtd_first_session",
+    "week_last_session": "wtd_last_session",
+    "week_gap_pct": "wtd_gap_pct",
+    "week_open_to_close_pct": "wtd_open_to_close_pct",
     "week_high": "wtd_high",
     "week_low": "wtd_low",
     "week_close": "wtd_close",
@@ -435,7 +443,8 @@ DAILY_KEYS = [
     "delivery_250_integrity_sessions", "delivery_250_audit",
     "dly_pct_median_20", "dly_pct_zscore",
     "spread_ratio", "volume_ratio", "dly_qty_ratio",
-    "rolling_20_high", "rolling_20_low", "broke_20_high", "broke_20_low",
+    "rolling_20_high", "rolling_20_low", "rolling_20_high_date", "rolling_20_low_date",
+    "previous_normal_low", "broke_20_high", "broke_20_low",
     "closed_above_20_high", "closed_below_20_low",
     "atr_14", "breach_low_depth_atr", "breach_high_depth_atr",
     "closed_back_inside_low", "closed_back_inside_high",
@@ -731,6 +740,7 @@ def _daily_metrics(df, holidays=frozenset(), ctx=None):
         "known_special_session_not_stored": not_stored_special,
         "previous_normal_session": prev_n_date,
         "previous_normal_close": pn_close,
+        "previous_normal_low": prev_n["low"] if use_returns and prev_n is not None and staleness is None else None,
         "return_reference_session": ret_date,
         "return_reference_close": ret_close if use_returns else None,
         "return_reference_policy": RETURN_REFERENCE_POLICY if in_cov else None,
@@ -794,6 +804,8 @@ def _daily_metrics(df, holidays=frozenset(), ctx=None):
         hi20, lo20 = base["high"].max(), base["low"].min()
         m["rolling_20_high"] = hi20
         m["rolling_20_low"] = lo20
+        m["rolling_20_high_date"] = base.loc[base["high"].idxmax(), "date"]
+        m["rolling_20_low_date"] = base.loc[base["low"].idxmin(), "date"]
         m["broke_20_high"] = bool(t["high"] > hi20)
         m["broke_20_low"] = bool(t["low"] < lo20)
         m["closed_above_20_high"] = bool(t["close"] > hi20)
@@ -981,22 +993,14 @@ def _expected_sessions(wk, holidays):
     return sorted(exp)
 
 
-def _weekly_metrics(df, holidays=frozenset()):
-    today = df.iloc[-1]["date"]
-    cur_week = _week_start(today)
-    out = {k: None for k in WEEK_KEYS}
-    out["week_start"] = cur_week
-
+def _weekly_table(df, holidays):
+    """One canonical aggregation used by Weekly metrics and report context."""
     d = df[(~df["special"]) & (df["clean"])].copy()
     if d.empty:
-        out["week_status"] = "unavailable"
-        out["notes"] = ["no_valid_normal_sessions"]
-        return out
+        return pd.DataFrame()
     d["week"] = d["date"].apply(_week_start)
 
     rows = []
-    integrity = df[(~df["special"]) & df["delivery_integrity"]].copy()
-    integrity["week"] = integrity["date"].apply(_week_start)
     for wk, g in d.groupby("week", sort=True):
         g = g.sort_values("date")
         gd = g[g["deliv_qty"].notna()]
@@ -1005,6 +1009,8 @@ def _weekly_metrics(df, holidays=frozenset()):
         vol_dq = gd["volume"].sum() if dq_n else None
         rows.append({
             "week": wk, "n": len(g),
+            "first": g["date"].iloc[0], "last": g["date"].iloc[-1],
+            "open": g["open"].iloc[0],
             "high": g["high"].max(), "low": g["low"].min(),
             "close": g["close"].iloc[-1], "first_prev_close": g["prev_close"].iloc[0],
             "range": g["high"].max() - g["low"].min(),
@@ -1025,14 +1031,11 @@ def _weekly_metrics(df, holidays=frozenset()):
         r["data_complete"] = not r["missing_full"] and not r["unresolved_full"]
         r["verified"] = _week_verified(r["week"])
         r["eligible"] = bool(r["verified"] and r["data_complete"])
-    wt = pd.DataFrame(rows)
-    cur_rows = wt[wt["week"] == cur_week]
-    if cur_rows.empty:
-        out["week_status"] = "unavailable"
-        out["notes"] = ["no_valid_normal_sessions_this_week"]
-        return out
-    cur = cur_rows.iloc[0]
+    return pd.DataFrame(rows)
 
+
+def _weekly_status(cur, today, holidays):
+    cur_week = cur["week"]
     tday = pd.Timestamp(today)
     friday = pd.Timestamp(cur_week) + pd.Timedelta(days=4)
     week_specials = [s for s in SPECIAL_SESSIONS if _week_start(s) == cur_week]
@@ -1057,6 +1060,33 @@ def _weekly_metrics(df, holidays=frozenset()):
         status = "complete"
     else:
         status = "week to date"
+    return status, missing_to_date, unresolved_week
+
+
+def _weekly_metrics(df, holidays=frozenset()):
+    today = df.iloc[-1]["date"]
+    cur_week = _week_start(today)
+    out = {k: None for k in WEEK_KEYS}
+    out["week_start"] = cur_week
+
+    wt = _weekly_table(df, holidays)
+    if wt.empty:
+        out["week_status"] = "unavailable"
+        out["notes"] = ["no_valid_normal_sessions"]
+        return out
+    integrity = df[(~df["special"]) & df["delivery_integrity"]].copy()
+    integrity["week"] = integrity["date"].apply(_week_start)
+    unresolved_dates = set(df.loc[df["session_type"].isin(["unresolved_special", "unclassified_special"]), "date"])
+    cur_rows = wt[wt["week"] == cur_week]
+    if cur_rows.empty:
+        out["week_status"] = "unavailable"
+        out["notes"] = ["no_valid_normal_sessions_this_week"]
+        return out
+    cur = cur_rows.iloc[0]
+
+    status, missing_to_date, unresolved_week = _weekly_status(cur, today, holidays)
+    cur_verified = bool(cur["verified"])
+    friday = pd.Timestamp(cur_week) + pd.Timedelta(days=4)
     partial = status != "complete"
 
     before = wt[wt["week"] < cur_week]
@@ -1148,6 +1178,9 @@ def _weekly_metrics(df, holidays=frozenset()):
         "week_sessions": int(cur["n"]),
         "week_delivery_sessions": int(cur["dq_n"]),
         "week_high": cur["high"], "week_low": cur["low"], "week_close": cur["close"],
+        "week_open": cur["open"], "week_first_session": cur["first"], "week_last_session": cur["last"],
+        "week_gap_pct": (cur["open"] - anchor) / anchor * 100 if anchor_name == "prior_week_close" else None,
+        "week_open_to_close_pct": (cur["close"] - cur["open"]) / cur["open"] * 100,
         "week_anchor": anchor_name,
         "week_anchor_close": anchor,
         "week_result_pct": (cur["close"] - anchor) / anchor * 100,
@@ -1182,6 +1215,8 @@ def _weekly_metrics(df, holidays=frozenset()):
         # the current week's calendar decides first; a sufficient baseline cannot override it
         out["week_ratio_basis"] = "Unavailable: calendar unverified"
     elif enough and not spans_w:
+        out["prior_20_week_high"] = prior_all["high"].max()
+        out["prior_20_week_low"] = prior_all["low"].min()
         cur_vol_ps = cur["vol_sum"] / cur["n"]
         base_vol_ps = (prior_all["vol_sum"] / prior_all["n"]).mean()
         out["week_volume_ratio"] = _ratio(cur_vol_ps, base_vol_ps)
@@ -1384,14 +1419,8 @@ def story_layer1(db_path, symbol, trade_date):
             "interruption": interruption}
 
 
-def application_publication_facts(db_path, symbol, trade_date):
-    """Gate-approved facts for the legacy application adapter.
-
-    No numerical recalculation: use the decisions in story_layer1, including
-    independent single-session Delivery and Weekly comparison withholding.
-    Historical text and fields not emitted by the canonical engine are left
-    unavailable until the report-helper consolidation.
-    """
+def _publication_at(db_path, symbol, trade_date):
+    """Gate-approved scalar facts at a single cutoff; never expand history here."""
     layer = story_layer1(db_path, symbol, trade_date)
     a = layer["availability"]
     if a["session_status"] != "AVAILABLE":
@@ -1421,11 +1450,18 @@ def application_publication_facts(db_path, symbol, trade_date):
             "baseline_sessions_used": a["baseline_n"],
             "rolling_20_high": daily("rolling_20_high", pv),
             "rolling_20_low": daily("rolling_20_low", pv),
+            "rolling_20_high_date": daily("rolling_20_high_date", pv),
+            "rolling_20_low_date": daily("rolling_20_low_date", pv),
+            "previous_normal_low": daily("previous_normal_low"),
+            "effort_result": effort_result(daily("volume_ratio", pv),
+                                           daily("close_to_close_pct", a["close_comparison_available"])),
         },
         "weekly": {
             "week_start": w["week_start"], "week_status": a["week_status"],
             "sessions": weekly(prefix + "sessions"),
-            **{k: weekly(prefix + k, candle) for k in ("high", "low", "close", "close_location_pct", "dly_pct")},
+            **{k: weekly(prefix + k, candle) for k in ("open", "high", "low", "close", "close_location_pct", "dly_pct",
+                                                       "first_session", "last_session", "open_to_close_pct")},
+            "gap_pct": weekly(prefix + "gap_pct", comparison and w.get("week_anchor") == "prior_week_close"),
             "result_pct": weekly(prefix + "result_pct", comparison and a["prior_week_return_available"]
                                  and w.get("week_anchor") == "prior_week_close"),
             "range_ratio": weekly(prefix + "range_ratio", comparison),
@@ -1437,8 +1473,161 @@ def application_publication_facts(db_path, symbol, trade_date):
                                                    "prior_week_low", "prior_week_close")},
             "high_vs_prior": weekly(prefix + "high_vs_prior", comparison),
             "low_vs_prior": weekly(prefix + "low_vs_prior", comparison),
+            "prior_20_week_high": weekly("prior_20_week_high", comparison),
+            "prior_20_week_low": weekly("prior_20_week_low", comparison),
+            "effort_result": effort_result(weekly(prefix + "volume_ratio", comparison),
+                                         weekly(prefix + "result_pct", comparison and a["prior_week_return_available"]
+                                                and w.get("week_anchor") == "prior_week_close")),
         },
     }
+
+
+def effort_label(v):
+    if v > 2.5:
+        return "heavy"
+    if v >= 1.5:
+        return "elevated"
+    if v > 0.8:
+        return "normal"
+    return "light"
+
+
+def result_label(r):
+    a = abs(r)
+    if a >= 1.0:
+        return "decisive result"
+    if a < 0.5:
+        return "little result"
+    return "modest result"
+
+
+def effort_result(volume_ratio, result_pct):
+    if volume_ratio is None or result_pct is None:
+        return "Unavailable"
+    return f"{effort_label(volume_ratio)} effort, {result_label(result_pct)}"
+
+
+def _report_number(value, suffix="", signed=False):
+    if value is None:
+        return "Unavailable"
+    return (f"{value:+.2f}" if signed else f"{value:,.2f}") + suffix
+
+
+def _report_date_range(first, last):
+    a, b = pd.Timestamp(first), pd.Timestamp(last)
+    if a.year == b.year and a.month == b.month:
+        return f"{a.day} to {b.day} {b.strftime('%b %Y')}"
+    if a.year == b.year:
+        return f"{a.day} {a.strftime('%b')} to {b.day} {b.strftime('%b %Y')}"
+    return f"{a.day} {a.strftime('%b %Y')} to {b.day} {b.strftime('%b %Y')}"
+
+
+def _report_rows(db_path, symbol, day):
+    df = load_bars(symbol, day, db_path, primary_scope="EQ")
+    holidays, _, _ = df.attrs["calendar"]
+    return df, _weekly_table(df, holidays)
+
+
+def canonical_week_table(db_path, symbol, day):
+    """Canonical aggregation for inspection, including eligibility of every row.
+    This is not the publication projection; raw incomplete candles are audit context.
+    """
+    df, wt = _report_rows(db_path, symbol, day)
+    if wt.empty:
+        return wt
+    # Measured integrity suppresses the weekly delivery evidence, not the price candle.
+    bad = df[(~df["special"]) & df["delivery_integrity"]]["date"].map(_week_start)
+    wt = wt.copy()
+    holidays, _, _ = df.attrs["calendar"]
+    wt["week_status"] = [_weekly_status(row, day, holidays)[0] for row in wt.to_dict("records")]
+    wt["delivery_integrity_withheld"] = wt["week"].isin(bad)
+    for k in ("dly_pct", "dq_sum", "dq_per_session"):
+        wt.loc[wt["delivery_integrity_withheld"], k] = None
+    return wt
+
+
+def _historical_daily_lines(db_path, symbol, dates, summary):
+    lines = []
+    for day in dates:
+        # The same publication path, independently evaluated at this date.
+        d = _publication_at(db_path, symbol, day)["daily"]
+        r = _report_number(d["close_to_close_pct"], "%", signed=True)
+        cl = _report_number(d["close_location_pct"], "%")
+        vr = _report_number(d["volume_ratio"], "x")
+        if summary:
+            lines.append(f"{day}: result {r}, spread {_report_number(d['spread_ratio'], 'x')}, "
+                         f"volume {vr} vs prior 20 sessions, close within range {cl}, "
+                         f"delivery {_report_number(d['dly_pct'], '%')}")
+        else:
+            lines.append(f"{day}: result {r}, close within range {cl}, volume vs prior 20 {vr}, "
+                         f"high {_report_number(d['high'])}, low {_report_number(d['low'])}, close {_report_number(d['close'])}")
+    return " | ".join(lines) if lines else "Unavailable"
+
+
+def _previous_session_context(db_path, symbol, day, df):
+    dates = df.loc[(df["date"] < day) & (df["session_type"] == "normal"), "date"].tail(3).tolist()[::-1]
+    return _historical_daily_lines(db_path, symbol, dates, summary=False)
+
+
+def canonical_previous_sessions_text(db_path, symbol, day):
+    df = load_bars(symbol, day, db_path, primary_scope="EQ")
+    return _previous_session_context(db_path, symbol, day, df)
+
+
+def _daily_week_context(db_path, symbol, day, df):
+    dates = df.loc[(df["date"].map(_week_start) == _week_start(day)) &
+                   (df["session_type"] == "normal"), "date"].tolist()
+    return _historical_daily_lines(db_path, symbol, dates, summary=True)
+
+
+def canonical_daily_summary_text(db_path, symbol, day):
+    df = load_bars(symbol, day, db_path, primary_scope="EQ")
+    return _daily_week_context(db_path, symbol, day, df)
+
+
+def _previous_week_context(db_path, symbol, day, df, wt):
+    if wt.empty:
+        return "Unavailable"
+    prior = wt[(wt["week"] < _week_start(day)) & wt["eligible"] & (wt["n"] >= MIN_WEEK_SESSIONS)].tail(3)
+    lines = []
+    for week in reversed(prior["week"].tolist()):
+        # Include a recognized later special session as cutoff, if present;
+        # the normal candle still excludes it.
+        cutoff = df.loc[df["date"].map(_week_start) == week, "date"].max()
+        w = _publication_at(db_path, symbol, cutoff)["weekly"]
+        lines.append(f"week of {week}: result {_report_number(w['result_pct'], '%', signed=True)}, "
+                     f"close within range {_report_number(w['close_location_pct'], '%')}, "
+                     f"high {_report_number(w['high'])}, low {_report_number(w['low'])}, "
+                     f"close {_report_number(w['close'])}, delivery {_report_number(w['dly_pct'], '%')}")
+    return " | ".join(lines) if lines else "Unavailable"
+
+
+def _weekly_report_context(db_path, symbol, day, df, wt, w):
+    first, last = w["first_session"], w["last_session"]
+    title, asof = None, None
+    if first and last:
+        title = ("Weekly conclusion" if w["week_status"] == "complete" else "Week to date")
+        title += f" — {_report_date_range(first, last)} ({w['sessions']} sessions)"
+        asof = pd.Timestamp(last).strftime("%d %b").lstrip("0")
+    return {"title": title, "asof": asof,
+            "previous_weeks": _previous_week_context(db_path, symbol, day, df, wt),
+            "daily_summary": _daily_week_context(db_path, symbol, day, df)}
+
+
+def canonical_weekly_facts(db_path, symbol, day):
+    """Weekly application facts and historical context; no duplicate aggregation."""
+    w = _publication_at(db_path, symbol, day)["weekly"]
+    df, wt = _report_rows(db_path, symbol, day)
+    return {**w, **_weekly_report_context(db_path, symbol, day, df, wt, w)}
+
+
+def application_publication_facts(db_path, symbol, trade_date):
+    """Canonical gated current and historical evidence for the app adapter."""
+    facts = _publication_at(db_path, symbol, trade_date)
+    df, wt = _report_rows(db_path, symbol, trade_date)
+    facts["daily"]["previous_sessions"] = _previous_session_context(db_path, symbol, trade_date, df)
+    facts["weekly"].update(_weekly_report_context(db_path, symbol, trade_date, df, wt, facts["weekly"]))
+    return facts
 
 
 if __name__ == "__main__":
