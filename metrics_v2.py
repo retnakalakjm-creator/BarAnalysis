@@ -120,6 +120,7 @@ WEEK_KEYS = [
     "wtd_closed_above_prior_week_low", "wtd_closed_below_prior_week_low",
     "wtd_high_vs_prior", "wtd_low_vs_prior",
     "week_baseline_start", "week_baseline_end", "week_baseline_full_delivery_weeks",
+    "delivery_audit", "delivery_baseline_integrity_sessions", "delivery_baseline_audit",
     "breach_prior_week_low_depth", "breach_prior_week_high_depth",
     "wtd_breach_prior_week_low_depth", "wtd_breach_prior_week_high_depth",
     "excluded_invalid_sessions", "excluded_special_sessions", "holidays_in_week",
@@ -291,22 +292,54 @@ def load_bars(symbol, day, db=DB, primary_scope=None):
     # so the bar is unclean.
     df["volume_valid"] = [bool(pd.notna(v) and math.isfinite(v) and v > 0) for v in df["volume"]]
     df["volume_status"] = ["valid" if ok else "invalid" for ok in df["volume_valid"]]
-    # delivery: missing is not zero. Invalid delivery is removed (NaN), but the price bar is kept.
-    dstat, dqv, dpv = [], [], []
-    for dq, vol, ok in zip(df["deliv_qty"], df["volume"], df["volume_valid"]):
-        if pd.isna(dq):
+    # Keep price/volume usability independent of Delivery. Existing optional
+    # integrity tables apply on migrated databases; older research fixtures
+    # without those tables still undergo numeric pair validation.
+    with sqlite3.connect(db) as c:
+        tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        quarantined = ({r[0] for r in c.execute(
+            "SELECT trade_date FROM quarantine WHERE field_group='delivery' AND status='active' AND trade_date<=?", (day,))}
+            if "quarantine" in tables else set())
+        conflicting = ({r[0] for r in c.execute(
+            "SELECT date FROM conflicts WHERE symbol=? AND status='open' AND date<=? "
+            "AND field IN ('deliv_qty','deliv_pct','delivery_status','volume','series')", (symbol,day))}
+            if "conflicts" in tables else set())
+    source_status = df["delivery_status"].tolist() if "delivery_status" in df.columns else ["ok"] * len(df)
+    dstat, dqv, dpv, mismatch_flags, integrity_flags, audits = [], [], [], [], [], []
+    for date, dq, dp, vol, ok, recorded in zip(df["date"], df["deliv_qty"], df["deliv_pct"],
+                                                   df["volume"], df["volume_valid"], source_status):
+        derived = dq / vol * 100.0 if ok and pd.notna(dq) and math.isfinite(dq) else None
+        mismatch = (round(abs(dp - derived), 6) > DELIVERY_PCT_TOLERANCE
+                    if derived is not None and pd.notna(dp) and math.isfinite(dp) else None)
+        integrity = bool(mismatch or recorded == "pct_mismatch" or date in quarantined or date in conflicting)
+        if integrity:
+            status = "integrity_withheld"
+        elif pd.isna(dq) and pd.isna(dp):
             status = "missing"
-        elif not math.isfinite(dq) or dq < 0 or (pd.notna(vol) and math.isfinite(vol) and dq > vol):
+        elif (recorded != "ok" or not ok or pd.isna(dq) or pd.isna(dp)
+              or not math.isfinite(dq) or not math.isfinite(dp)
+              or dq < 0 or dq > vol or dp < 0 or dp > 100):
             status = "invalid"
-        elif dq == 0:
-            status = "zero"
         else:
-            status = "valid"
+            status = "zero" if dq == 0 else "valid"
+        usable = status in ("zero", "valid")
         dstat.append(status)
-        dqv.append(np.nan if status == "invalid" else dq)
+        dqv.append(dq if usable else np.nan)
+        dpv.append(dp if usable else np.nan)
+        mismatch_flags.append(mismatch)
+        integrity_flags.append(integrity)
+        audits.append(None if usable else {
+            "date": date, "source_pct": _none(dp), "recomputed_pct": _none(derived),
+            "source_qty": _none(dq), "source_status": _none(recorded),
+            "reason": status, "pct_mismatch": mismatch,
+            "quarantine": date in quarantined, "conflict": date in conflicting,
+        })
     df["delivery_status"] = dstat
+    df["delivery_pct_mismatch"] = pd.Series(mismatch_flags, dtype=object)
+    df["delivery_integrity"] = integrity_flags
+    df["delivery_audit"] = audits   # internal evidence, never a publication metric
     df["deliv_qty"] = dqv
-    df.loc[df["delivery_status"] == "invalid", "deliv_pct"] = np.nan
+    df["deliv_pct"] = dpv
     df["dq_pct"] = df["deliv_qty"] / df["volume"].where(df["volume"] > 0) * 100
     df["ohlc_valid"] = [
         _ohlc_valid(r.open, r.high, r.low, r.close) for r in df.itertuples(index=False)
@@ -377,6 +410,8 @@ DAILY_KEYS = [
     "intervening_special_sessions", "rejected_previous_session",
     "previous_normal_context_stale_sessions",
     "dly_pct", "delivery_complete", "delivery_pct_file", "delivery_pct_mismatch",
+    "delivery_audit", "delivery_baseline_integrity_sessions", "delivery_baseline_audit",
+    "delivery_250_integrity_sessions", "delivery_250_audit",
     "dly_pct_median_20", "dly_pct_zscore",
     "spread_ratio", "volume_ratio", "dly_qty_ratio",
     "rolling_20_high", "rolling_20_low", "broke_20_high", "broke_20_low",
@@ -466,6 +501,7 @@ NOTE_CATALOGUE = [
     (r"delivery_baseline_insufficient", "fewer than 16 of the 20 baseline sessions carry delivery; delivery ratios are withheld"),
     (r"delivery_invalid", "today's delivery figure failed validation (negative, non-finite, or above traded volume)"),
     (r"delivery_missing", "today's delivery figure is absent; this is not zero delivery"),
+    (r"delivery_integrity_withheld", "delivery integrity is unresolved; affected delivery comparisons are withheld"),
     (r"delivery_partial", "delivery data covers only part of the period"),
     (r"delivery_not_meaningful", "the series does not support delivery metrics (not EQ)"),
     (r"delivery_pct_mismatch", "the file's delivery percentage differs from the recomputed one beyond tolerance"),
@@ -528,10 +564,16 @@ def _observed_only(t, notes, in_cov, ix_ref=None, ix_c2c=None):
         "dly_pct": _none(t["dq_pct"]),
         "delivery_complete": bool(pd.notna(t["deliv_qty"])),
         "delivery_pct_file": _none(t["deliv_pct"]),
+        "delivery_pct_mismatch": t["delivery_pct_mismatch"],
+        "delivery_audit": t["delivery_audit"],
         "intervening_special_sessions": [],
         "abstain_reason": "special_or_invalid_session",
         "notes": notes,
     })
+    if t["delivery_pct_mismatch"]:
+        notes.append("delivery_pct_mismatch")
+    if t["delivery_integrity"]:
+        notes.append("delivery_integrity_withheld")
     return m
 
 
@@ -687,11 +729,22 @@ def _daily_metrics(df, holidays=frozenset(), ctx=None):
         "dly_pct": _none(t["dq_pct"]),
         "delivery_complete": bool(pd.notna(t["deliv_qty"])),
         "delivery_pct_file": _none(t["deliv_pct"]),
+        "delivery_pct_mismatch": t["delivery_pct_mismatch"],
+        "delivery_audit": t["delivery_audit"],
     })
-    if m["dly_pct"] is not None and m["delivery_pct_file"] is not None:
-        m["delivery_pct_mismatch"] = abs(m["dly_pct"] - m["delivery_pct_file"]) > DELIVERY_PCT_TOLERANCE
-        if m["delivery_pct_mismatch"]:
-            notes.append("delivery_pct_mismatch")
+    if t["delivery_pct_mismatch"]:
+        notes.append("delivery_pct_mismatch")
+    # Do not substitute clean rows for an integrity-withheld observation.
+    # The price baseline remains unchanged; inspect the full normal span
+    # covered by that baseline, including any unclean OHLC sessions.
+    integrity_base = prior[(~prior["special"]) & prior["delivery_integrity"]]
+    if len(base):
+        integrity_base = integrity_base[integrity_base["date"] >= base.iloc[0]["date"]]
+    m["delivery_baseline_integrity_sessions"] = integrity_base["date"].tolist()
+    m["delivery_baseline_audit"] = integrity_base["delivery_audit"].tolist()
+    delivery_blocked = bool(t["delivery_integrity"] or len(integrity_base))
+    if delivery_blocked:
+        notes.append("delivery_integrity_withheld")
 
     # P1-1: a corporate-action break anywhere in the 20-session window distorts the baseline
     window_all = prior[(~prior["special"])].tail(N)
@@ -700,12 +753,14 @@ def _daily_metrics(df, holidays=frozenset(), ctx=None):
     if spans_ca:
         notes.append("baseline_spans_corporate_action")
 
-    if enough:
+    if enough and not delivery_blocked:
         m["baseline_delivery_sessions_used"] = int(base["deliv_qty"].notna().sum())
     if enough and valid_t and not quarantine and not spans_ca:
         m["spread_ratio"] = _ratio(rng, base["range"].mean())
         m["volume_ratio"] = _ratio(t["volume"], base["volume"].mean())
-        if m["baseline_delivery_sessions_used"] < DELIVERY_BASELINE_MIN:
+        if delivery_blocked or not m["delivery_complete"]:
+            pass  # measured pair or required window withheld
+        elif m["baseline_delivery_sessions_used"] < DELIVERY_BASELINE_MIN:
             notes.append("delivery_baseline_insufficient")
         else:
             m["dly_qty_ratio"] = _ratio(t["deliv_qty"], base["deliv_qty"].mean())
@@ -778,15 +833,23 @@ def _daily_metrics(df, holidays=frozenset(), ctx=None):
 
     clean_ok = valid_t and not quarantine and not spans_ca
     b250 = prior[(~prior["special"]) & (prior["clean"])].tail(250)
-    m["delivery_coverage_250"] = int(b250["dq_pct"].notna().sum())    # the history, whatever today's validity
+    integrity_250 = prior[(~prior["special"]) & prior["delivery_integrity"]]
+    if len(b250):
+        integrity_250 = integrity_250[integrity_250["date"] >= b250.iloc[0]["date"]]
+    rank_blocked = bool(t["delivery_integrity"] or len(integrity_250))
+    m["delivery_250_integrity_sessions"] = integrity_250["date"].tolist()
+    m["delivery_250_audit"] = integrity_250["delivery_audit"].tolist()
+    if rank_blocked and "delivery_integrity_withheld" not in notes:
+        notes.append("delivery_integrity_withheld")
+    m["delivery_coverage_250"] = None if rank_blocked else int(b250["dq_pct"].notna().sum())
     if clean_ok:
         m["volume_pct_rank_250"] = _pct_rank(t["volume"], b250["volume"])
         dq_std_250 = b250["dq_pct"].std(ddof=1)
         dq_cov_250 = int(b250["dq_pct"].notna().sum())
         covered_250 = len(b250) > 0 and dq_cov_250 >= 0.8 * len(b250)   # R11: same coverage rule, 250 window
-        if m["delivery_metrics_meaningful"] and len(b250) and not covered_250:
+        if not rank_blocked and m["delivery_metrics_meaningful"] and len(b250) and not covered_250:
             notes.append("delivery_250_insufficient")
-        if (m["delivery_metrics_meaningful"] and covered_250 and pd.notna(dq_std_250)
+        if (not rank_blocked and m["delivery_complete"] and m["delivery_metrics_meaningful"] and covered_250 and pd.notna(dq_std_250)
                 and dq_std_250 >= DELIVERY_STD_FLOOR):
             m["delivery_pct_rank_250"] = _pct_rank(t["dq_pct"], b250["dq_pct"])
         if enough:
@@ -911,6 +974,8 @@ def _weekly_metrics(df, holidays=frozenset()):
     d["week"] = d["date"].apply(_week_start)
 
     rows = []
+    integrity = df[(~df["special"]) & df["delivery_integrity"]].copy()
+    integrity["week"] = integrity["date"].apply(_week_start)
     for wk, g in d.groupby("week", sort=True):
         g = g.sort_values("date")
         gd = g[g["deliv_qty"].notna()]
@@ -977,6 +1042,12 @@ def _weekly_metrics(df, holidays=frozenset()):
     complete_before = before[before["eligible"]]
     prior_all = complete_before[complete_before["n"] >= MIN_WEEK_SESSIONS].tail(N)
     enough = len(prior_all) >= N
+    measured_integrity = integrity[integrity["week"] == cur_week]
+    baseline_integrity = integrity[integrity["week"].isin(prior_all["week"])]
+    delivery_blocked = bool(len(measured_integrity) or len(baseline_integrity))
+    out["delivery_audit"] = measured_integrity["delivery_audit"].tolist()
+    out["delivery_baseline_integrity_sessions"] = baseline_integrity["date"].tolist()
+    out["delivery_baseline_audit"] = baseline_integrity["delivery_audit"].tolist()
     range_base = complete_before[complete_before["n"] >= RANGE_BASELINE_WEEK_SESSIONS].tail(N)
 
     # the prior week is the immediately preceding calendar week, and it is a structural reference
@@ -1041,7 +1112,9 @@ def _weekly_metrics(df, holidays=frozenset()):
             notes.extend(reasons)     # every applicable reason is named, none is hidden
         elif not unresolved_week:
             notes.append("unexplained_short_week")
-    if cur["dq_n"] < cur["n"]:
+    if delivery_blocked:
+        notes.append("delivery_integrity_withheld")
+    if cur["dq_n"] < cur["n"] and measured_integrity.empty:
         notes.append("delivery_partial")
 
     out.update({
@@ -1059,7 +1132,7 @@ def _weekly_metrics(df, holidays=frozenset()):
         "week_result_pct": (cur["close"] - anchor) / anchor * 100,
         "week_direction": _direction(cur["close"], anchor),
         "week_close_location_pct": close_loc,
-        "week_dly_pct": _none(cur["dly_pct"]),
+        "week_dly_pct": _none(cur["dly_pct"]) if measured_integrity.empty else None,
         "prior_weeks_used": len(prior_all),
         "excluded_invalid_sessions": excl_invalid,
         "excluded_special_sessions": excl_special,
@@ -1082,7 +1155,8 @@ def _weekly_metrics(df, holidays=frozenset()):
         out["week_baseline_start"] = prior_all["week"].min()
         out["week_baseline_end"] = prior_all["week"].max()
         full_dq = int((prior_all["dq_n"] == prior_all["n"]).sum())
-        out["week_baseline_full_delivery_weeks"] = f"{full_dq}_of_{len(prior_all)}"
+        if not delivery_blocked:
+            out["week_baseline_full_delivery_weeks"] = f"{full_dq}_of_{len(prior_all)}"
     if not cur_verified:
         # the current week's calendar decides first; a sufficient baseline cannot override it
         out["week_ratio_basis"] = "Unavailable: calendar unverified"
@@ -1090,9 +1164,10 @@ def _weekly_metrics(df, holidays=frozenset()):
         cur_vol_ps = cur["vol_sum"] / cur["n"]
         base_vol_ps = (prior_all["vol_sum"] / prior_all["n"]).mean()
         out["week_volume_ratio"] = _ratio(cur_vol_ps, base_vol_ps)
-        if _none(cur["dq_per_session"]) is not None:
-            out["week_dly_qty_ratio"] = _ratio(cur["dq_per_session"], prior_all["dq_per_session"].mean())
-        out["week_dly_pct_median_20"] = _none(prior_all["dly_pct"].median())
+        if not delivery_blocked:
+            if _none(cur["dq_per_session"]) is not None:
+                out["week_dly_qty_ratio"] = _ratio(cur["dq_per_session"], prior_all["dq_per_session"].mean())
+            out["week_dly_pct_median_20"] = _none(prior_all["dly_pct"].median())
         if not partial and cur["n"] >= RANGE_BASELINE_WEEK_SESSIONS and len(range_base) >= N:
             out["week_range_ratio"] = _ratio(rng, range_base["range"].mean())
         else:
