@@ -141,8 +141,8 @@ the canonical correctness fixes and availability-contract acceptance pass.
 | G2.1 — Trace all three calculation paths and record discrepancies | Diagnostic | Complete |
 | G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Accepted; full Gate 2 review pending |
 | Pre-G2.3 — Repair and establish current test baseline | Test fixtures/expectations only; no engine changes | Passed: 335 root cases + 29 isolated |
-| G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Implemented and verified on review candidate; owner review pending |
-| G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Pending; prerequisite |
+| G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Accepted to proceed to G2.4 |
+| G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Implemented; unchanged-reader parity verified, awaiting review |
 | G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Pending |
 | G2.6a — Consolidate weekly_facts() | Helper comparison | Pending |
 | G2.6b — Consolidate week_table() aggregation | Helper comparison | Pending |
@@ -241,7 +241,7 @@ availability dictionary as the reference, not a new schema or a simplified
 example. The entire available/unavailable-session contract must match on
 unchanged admissible pilot inputs, including field names, types, counts,
 boolean decisions, ordered gate entries (scope/name/passed/reason) and
-reason strings. Fields include `session_status`, `baseline_n`,
+reason strings. Owner decision: do not add a scope-status field. EQ is resolved before availability; the gate-entry scope key denotes a gate category, not exchange series. Research-mode story contracts remain outside scope. Fields include `session_status`, `baseline_n`,
 `baseline_window`, `baseline_reliable`, `delivery_available`,
 `delivery_baseline_reliable`, `week_complete`, `weekly_comparison_reliable`,
 `weekly_candle_available`, `week_in_progress`, `week_status`,
@@ -611,3 +611,111 @@ SBIN scratch hash remains
 `12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f`.
 No live database or main branch work. G2.3 candidate ready for review;
 G2.4 availability remains next, not started.
+
+## G2.4 implementation checkpoint — 19 December 2026
+
+Starting checkpoint: `9bf514075dd5a3906c66a2de0b70d41e47b3fb82`.
+The actual Gate 1 struct contains exactly 19 fields (listed in the
+G2.4 definition above), with no EQ/ALL field. The nested gate-entry
+`scope` distinguishes decision categories; the original reader's
+top-level story scope remains EQ. Owner decision implemented: no new
+availability fields, no scope override. The canonical story entry is
+`metrics_v2.story_layer1(db_path, symbol, trade_date)` and uses
+`compute_equity`. The standalone metric entry and all existing metric
+functions remain unchanged (AST comparison found no existing function
+body changes). This preserves pre-existing metric-only callers.
+
+The canonical code ports the Gate 1 availability construction, reading
+the already computed EQ weekly metrics. The Weekly publication gate
+`gate_story_weekly` lives alongside Daily eligibility in root milestone1.
+The initial full-suite run exposed a static metric-note catalogue check:
+publication-only gate reasons were being scanned as metric notes when
+the Weekly helper lived in metrics_v2. Keeping eligibility helpers
+together in milestone1 resolves this distinction without changing
+the catalogue, any existing test, reason strings, or reader output.
+The root milestone1 Daily gate's existing raw quality path is unchanged;
+its shared implementation now offers a separate fixed EQ-story entry
+`gate_story_daily`, matching the isolated Gate 1 segment eligibility
+and reason wording. The existing delivery_visible and shared integrity
+checks are reused without modification. The isolated reference, reader,
+state engine, app, calibration, schema, and G2.2/G2.3 rules are not
+changed. Canonical story input uses root milestone1 with the ordinary
+working-copy schema; the isolated reference is loaded separately in
+the tests, avoiding module-name collisions.
+
+### Exact provider and unchanged-reader parity
+
+`test_g24_availability_parity.py` loads the original isolated
+milestone1 and pilot_story_reader source files under independent module
+names. The original reader function is executed twice, selecting only
+the provider module (Gate 1 vs canonical metrics_v2); both runs use the
+same unmodified Gate 1 State Engine replay on the same working DB.
+No adapter transforms the fields, no reader edits, no metric or replay
+mock in the real-data parity cases. The test compares the entire
+serialized layer1 payload and entire serialized reader result (types,
+all 19 fields, ordered gates/reasons, decisions, text and metadata),
+and explicitly compares where/open_question/watch. This is not
+the full G2.8 app integration or G2.9 acceptance.
+
+SHA-256 of the identical serialized A/B reader outputs
+(UTF-8 JSON, sort_keys=True, ensure_ascii=False, allow_nan=False):
+
+| Decisive case | View | A/B status | Identical reader SHA-256 |
+|---|---|---|---|
+| 2026-11-16 | daily | DESCRIPTIVE_ONLY | `3fb55510134e76858bb99d855370553a12a3126c3e4e0f4fae78679422f09627` |
+| 2026-12-02 | daily | DESCRIPTIVE_ONLY | `7ddca9d6b43a77cdd457252e94c9b8c2fdbea81156dafb3a419cf55c30624c98` |
+| 2026-12-03 | daily | AVAILABLE | `1af60cafca1fb6ba75cab615d065b0f8816f86a9f777d386a7ef1db1655b05bd` |
+| 2026-11-08 | daily | DESCRIPTIVE_ONLY | `9bbff2e7d55bb2f9d66ad6e35a889921edb9f3972615fc1ace684741ef674261` |
+| 2026-11-08 | weekly | UNAVAILABLE | `3a6d4af7d8691457effd5b262a4a5c0337edbd4f0563e0dc5f38474fb96d3c91` |
+| 2026-11-16 | weekly | DESCRIPTIVE_ONLY | `c2b778c2a7dfcd026a7697ae9104447382a634e6fbc74a8bc9706dac36d3afeb` |
+| 2026-12-02 | weekly | DESCRIPTIVE_ONLY | `865f71a13169210c960fe7693432853431132023e1a0593efb27169af0b4fe4c` |
+| 2026-12-03 | weekly | DESCRIPTIVE_ONLY | `1b42f80a3b2b6a4dc2c91c8483ce41dc44907992e00abf74761ca05c8111102f` |
+
+All five decisive cases and three additional Weekly views match exactly.
+16 Nov: 8/20; 58.83% individual Delivery displayed; no ratios.
+2 Dec: 19/20; 33.12% individual Delivery displayed; no ratios.
+3 Dec: 20/20; both price/volume and Delivery baseline reliable;
+reader shows Range 0.76×, Volume 0.85× and 56.72% individual Delivery.
+8 Nov Muhurat: baseline unavailable; reader descriptive only.
+Week ending 8 Nov: incomplete, reader unavailable. All Weekly
+comparisons remain withheld. No historical knowledge-time claim.
+
+Additional exact parity: paused 4 Aug and missing 4 Dec (both views);
+synthetic measured and baseline Delivery integrity denials preserve
+valid price ratios and withhold affected Delivery. Canonical reason
+negative control supplies a new withholding reason despite valid
+numeric ratios; unchanged reader emits that reason and no ratio.
+No scope override accepted; fixture copy checksum unchanged after
+reader evaluation. Six focused test methods passed.
+
+### G2.9 register — additional open items (not G2.4 blockers)
+
+| Item | Evidence now | G2.9 disposition |
+|---|---|---|
+| Frozen Calibration v1 research population | Inspected active calibration.py summarise/main: JSON identifies protocol v1, event-conditioned estimand and predictive_claims_supported=false, but does not explicitly label ALL research population as not EQ-comparable. No other active publication caller found in current root/isolated code. | Add/verify explicit research-population, not EQ-comparable wording wherever published; do not change frozen calculation, thresholds or v1 protocol. Open. |
+| Isolated forward-session helper | Previously documented unsupported history/day_required keywords in isolated state_engine.py; unexercised by reader replay. | Fix with a targeted forward-helper regression during consolidation if reachable, else explicit retained limitation. Open; no change now. |
+| Lifecycle coverage | G2.3 before/after DIACABS 0→0, synthetic 6 July candidate / 8 July interruption identical full event payloads. Pilot contains DIACABS only. G2.4 state engine and metric calculations unchanged. | Real multi-symbol interruption behaviour remains unverified; keep actual event changes in G2.9 before/after register. Open. |
+
+
+### Final verification after eligibility-helper placement
+
+All six focused parity tests plus both existing NoteCatalogue tests
+passed (8/8). All root test modules were run in four groups (sorted
+module names, round-robin partition), with results 96/96, 101/103
+(two environment-optional SBIN skips), 88/88, 62/62. Both skipped
+SBIN real-data regressions passed separately using
+`VSA_DB="../g2baseline/sbin_regression_scratch.sqlite" python -m unittest -v test_metrics_v2.RealDataRegression`.
+This accounts for all 349 root tests, including all 343 G2.3 tests
+and six new G2.4 tests. The isolated suite passed 29/29 using
+`PYTHONPATH=. python -m unittest discover -s isolated_story_path -p 'test_*.py' -v`.
+No test exclusions or existing test changes. No failure remains.
+Focused parity is reproducible with
+`python -m unittest -v test_g24_availability_parity` from repository root
+with the retained DIACABS pilot at the test's declared path.
+Fixture SHA-256 before and after is
+`8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba`;
+SBIN scratch SHA-256 is unchanged:
+`12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f`.
+G2.4 implementation candidate is ready for review, not final G2.9
+acceptance. No entry-point retirement or application integration yet.
+No live DB changes, migration, main-branch changes, RAG or AI expansion.

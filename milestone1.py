@@ -544,6 +544,57 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
     in the span) withholds the ratio and reports why, and coverage is not computed while integrity is open; otherwise
     the 16-of-20 ordinary rule over baseline sessions with valid Delivery.
     A price-only defect never withholds Delivery; a Delivery-only defect never withholds price/volume."""
+    return _gate_daily(db_path, symbol, trade_date, window_sessions, require_series,
+                       story_eq=False)
+
+
+def gate_story_daily(db_path, symbol, trade_date):
+    """Gate 1 EQ-segment eligibility for canonical story publication only."""
+    return _gate_daily(db_path, symbol, trade_date, 20, "EQ", story_eq=True)
+
+
+def _story_interruptions_overlapping(db_path, symbol, lo, hi):
+    """Interruptions (open or closed in the evidence) whose span [start, first_eq_after) overlaps [lo, hi]."""
+    with _conn(db_path) as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT * FROM series_interruptions WHERE symbol=? AND status IN ('open','closed')", (symbol,))]
+    out = []
+    for it in rows:
+        end = it["first_eq_after"]
+        if it["first_non_eq_session"] <= hi and (end is None or end > lo):
+            out.append(it)
+    return out
+
+
+def gate_story_weekly(db_path, symbol, week_date, wk):
+    """Gate 1 weekly publication verdict from the already-computed EQ candle."""
+    _require_schema(db_path)
+    res = {"week_date": week_date, "allowed": False, "reasons": [], "baseline": None}
+    reasons = res["reasons"]
+    res["week_status"] = wk.get("week_status")
+    if wk.get("week_partial"):
+        reasons.append(f"withheld: week in progress ({wk.get('week_status')}), not a complete weekly candle")
+    if wk.get("week_data_complete") is False:
+        reasons.append("withheld: weekly data incomplete")
+    week_mon = (dt.date.fromisoformat(week_date) - dt.timedelta(days=dt.date.fromisoformat(week_date).weekday())).isoformat()
+    week_fri = (dt.date.fromisoformat(week_mon) + dt.timedelta(days=4)).isoformat()
+    # Only include sessions at or before the requested reading date.
+    for it in _story_interruptions_overlapping(db_path, symbol, week_mon, min(week_fri, week_date)):
+        reasons.append(f"withheld: observed {it['cause']} interruption from {it['first_non_eq_session']} "
+                       f"overlaps this week (mixed-series week)")
+    bs, be = wk.get("week_baseline_start"), wk.get("week_baseline_end")
+    res["baseline"] = (bs, be)
+    if bs is None:
+        reasons.append("withheld: weekly baseline not established (insufficient complete post-return weeks)")
+    elif be is not None:
+        for it in _story_interruptions_overlapping(db_path, symbol, bs, be):
+            reasons.append(f"withheld: baseline overlaps observed {it['cause']} interruption from "
+                           f"{it['first_non_eq_session']}")
+    res["allowed"] = not reasons
+    return res
+
+
+def _gate_daily(db_path, symbol, trade_date, window_sessions, require_series, *, story_eq):
     _require_schema(db_path)
     if require_series is None and DEFAULT_PRIMARY_SCOPE == "EQ":
         require_series = "EQ"    # primary path: EQ only. Pass require_series explicitly to override.
@@ -554,9 +605,10 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
            "delivery": {"allowed": False, "reasons": shared + dlo, "integrity_sessions": [],
                         "usable": None, "required_usable": None}}
     try:
-        df = M.load_quality_observations(symbol, trade_date, db_path)
+        df = (M.load_bars(symbol, trade_date, db_path, primary_scope="EQ")
+              if story_eq else M.load_quality_observations(symbol, trade_date, db_path))
     except ValueError:
-        shared.append("withheld: trade date has no stored bar")
+        shared.append("withheld: trade date has no primary EQ bar" if story_eq else "withheld: trade date has no stored bar")
         res["price_volume"]["reasons"] = shared + pvo
         res["delivery"]["reasons"] = shared + dlo
         return res
@@ -595,6 +647,13 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
     with _conn(db_path) as c:
         rows = {r["date"]: dict(r) for r in c.execute(
             "SELECT * FROM bars WHERE symbol=? AND date BETWEEN ? AND ?", (symbol, lo, trade_date))}
+        if story_eq:
+            # Gate 1: non-EQ rows are absent from the primary series; unknowns
+            # remain visible as unknown. Legacy quality-gate callers are unchanged.
+            non_eq = {d for d, r in rows.items() if r["series"] not in (None, "EQ")}
+            if trade_date in non_eq:
+                shared.append("withheld: measured session is a non-EQ series bar, not a primary EQ session")
+            rows = {d: r for d, r in rows.items() if d not in non_eq}
         mseries = rows[trade_date]["series"] if trade_date in rows else None
         if mseries is None:
             shared.append("withheld: series unknown for the measured session")
