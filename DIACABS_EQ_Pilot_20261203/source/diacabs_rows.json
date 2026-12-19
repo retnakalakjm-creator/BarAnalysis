@@ -1,0 +1,1022 @@
+[
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_01092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "bc426c0f26f38eeac1c8535abb4bfbd5eaa4d84a",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 814,
+        "text": "DIACABS, BE, 01-Sep-2026, 347.30, 348.40, 353.05, 338.85, 340.95, 340.60, 343.86, 1102986, 3792.70, 11852, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_01102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "70b5cbd4e94a3627b8708fd4e91c32ea5d26e39c",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 824,
+        "text": "DIACABS, BE, 01-Oct-2026, 354.20, 355.00, 356.70, 337.00, 349.30, 345.00, 345.65, 912342, 3153.53, 8876, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_02092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "49df3f974678741f365c4e460cfa14b73565ec92",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 802,
+        "text": "DIACABS, BE, 02-Sep-2026, 340.60, 340.60, 340.60, 328.00, 331.80, 330.90, 334.05, 857893, 2865.76, 14014, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_02112026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "eeadd70b6545f5fccdd10f0d10d04e732cb2b02b",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 824,
+        "text": "DIACABS, BE, 02-Nov-2026, 344.40, 343.00, 355.30, 340.00, 348.20, 350.00, 349.67, 746740, 2611.12, 10279, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_03082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "3d1e40ff0257fba9c4dd81a6d04c6d86082c545e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 772,
+        "text": "DIACABS, EQ, 03-Aug-2026, 323.97, 322.00, 329.00, 316.50, 323.50, 322.85, 323.16, 3140560, 10149.06, 28910, 1732921, 55.18"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_03092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "4b5fbfc3987163673029820643231268fe2281d9",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 808,
+        "text": "DIACABS, BE, 03-Sep-2026, 330.90, 335.00, 338.00, 316.00, 323.95, 322.90, 323.61, 2065691, 6684.68, 32487, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_03112026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "1eb89ac44a0d5fa066b1292e68ce68d3ea04796a",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 826,
+        "text": "DIACABS, EQ, 03-Nov-2026, 350.00, 355.00, 367.50, 352.05, 367.50, 367.50, 364.32, 2884221, 10507.81, 14426, 1726996, 59.88"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_04082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "1e6265dab9f15a9797e6bf331508a839cdcc9bf7",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 768,
+        "text": "DIACABS, BE, 04-Aug-2026, 322.85, 320.00, 322.85, 306.75, 318.20, 316.40, 311.52, 2905533, 9051.39, 24690, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_04092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "e96f98a44132b6cf19bc815aa23caa302d7ef909",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 821,
+        "text": "DIACABS, BE, 04-Sep-2026, 322.90, 324.00, 339.00, 316.70, 332.50, 331.80, 331.56, 1146702, 3801.96, 9863, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_05082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "fa7658ad675cd4aaa2dfb7261caba804cfb92fa9",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 763,
+        "text": "DIACABS, BE, 05-Aug-2026, 316.40, 311.10, 332.20, 309.00, 332.20, 332.20, 325.37, 2013032, 6549.78, 14623, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_05102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "44db12a2f84a76c5146c4e76edd6b96339604214",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 825,
+        "text": "DIACABS, BE, 05-Oct-2026, 345.00, 350.00, 360.00, 345.00, 355.00, 350.80, 353.33, 855233, 3021.84, 9840, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_06082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "64f747ae9110b9fd54aaadc72ad55841f8aa9cde",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 761,
+        "text": "DIACABS, BE, 06-Aug-2026, 332.20, 338.00, 348.80, 334.30, 348.80, 348.80, 345.66, 704735, 2435.99, 3895, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_06102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "5821675962c2e6af1f4626da3357b94154d374dd",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 824,
+        "text": "DIACABS, BE, 06-Oct-2026, 350.80, 350.00, 368.30, 348.15, 368.30, 368.30, 366.11, 1146404, 4197.05, 10528, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_07082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "57a9adeb6c15d63b29b639e3c8db52c3d55b249e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 766,
+        "text": "DIACABS, BE, 07-Aug-2026, 348.80, 356.80, 366.20, 331.40, 358.00, 364.05, 363.40, 2213722, 8044.73, 10387, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_07092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "9b0303c776436bea16ab7989c1788a6b14853632",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 822,
+        "text": "DIACABS, BE, 07-Sep-2026, 331.80, 340.00, 340.00, 325.20, 332.90, 332.60, 332.97, 904317, 3011.13, 8495, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_07102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "20f6105e55adb55e20e4ff741dcf1a1d7f6fb437",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 822,
+        "text": "DIACABS, BE, 07-Oct-2026, 368.30, 367.00, 379.45, 362.00, 369.75, 369.15, 369.72, 847344, 3132.84, 11020, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_08092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "52752fecb0bca0bfefb94e6bc6588c7aa8d63685",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 815,
+        "text": "DIACABS, BE, 08-Sep-2026, 332.60, 332.90, 344.30, 326.50, 338.00, 336.25, 335.68, 645893, 2168.11, 8160, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_08102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "d18b78b00081d5921d94c81ae59e0de5994ce2a4",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 829,
+        "text": "DIACABS, BE, 08-Oct-2026, 369.15, 374.90, 380.00, 351.10, 375.00, 371.90, 365.87, 1005633, 3679.31, 11093, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_09092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "4730bf19884e2b72c0ae7b0149fcbd11c0c3d672",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 809,
+        "text": "DIACABS, BE, 09-Sep-2026, 336.25, 336.25, 340.40, 330.00, 334.60, 334.80, 335.12, 523960, 1755.90, 7544, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_09102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "58cfd9e340c49e2d6e453d3c7432179817130f07",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 818,
+        "text": "DIACABS, BE, 09-Oct-2026, 371.90, 370.00, 385.00, 357.55, 384.00, 380.95, 374.79, 1168361, 4378.87, 8932, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_10082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "93777f6a422f2da27110d7a916736ad7df485ccb",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 788,
+        "text": "DIACABS, BE, 10-Aug-2026, 364.05, 361.60, 362.75, 348.10, 360.00, 360.50, 355.92, 2040917, 7263.97, 19678, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_10092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "a7bbe7cf01b6baaa51e9ff15cb0daf731bb5f735",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 814,
+        "text": "DIACABS, BE, 10-Sep-2026, 334.80, 336.40, 351.50, 332.20, 351.50, 351.50, 346.07, 1022436, 3538.31, 8361, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_11082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "97544b1fec4cb9c51e5f49617e8455b548fdd384",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 770,
+        "text": "DIACABS, BE, 11-Aug-2026, 360.50, 355.25, 364.00, 349.80, 362.05, 362.00, 357.24, 1119222, 3998.36, 9863, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_11092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "0ff3812b76edf258fc55898f51830ab17ad389f1",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 809,
+        "text": "DIACABS, BE, 11-Sep-2026, 351.50, 356.80, 369.05, 341.00, 369.05, 369.05, 361.62, 1300799, 4703.91, 9109, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_12082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "681958cf7c6d1720794c9b7b7be67efb117d74bc",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 774,
+        "text": "DIACABS, BE, 12-Aug-2026, 362.00, 367.00, 379.00, 362.00, 368.00, 367.95, 371.50, 1355550, 5035.91, 12980, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_12102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "8e4b8cd3e6f64d202201f0415e71277f7d33bfcd",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 818,
+        "text": "DIACABS, BE, 12-Oct-2026, 380.95, 380.95, 390.00, 372.30, 379.00, 379.70, 381.26, 537069, 2047.65, 10461, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_13082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "cb83e377172dcd01ce70eec6986c4c5ddc3aa28b",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 769,
+        "text": "DIACABS, BE, 13-Aug-2026, 367.95, 372.00, 376.30, 357.30, 362.75, 367.50, 367.61, 1135199, 4173.15, 13847, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_13102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "34c0b08e0efab96a63b29d906095d0600ac0c05f",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 816,
+        "text": "DIACABS, BE, 13-Oct-2026, 379.70, 376.70, 385.00, 366.30, 374.55, 377.55, 374.31, 461633, 1727.95, 6141, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_14082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "12a37c815870ccf8d113c66983b4b8c8869a8891",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 763,
+        "text": "DIACABS, BE, 14-Aug-2026, 367.50, 368.00, 372.90, 354.05, 368.90, 368.50, 363.28, 1892463, 6874.88, 15171, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_14102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "9233509426e255b92c655045a0b708cbdcf985e7",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 816,
+        "text": "DIACABS, BE, 14-Oct-2026, 377.55, 377.55, 380.00, 369.00, 380.00, 378.75, 377.51, 330128, 1246.25, 5181, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_15092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "2a72655a05d03ee88b0d537c0ffcbfcbf30430db",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 824,
+        "text": "DIACABS, BE, 15-Sep-2026, 369.05, 381.00, 387.50, 375.00, 387.50, 387.50, 386.70, 1398719, 5408.80, 10285, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_15102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "4c2d87174f64c35716e786160440c6b8b0bda2d9",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 812,
+        "text": "DIACABS, BE, 15-Oct-2026, 378.75, 377.75, 380.45, 360.30, 369.05, 373.75, 367.92, 772248, 2841.22, 8728, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_16092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "67e75bbc4aea3b44e7acbbf06712fe6188f0df5e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 811,
+        "text": "DIACABS, BE, 16-Sep-2026, 387.50, 383.80, 404.00, 368.15, 396.35, 394.75, 382.03, 1589608, 6072.76, 19926, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_16102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "d2302975508ae92ca82cad338d83831ad0cb8995",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 812,
+        "text": "DIACABS, BE, 16-Oct-2026, 373.75, 367.30, 374.00, 361.15, 361.50, 362.40, 365.23, 1139587, 4162.06, 8809, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_17082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "3be05af554c57236ad4ff74ed3f36b6216688fb6",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 803,
+        "text": "DIACABS, BE, 17-Aug-2026, 368.50, 368.50, 374.00, 358.00, 361.00, 359.90, 368.41, 989975, 3647.20, 14149, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_17092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "3fa8b6de593e38eb37d5ecd35c0ecb502baf1a66",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 807,
+        "text": "DIACABS, BE, 17-Sep-2026, 394.75, 395.00, 398.00, 375.05, 375.05, 376.05, 382.89, 738512, 2827.72, 9375, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_18082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "8f3277eef74c2f8e596b429c8205b4c0a6c2bd2a",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 792,
+        "text": "DIACABS, BE, 18-Aug-2026, 359.90, 361.00, 372.70, 353.10, 371.05, 367.95, 364.18, 1174622, 4277.70, 13034, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_18092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "5550af4e48ad8d1632e4a4be02f6be128d2108c0",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 822,
+        "text": "DIACABS, BE, 18-Sep-2026, 376.05, 375.00, 375.00, 362.10, 366.25, 366.80, 367.58, 759461, 2791.65, 9714, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_19082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "e953c8184e32f7773ef1001ffe6745e21a14614e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 797,
+        "text": "DIACABS, BE, 19-Aug-2026, 367.95, 372.00, 374.00, 355.00, 360.00, 359.40, 361.16, 806819, 2913.88, 7161, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_19102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "cb33ef0998d149297e635139483567b4978b2496",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 815,
+        "text": "DIACABS, BE, 19-Oct-2026, 362.40, 359.00, 363.00, 345.50, 346.00, 345.85, 351.05, 747492, 2624.09, 9757, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_20082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "f2b8124ab8a2f236e2ec29bbe025334f468196de",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 813,
+        "text": "DIACABS, BE, 20-Aug-2026, 359.40, 366.00, 366.00, 345.35, 354.00, 353.90, 354.88, 615201, 2183.24, 5798, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_21082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "147aeb16dbb07a51eb1e6280429a51d22f2a1055",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 816,
+        "text": "DIACABS, BE, 21-Aug-2026, 353.90, 358.00, 362.00, 351.00, 354.05, 356.10, 355.72, 524345, 1865.20, 4023, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_21092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "eb6813f34b8a838006bacd1c8e904721227b3f48",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 831,
+        "text": "DIACABS, BE, 21-Sep-2026, 366.80, 367.70, 379.00, 361.00, 373.75, 376.05, 371.24, 681368, 2529.48, 8391, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_21102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "74a87d9f11ceaa1313b649f8bd07db5c028a8c9c",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 817,
+        "text": "DIACABS, BE, 21-Oct-2026, 345.85, 345.85, 349.90, 328.60, 342.95, 337.85, 332.46, 1477837, 4913.16, 10408, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_22092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "83d68d6fcb4d8bbe2c98fd1b0a3f01ee805ea980",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 818,
+        "text": "DIACABS, BE, 22-Sep-2026, 376.05, 378.80, 380.75, 365.00, 374.00, 370.85, 372.16, 549133, 2043.64, 10339, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_22102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "179a279ec1c6ab2c3ac5f8ea85470df7d41cb49b",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 816,
+        "text": "DIACABS, BE, 22-Oct-2026, 337.85, 337.00, 337.00, 323.00, 326.00, 326.65, 327.48, 704329, 2306.56, 7895, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_23092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "7cc25b20e62f4978338794f238fb4e365cca6072",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 822,
+        "text": "DIACABS, BE, 23-Sep-2026, 370.85, 371.80, 379.70, 365.05, 377.25, 377.85, 372.31, 1102551, 4104.93, 9591, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_23102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "de920f710245e120af4c9b711589a3e91dca3aa8",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 823,
+        "text": "DIACABS, BE, 23-Oct-2026, 326.65, 320.00, 324.50, 310.35, 323.65, 315.05, 312.99, 1238572, 3876.60, 16187, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_24082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "0595f3e5c30c2b6ee812abf7027507859487acb5",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 807,
+        "text": "DIACABS, BE, 24-Aug-2026, 356.10, 364.00, 364.95, 350.00, 353.00, 353.20, 356.85, 754866, 2693.74, 6514, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_24092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "93cdb8172e240c712d7c0a9cbfe977e20393e022",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 803,
+        "text": "DIACABS, BE, 24-Sep-2026, 377.85, 374.00, 374.00, 359.00, 365.90, 360.45, 364.77, 744191, 2714.58, 6034, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_25082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "c8567e5ef6cd85ce225a7d8d11e914be75166b41",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 803,
+        "text": "DIACABS, BE, 25-Aug-2026, 353.20, 353.00, 353.00, 335.55, 340.15, 339.30, 337.27, 2026896, 6836.06, 14556, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_25092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "d39a9dd84aa6aa5d467968b7edd02124447e3f36",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 810,
+        "text": "DIACABS, BE, 25-Sep-2026, 360.45, 360.60, 366.00, 347.60, 352.00, 354.50, 355.13, 539550, 1916.12, 7549, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_26082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "fdab9e6f62c2a25e84062faa6b8aada2a08fec2a",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 808,
+        "text": "DIACABS, BE, 26-Aug-2026, 339.30, 341.00, 341.00, 325.80, 334.00, 338.30, 334.75, 1167143, 3907.06, 13174, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_26102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "8567560d3a4d5248a446fd4076c23e3b49cae61e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 827,
+        "text": "DIACABS, BE, 26-Oct-2026, 315.05, 316.85, 328.00, 303.10, 325.00, 325.00, 316.26, 1025577, 3243.45, 10657, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_27082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "8a4a44c7f25b3e6ed59cc9f0656bbca07ce35af3",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 797,
+        "text": "DIACABS, BE, 27-Aug-2026, 338.30, 337.10, 341.40, 330.00, 340.00, 338.60, 337.06, 724738, 2442.84, 15482, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_27102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "bfaba85cd7a29fa3c427c5d1d0e143dddf8a72d3",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 822,
+        "text": "DIACABS, BE, 27-Oct-2026, 325.00, 327.95, 341.25, 327.95, 335.00, 334.70, 336.51, 575119, 1935.32, 4870, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_28082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "4c32026e305026bdd89a2860560ebc5708b901c8",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 798,
+        "text": "DIACABS, BE, 28-Aug-2026, 338.60, 342.00, 353.00, 335.00, 349.95, 349.40, 343.75, 905525, 3112.75, 10645, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_28092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "38373884c0ebc71933625ecddbd79aa6ee95c301",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 822,
+        "text": "DIACABS, BE, 28-Sep-2026, 354.50, 353.00, 353.80, 337.00, 339.00, 339.25, 341.22, 587309, 2003.99, 7030, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_28102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "350f8b367a68ad330065be14eef1dd786e400e11",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 810,
+        "text": "DIACABS, BE, 28-Oct-2026, 334.70, 327.00, 339.00, 322.10, 323.00, 325.40, 327.27, 358816, 1174.31, 7601, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_29092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "d7775fe297313689bff6dcbc6dba47e195eb8fe2",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 821,
+        "text": "DIACABS, BE, 29-Sep-2026, 339.25, 336.90, 356.20, 333.65, 351.90, 352.05, 349.32, 1038953, 3629.28, 12368, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_29102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "982ab3564ad2981197414f457475202b606c9d6d",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 827,
+        "text": "DIACABS, BE, 29-Oct-2026, 325.40, 325.00, 341.65, 320.50, 341.65, 341.65, 338.39, 2969793, 10049.40, 4389, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_30092026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "1c4004eccdc25df19bbf90ff1a077b7d79446f2e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 823,
+        "text": "DIACABS, BE, 30-Sep-2026, 352.05, 349.50, 360.00, 348.00, 352.00, 354.20, 354.20, 338526, 1199.07, 4343, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_30102026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "78a566a95c156bcbab60ff3f48765b542a2f57ab",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 813,
+        "text": "DIACABS, BE, 30-Oct-2026, 341.65, 335.50, 349.00, 332.10, 344.45, 344.40, 340.89, 883258, 3010.97, 7214, -, -"
+      }
+    ]
+  },
+  {
+    "path": "DIACABS_source_check/sec_bhavdata_full_31082026.csv",
+    "ref": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+    "blob_sha": "19acab8a175b369f77f7d11e5c9d78539312b47e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 802,
+        "text": "DIACABS, BE, 31-Aug-2026, 349.40, 349.00, 352.00, 340.00, 345.00, 347.30, 345.15, 598429, 2065.49, 4954, -, -"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_04112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "16c2cadb3be7db830793e9acfc301c50ddbc714e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 824,
+        "text": "DIACABS, EQ, 04-Nov-2026, 367.50, 360.50, 385.85, 360.00, 385.85, 385.85, 376.96, 3064920, 11553.43, 21275, 1598839, 52.17"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_05112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "919760bcd2bb8187415bf012a9450b9412f3c777",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 822,
+        "text": "DIACABS, EQ, 05-Nov-2026, 385.85, 393.00, 398.50, 380.50, 389.00, 388.45, 391.20, 2081049, 8141.07, 37518, 1079094, 51.85"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_06112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "8f2d5d3a6d2416185b5dd657c5dcd429f9ca85c1",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 824,
+        "text": "DIACABS, EQ, 06-Nov-2026, 388.45, 385.85, 390.10, 369.05, 369.05, 370.65, 372.27, 1557168, 5796.90, 22594, 741687, 47.63"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_08112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "e904906f552d326d1e0cda691987a2de82a6bd53",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 798,
+        "text": "DIACABS, EQ, 08-Nov-2026, 370.65, 374.00, 378.00, 366.00, 371.00, 371.35, 374.63, 235543, 882.42, 3532, 160164, 68.00"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_09112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "b356a07d10acb63065898cf3628574ff42047214",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 828,
+        "text": "DIACABS, EQ, 09-Nov-2026, 371.35, 377.70, 377.75, 368.10, 369.95, 371.65, 371.80, 557066, 2071.19, 13992, 314639, 56.48"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_11112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "ebf9e655896a0678b3b8209269cf9ec345bb3d7d",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 835,
+        "text": "DIACABS, EQ, 11-Nov-2026, 371.65, 375.00, 388.15, 371.10, 380.00, 377.40, 378.23, 920129, 3480.23, 25565, 528602, 57.45"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_12112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "8cad09fa85e4a2dde973db88b46dda88b07afb40",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 830,
+        "text": "DIACABS, EQ, 12-Nov-2026, 377.40, 378.90, 392.95, 371.05, 378.65, 378.30, 381.52, 1262324, 4816.02, 22144, 641321, 50.80"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_13112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "50b861608de001d544668f0c1ff425ccab695137",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 820,
+        "text": "DIACABS, EQ, 13-Nov-2026, 378.30, 377.70, 387.80, 376.20, 378.00, 378.15, 382.55, 812721, 3109.04, 19764, 457875, 56.34"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_16112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "88e287b9e2ee6c1f9fce145241c6d50b5d90893f",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 835,
+        "text": "DIACABS, EQ, 16-Nov-2026, 378.15, 378.15, 386.00, 359.25, 369.45, 368.10, 367.82, 2140883, 7874.68, 29137, 1259447, 58.83"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_17112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "aae57b96f9defa5c0b69b6b75f5b1dd53875f643",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 828,
+        "text": "DIACABS, EQ, 17-Nov-2026, 368.10, 368.05, 374.90, 363.80, 367.65, 365.85, 367.38, 850432, 3124.36, 16887, 551938, 64.90"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_18112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "1b1a727586d97d97f9b6776e5024f774faa39cca",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 831,
+        "text": "DIACABS, EQ, 18-Nov-2026, 365.85, 364.65, 368.50, 355.30, 361.90, 363.10, 362.15, 845169, 3060.82, 22987, 460084, 54.44"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_19112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "07f73188ee67fb7871e713da01a957a6c0f9b4ea",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 826,
+        "text": "DIACABS, EQ, 19-Nov-2026, 363.10, 363.10, 368.60, 352.00, 365.45, 366.05, 361.58, 1303885, 4714.60, 20890, 597934, 45.86"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_20112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "76e15fceb500e65e71fd40402f210b1788dd134e",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 833,
+        "text": "DIACABS, EQ, 20-Nov-2026, 366.05, 372.00, 377.00, 360.00, 362.20, 363.05, 367.00, 2141576, 7859.50, 37941, 1045266, 48.81"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_23112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "d686a71cb893c983e521910367f2c034c6639d06",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 835,
+        "text": "DIACABS, EQ, 23-Nov-2026, 363.05, 366.00, 368.00, 353.00, 361.90, 364.05, 361.32, 2177154, 7866.57, 40229, 1108412, 50.91"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_25112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "6968359d84d7a254c20522d9894e222af803a6b7",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 832,
+        "text": "DIACABS, EQ, 25-Nov-2026, 364.05, 365.00, 372.00, 345.85, 346.80, 347.90, 355.07, 3750576, 13317.04, 51878, 1967822, 52.47"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_26112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "14a894575d465967638fad6eac03ce1141f5b695",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 819,
+        "text": "DIACABS, EQ, 26-Nov-2026, 347.90, 352.00, 358.85, 347.20, 350.80, 351.60, 352.78, 1931967, 6815.64, 54226, 1048629, 54.28"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_27112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "25a54d2e1b3d1d50225e2f062402a4d23a29a182",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 826,
+        "text": "DIACABS, EQ, 27-Nov-2026, 351.60, 351.60, 368.00, 350.05, 362.00, 362.95, 362.21, 1575917, 5708.14, 22579, 803650, 51.00"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_30112026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "8c8e75cca889345b22f321db14f885f993e3ecfb",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 834,
+        "text": "DIACABS, EQ, 30-Nov-2026, 362.95, 364.80, 372.00, 351.55, 351.95, 355.65, 358.77, 6405964, 22982.67, 42112, 4156632, 64.89"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_01122026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "5442a31d67f4bea374589e58e37c05d74ff50823",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 826,
+        "text": "DIACABS, EQ, 01-Dec-2026, 355.65, 354.00, 354.00, 338.15, 343.70, 345.10, 342.27, 3316605, 11351.72, 31065, 1733211, 52.26"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_02122026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "b370b8f0c8824a9b7f401e14dd490e88aa38cd1d",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 831,
+        "text": "DIACABS, EQ, 02-Dec-2026, 345.10, 342.90, 352.00, 342.55, 347.20, 346.70, 347.81, 2554375, 8884.48, 27250, 845976, 33.12"
+      }
+    ]
+  },
+  {
+    "path": "bhav/sec_bhavdata_full_03122026.csv",
+    "ref": "2842b2f959f5b86967dd831da282b5fe083a6356",
+    "blob_sha": "62f937bc323f36d64dd91c31e8ba8a9ddf8d785f",
+    "header": "SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER",
+    "matches": [
+      {
+        "line": 819,
+        "text": "DIACABS, EQ, 03-Dec-2026, 346.70, 351.70, 364.00, 351.00, 364.00, 364.00, 361.42, 1788395, 6463.53, 16581, 1014439, 56.72"
+      }
+    ]
+  }
+]

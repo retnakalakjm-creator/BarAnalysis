@@ -1,0 +1,2042 @@
+{
+  "source_count": 85,
+  "source_note": "Each imported file is an extracted DIACABS row from the identified full GitHub source file; GitHub blob SHA and source row number are retained. Local importer file hashes refer to extracts, not full original files.",
+  "integrity": "ok",
+  "eq_bar_count": 23,
+  "non_eq_observation_count": 62,
+  "interruptions": [
+    {
+      "interruption_id": 84,
+      "symbol": "DIACABS",
+      "observed_series": "BE",
+      "first_non_eq_session": "2026-08-04",
+      "last_eq_before": "2026-08-03",
+      "first_eq_after": "2026-11-03",
+      "status": "closed",
+      "cause": "observed_non_eq_series:BE",
+      "source_run_id": "diacabs-20260804"
+    }
+  ],
+  "conflicts": [],
+  "baseline_count": 20,
+  "baseline_sessions": [
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20",
+    "2026-11-23",
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+  ],
+  "baseline_rows": [
+    {
+      "date": "2026-11-03",
+      "series": "EQ",
+      "prev_close": 350.0,
+      "open": 355.0,
+      "high": 367.5,
+      "low": 352.05,
+      "close": 367.5,
+      "volume": 2884221.0,
+      "deliv_qty": 1726996.0,
+      "deliv_pct": 59.88,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-04",
+      "series": "EQ",
+      "prev_close": 367.5,
+      "open": 360.5,
+      "high": 385.85,
+      "low": 360.0,
+      "close": 385.85,
+      "volume": 3064920.0,
+      "deliv_qty": 1598839.0,
+      "deliv_pct": 52.17,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-05",
+      "series": "EQ",
+      "prev_close": 385.85,
+      "open": 393.0,
+      "high": 398.5,
+      "low": 380.5,
+      "close": 388.45,
+      "volume": 2081049.0,
+      "deliv_qty": 1079094.0,
+      "deliv_pct": 51.85,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-06",
+      "series": "EQ",
+      "prev_close": 388.45,
+      "open": 385.85,
+      "high": 390.1,
+      "low": 369.05,
+      "close": 370.65,
+      "volume": 1557168.0,
+      "deliv_qty": 741687.0,
+      "deliv_pct": 47.63,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-09",
+      "series": "EQ",
+      "prev_close": 371.35,
+      "open": 377.7,
+      "high": 377.75,
+      "low": 368.1,
+      "close": 371.65,
+      "volume": 557066.0,
+      "deliv_qty": 314639.0,
+      "deliv_pct": 56.48,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-11",
+      "series": "EQ",
+      "prev_close": 371.65,
+      "open": 375.0,
+      "high": 388.15,
+      "low": 371.1,
+      "close": 377.4,
+      "volume": 920129.0,
+      "deliv_qty": 528602.0,
+      "deliv_pct": 57.45,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-12",
+      "series": "EQ",
+      "prev_close": 377.4,
+      "open": 378.9,
+      "high": 392.95,
+      "low": 371.05,
+      "close": 378.3,
+      "volume": 1262324.0,
+      "deliv_qty": 641321.0,
+      "deliv_pct": 50.8,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-13",
+      "series": "EQ",
+      "prev_close": 378.3,
+      "open": 377.7,
+      "high": 387.8,
+      "low": 376.2,
+      "close": 378.15,
+      "volume": 812721.0,
+      "deliv_qty": 457875.0,
+      "deliv_pct": 56.34,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-16",
+      "series": "EQ",
+      "prev_close": 378.15,
+      "open": 378.15,
+      "high": 386.0,
+      "low": 359.25,
+      "close": 368.1,
+      "volume": 2140883.0,
+      "deliv_qty": 1259447.0,
+      "deliv_pct": 58.83,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-17",
+      "series": "EQ",
+      "prev_close": 368.1,
+      "open": 368.05,
+      "high": 374.9,
+      "low": 363.8,
+      "close": 365.85,
+      "volume": 850432.0,
+      "deliv_qty": 551938.0,
+      "deliv_pct": 64.9,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-18",
+      "series": "EQ",
+      "prev_close": 365.85,
+      "open": 364.65,
+      "high": 368.5,
+      "low": 355.3,
+      "close": 363.1,
+      "volume": 845169.0,
+      "deliv_qty": 460084.0,
+      "deliv_pct": 54.44,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-19",
+      "series": "EQ",
+      "prev_close": 363.1,
+      "open": 363.1,
+      "high": 368.6,
+      "low": 352.0,
+      "close": 366.05,
+      "volume": 1303885.0,
+      "deliv_qty": 597934.0,
+      "deliv_pct": 45.86,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-20",
+      "series": "EQ",
+      "prev_close": 366.05,
+      "open": 372.0,
+      "high": 377.0,
+      "low": 360.0,
+      "close": 363.05,
+      "volume": 2141576.0,
+      "deliv_qty": 1045266.0,
+      "deliv_pct": 48.81,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-23",
+      "series": "EQ",
+      "prev_close": 363.05,
+      "open": 366.0,
+      "high": 368.0,
+      "low": 353.0,
+      "close": 364.05,
+      "volume": 2177154.0,
+      "deliv_qty": 1108412.0,
+      "deliv_pct": 50.91,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-25",
+      "series": "EQ",
+      "prev_close": 364.05,
+      "open": 365.0,
+      "high": 372.0,
+      "low": 345.85,
+      "close": 347.9,
+      "volume": 3750576.0,
+      "deliv_qty": 1967822.0,
+      "deliv_pct": 52.47,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-26",
+      "series": "EQ",
+      "prev_close": 347.9,
+      "open": 352.0,
+      "high": 358.85,
+      "low": 347.2,
+      "close": 351.6,
+      "volume": 1931967.0,
+      "deliv_qty": 1048629.0,
+      "deliv_pct": 54.28,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-27",
+      "series": "EQ",
+      "prev_close": 351.6,
+      "open": 351.6,
+      "high": 368.0,
+      "low": 350.05,
+      "close": 362.95,
+      "volume": 1575917.0,
+      "deliv_qty": 803650.0,
+      "deliv_pct": 51.0,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-11-30",
+      "series": "EQ",
+      "prev_close": 362.95,
+      "open": 364.8,
+      "high": 372.0,
+      "low": 351.55,
+      "close": 355.65,
+      "volume": 6405964.0,
+      "deliv_qty": 4156632.0,
+      "deliv_pct": 64.89,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-12-01",
+      "series": "EQ",
+      "prev_close": 355.65,
+      "open": 354.0,
+      "high": 354.0,
+      "low": 338.15,
+      "close": 345.1,
+      "volume": 3316605.0,
+      "deliv_qty": 1733211.0,
+      "deliv_pct": 52.26,
+      "delivery_status": "ok"
+    },
+    {
+      "date": "2026-12-02",
+      "series": "EQ",
+      "prev_close": 345.1,
+      "open": 342.9,
+      "high": 352.0,
+      "low": 342.55,
+      "close": 346.7,
+      "volume": 2554375.0,
+      "deliv_qty": 845976.0,
+      "deliv_pct": 33.12,
+      "delivery_status": "ok"
+    }
+  ],
+  "price_continuity_mismatches_after_return": [],
+  "gate": {
+    "trade_date": "2026-12-03",
+    "observations": [
+      "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+    ],
+    "price_volume": {
+      "allowed": true,
+      "reasons": []
+    },
+    "delivery": {
+      "allowed": true,
+      "reasons": [],
+      "integrity_sessions": [],
+      "usable": 20,
+      "required_usable": 16
+    }
+  },
+  "daily_metrics": {
+    "date": "2026-12-03",
+    "session_type": "normal",
+    "special_session": false,
+    "quarantined": false,
+    "ohlc_valid": true,
+    "calendar_covered": true,
+    "open": 351.7,
+    "high": 364.0,
+    "low": 351.0,
+    "close": 364.0,
+    "prev_close_field": 346.7,
+    "prev_stored_session": "2026-12-02",
+    "prev_stored_close": 346.7,
+    "prev_close_mismatch_pct": 0.0,
+    "known_special_session_not_stored": null,
+    "previous_normal_session": "2026-12-02",
+    "previous_normal_close": 346.7,
+    "direction": "advanced",
+    "close_to_close_pct": 4.989904816844538,
+    "gap_pct": 1.442169022209403,
+    "gap_vs_exchange_prev_close_pct": 1.442169022209403,
+    "open_to_close_pct": 3.4972988342337255,
+    "close_location_pct": 100.0,
+    "zero_range_bar": false,
+    "intervening_special_sessions": [],
+    "rejected_previous_session": null,
+    "previous_normal_context_stale_sessions": null,
+    "dly_pct": 56.7234307857045,
+    "delivery_complete": true,
+    "delivery_pct_file": 56.72,
+    "delivery_pct_mismatch": false,
+    "dly_pct_median_20": 52.36289205242533,
+    "dly_pct_zscore": 0.5041896800049064,
+    "spread_ratio": 0.7609013754755635,
+    "volume_ratio": 0.8489062101977684,
+    "dly_qty_ratio": 0.8950384536758207,
+    "rolling_20_high": 398.5,
+    "rolling_20_low": 338.15,
+    "broke_20_high": false,
+    "broke_20_low": false,
+    "closed_above_20_high": false,
+    "closed_below_20_low": false,
+    "atr_14": 16.878571428571426,
+    "breach_low_depth_atr": 0.0,
+    "breach_high_depth_atr": 0.0,
+    "closed_back_inside_low": false,
+    "closed_back_inside_high": false,
+    "bars_since_20bar_low": 2,
+    "lower_lows_count_5": 1,
+    "up_down_volume_ratio_10": 0.5797911164655414,
+    "up_down_volume_state_10": "mixed",
+    "progress_per_1m_shares_10": 0.03461114075704783,
+    "tests_of_20bar_low_10": 3,
+    "volume_valid": true,
+    "baseline_delivery_sessions_used": 20,
+    "delivery_coverage_250": 20,
+    "return_reference_session": "2026-12-02",
+    "return_reference_close": 346.7,
+    "return_reference_policy": "immediately_previous_trading_session_v1",
+    "index_reference_session": "2026-12-02",
+    "series": "EQ",
+    "delivery_metrics_meaningful": true,
+    "surveillance_stage": "unknown",
+    "events_on_day": [],
+    "event_day": false,
+    "events_in_baseline": 0,
+    "volume_ratio_median_20": 0.8912972188498626,
+    "spread_ratio_median_20": 0.7738095238095233,
+    "volume_pct_rank_250": null,
+    "delivery_pct_rank_250": null,
+    "index_context_available": false,
+    "index_c2c_pct": null,
+    "beta_60": null,
+    "excess_return_pct": null,
+    "gap_in_atr": 0.2962336013542108,
+    "materiality_triggers": [],
+    "materiality_pass": false,
+    "abstain_reason": "no_new_evidence",
+    "conflict_flags": [],
+    "missing_sessions": [],
+    "missing_sessions_count": 0,
+    "baseline_sessions_used": 20,
+    "baseline_start": "2026-11-03",
+    "baseline_end": "2026-12-02",
+    "baseline_spans_corporate_action": false,
+    "notes": [],
+    "reference_provisional": false
+  },
+  "weekly_metrics": {
+    "wtd_high": 372.0,
+    "wtd_low": 338.15,
+    "wtd_close": 364.0,
+    "wtd_sessions": 4,
+    "wtd_delivery_sessions": 4,
+    "wtd_volume_ratio": null,
+    "wtd_dly_qty_ratio": null,
+    "wtd_range_ratio": null,
+    "week_start": "2026-11-30",
+    "week_status": "week to date",
+    "week_partial": true,
+    "week_missing_sessions": [],
+    "week_unresolved_sessions": [],
+    "week_data_complete": true,
+    "week_calendar_verified": true,
+    "week_anchor": "prior_week_close",
+    "week_anchor_close": 362.95,
+    "week_dly_pct_median_20": null,
+    "week_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+    "prior_weeks_used": 3,
+    "prior_week_start": "2026-11-23",
+    "prior_week_sessions": 4,
+    "prior_week_high": 372.0,
+    "prior_week_low": 345.85,
+    "prior_week_close": 362.95,
+    "wtd_result_pct": 0.28929604628737055,
+    "wtd_direction": "advanced",
+    "wtd_close_location_pct": 76.36632200886264,
+    "wtd_dly_pct": 55.1018215771408,
+    "wtd_breached_prior_week_high": false,
+    "wtd_breached_prior_week_low": true,
+    "wtd_closed_above_prior_week_low": true,
+    "wtd_closed_below_prior_week_low": false,
+    "wtd_high_vs_prior": "equal",
+    "wtd_low_vs_prior": "lower",
+    "week_baseline_start": null,
+    "week_baseline_end": null,
+    "week_baseline_full_delivery_weeks": null,
+    "wtd_breach_prior_week_low_depth": null,
+    "wtd_breach_prior_week_high_depth": null,
+    "excluded_invalid_sessions": [],
+    "excluded_special_sessions": [],
+    "holidays_in_week": [],
+    "notes": [
+      "partial_week",
+      "short_week_baseline_3_of_20"
+    ],
+    "week_high": null,
+    "week_low": null,
+    "week_close": null,
+    "week_sessions": null,
+    "week_delivery_sessions": null,
+    "week_volume_ratio": null,
+    "week_dly_qty_ratio": null,
+    "week_range_ratio": null,
+    "week_result_pct": null,
+    "week_direction": null,
+    "week_close_location_pct": null,
+    "week_dly_pct": null,
+    "breached_prior_week_high": null,
+    "breached_prior_week_low": null,
+    "closed_above_prior_week_low": null,
+    "closed_below_prior_week_low": null,
+    "week_high_vs_prior": null,
+    "week_low_vs_prior": null,
+    "breach_prior_week_low_depth": null,
+    "breach_prior_week_high_depth": null
+  },
+  "import_counts": [
+    {
+      "date": "20260803",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_03082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "3d1e40ff0257fba9c4dd81a6d04c6d86082c545e",
+      "source_row_number": 772,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260804",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_04082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "1e6265dab9f15a9797e6bf331508a839cdcc9bf7",
+      "source_row_number": 768,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260805",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_05082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "fa7658ad675cd4aaa2dfb7261caba804cfb92fa9",
+      "source_row_number": 763,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260806",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_06082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "64f747ae9110b9fd54aaadc72ad55841f8aa9cde",
+      "source_row_number": 761,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260807",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_07082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "57a9adeb6c15d63b29b639e3c8db52c3d55b249e",
+      "source_row_number": 766,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260810",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_10082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "93777f6a422f2da27110d7a916736ad7df485ccb",
+      "source_row_number": 788,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260811",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_11082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "97544b1fec4cb9c51e5f49617e8455b548fdd384",
+      "source_row_number": 770,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260812",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_12082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "681958cf7c6d1720794c9b7b7be67efb117d74bc",
+      "source_row_number": 774,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260813",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_13082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "cb83e377172dcd01ce70eec6986c4c5ddc3aa28b",
+      "source_row_number": 769,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260814",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_14082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "12a37c815870ccf8d113c66983b4b8c8869a8891",
+      "source_row_number": 763,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260817",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_17082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "3be05af554c57236ad4ff74ed3f36b6216688fb6",
+      "source_row_number": 803,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260818",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_18082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "8f3277eef74c2f8e596b429c8205b4c0a6c2bd2a",
+      "source_row_number": 792,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260819",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_19082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "e953c8184e32f7773ef1001ffe6745e21a14614e",
+      "source_row_number": 797,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260820",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_20082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "f2b8124ab8a2f236e2ec29bbe025334f468196de",
+      "source_row_number": 813,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260821",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_21082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "147aeb16dbb07a51eb1e6280429a51d22f2a1055",
+      "source_row_number": 816,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260824",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_24082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "0595f3e5c30c2b6ee812abf7027507859487acb5",
+      "source_row_number": 807,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260825",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_25082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "c8567e5ef6cd85ce225a7d8d11e914be75166b41",
+      "source_row_number": 803,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260826",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_26082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "fdab9e6f62c2a25e84062faa6b8aada2a08fec2a",
+      "source_row_number": 808,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260827",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_27082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "8a4a44c7f25b3e6ed59cc9f0656bbca07ce35af3",
+      "source_row_number": 797,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260828",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_28082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "4c32026e305026bdd89a2860560ebc5708b901c8",
+      "source_row_number": 798,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260831",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_31082026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "19acab8a175b369f77f7d11e5c9d78539312b47e",
+      "source_row_number": 802,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260901",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_01092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "bc426c0f26f38eeac1c8535abb4bfbd5eaa4d84a",
+      "source_row_number": 814,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260902",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_02092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "49df3f974678741f365c4e460cfa14b73565ec92",
+      "source_row_number": 802,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260903",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_03092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "4b5fbfc3987163673029820643231268fe2281d9",
+      "source_row_number": 808,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260904",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_04092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "e96f98a44132b6cf19bc815aa23caa302d7ef909",
+      "source_row_number": 821,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260907",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_07092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "9b0303c776436bea16ab7989c1788a6b14853632",
+      "source_row_number": 822,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260908",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_08092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "52752fecb0bca0bfefb94e6bc6588c7aa8d63685",
+      "source_row_number": 815,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260909",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_09092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "4730bf19884e2b72c0ae7b0149fcbd11c0c3d672",
+      "source_row_number": 809,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260910",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_10092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "a7bbe7cf01b6baaa51e9ff15cb0daf731bb5f735",
+      "source_row_number": 814,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260911",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_11092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "0ff3812b76edf258fc55898f51830ab17ad389f1",
+      "source_row_number": 809,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260915",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_15092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "2a72655a05d03ee88b0d537c0ffcbfcbf30430db",
+      "source_row_number": 824,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260916",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_16092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "67e75bbc4aea3b44e7acbbf06712fe6188f0df5e",
+      "source_row_number": 811,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260917",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_17092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "3fa8b6de593e38eb37d5ecd35c0ecb502baf1a66",
+      "source_row_number": 807,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260918",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_18092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "5550af4e48ad8d1632e4a4be02f6be128d2108c0",
+      "source_row_number": 822,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260921",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_21092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "eb6813f34b8a838006bacd1c8e904721227b3f48",
+      "source_row_number": 831,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260922",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_22092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "83d68d6fcb4d8bbe2c98fd1b0a3f01ee805ea980",
+      "source_row_number": 818,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260923",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_23092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "7cc25b20e62f4978338794f238fb4e365cca6072",
+      "source_row_number": 822,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260924",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_24092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "93cdb8172e240c712d7c0a9cbfe977e20393e022",
+      "source_row_number": 803,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260925",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_25092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "d39a9dd84aa6aa5d467968b7edd02124447e3f36",
+      "source_row_number": 810,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260928",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_28092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "38373884c0ebc71933625ecddbd79aa6ee95c301",
+      "source_row_number": 822,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260929",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_29092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "d7775fe297313689bff6dcbc6dba47e195eb8fe2",
+      "source_row_number": 821,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20260930",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_30092026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "1c4004eccdc25df19bbf90ff1a077b7d79446f2e",
+      "source_row_number": 823,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261001",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_01102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "70b5cbd4e94a3627b8708fd4e91c32ea5d26e39c",
+      "source_row_number": 824,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261005",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_05102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "44db12a2f84a76c5146c4e76edd6b96339604214",
+      "source_row_number": 825,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261006",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_06102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "5821675962c2e6af1f4626da3357b94154d374dd",
+      "source_row_number": 824,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261007",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_07102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "20f6105e55adb55e20e4ff741dcf1a1d7f6fb437",
+      "source_row_number": 822,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261008",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_08102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "d18b78b00081d5921d94c81ae59e0de5994ce2a4",
+      "source_row_number": 829,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261009",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_09102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "58cfd9e340c49e2d6e453d3c7432179817130f07",
+      "source_row_number": 818,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261012",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_12102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "8e4b8cd3e6f64d202201f0415e71277f7d33bfcd",
+      "source_row_number": 818,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261013",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_13102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "34c0b08e0efab96a63b29d906095d0600ac0c05f",
+      "source_row_number": 816,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261014",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_14102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "9233509426e255b92c655045a0b708cbdcf985e7",
+      "source_row_number": 816,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261015",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_15102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "4c2d87174f64c35716e786160440c6b8b0bda2d9",
+      "source_row_number": 812,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261016",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_16102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "d2302975508ae92ca82cad338d83831ad0cb8995",
+      "source_row_number": 812,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261019",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_19102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "cb33ef0998d149297e635139483567b4978b2496",
+      "source_row_number": 815,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261021",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_21102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "74a87d9f11ceaa1313b649f8bd07db5c028a8c9c",
+      "source_row_number": 817,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261022",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_22102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "179a279ec1c6ab2c3ac5f8ea85470df7d41cb49b",
+      "source_row_number": 816,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261023",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_23102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "de920f710245e120af4c9b711589a3e91dca3aa8",
+      "source_row_number": 823,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261026",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_26102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "8567560d3a4d5248a446fd4076c23e3b49cae61e",
+      "source_row_number": 827,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261027",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_27102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "bfaba85cd7a29fa3c427c5d1d0e143dddf8a72d3",
+      "source_row_number": 822,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261028",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_28102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "350f8b367a68ad330065be14eef1dd786e400e11",
+      "source_row_number": 810,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261029",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_29102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "982ab3564ad2981197414f457475202b606c9d6d",
+      "source_row_number": 827,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261030",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_30102026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "78a566a95c156bcbab60ff3f48765b542a2f57ab",
+      "source_row_number": 813,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261102",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_02112026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "eeadd70b6545f5fccdd10f0d10d04e732cb2b02b",
+      "source_row_number": 824,
+      "result": {
+        "non_eq_observations": 1,
+        "inserted": 0,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261103",
+      "source_path": "DIACABS_source_check/sec_bhavdata_full_03112026.csv",
+      "source_commit": "a00cfd7484cdb0d43376a9586369ea8a54f64d9c",
+      "github_blob_sha": "1eb89ac44a0d5fa066b1292e68ce68d3ea04796a",
+      "source_row_number": 826,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261104",
+      "source_path": "bhav/sec_bhavdata_full_04112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "16c2cadb3be7db830793e9acfc301c50ddbc714e",
+      "source_row_number": 824,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261105",
+      "source_path": "bhav/sec_bhavdata_full_05112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "919760bcd2bb8187415bf012a9450b9412f3c777",
+      "source_row_number": 822,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261106",
+      "source_path": "bhav/sec_bhavdata_full_06112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "8f2d5d3a6d2416185b5dd657c5dcd429f9ca85c1",
+      "source_row_number": 824,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261108",
+      "source_path": "bhav/sec_bhavdata_full_08112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "e904906f552d326d1e0cda691987a2de82a6bd53",
+      "source_row_number": 798,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261109",
+      "source_path": "bhav/sec_bhavdata_full_09112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "b356a07d10acb63065898cf3628574ff42047214",
+      "source_row_number": 828,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261111",
+      "source_path": "bhav/sec_bhavdata_full_11112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "ebf9e655896a0678b3b8209269cf9ec345bb3d7d",
+      "source_row_number": 835,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261112",
+      "source_path": "bhav/sec_bhavdata_full_12112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "8cad09fa85e4a2dde973db88b46dda88b07afb40",
+      "source_row_number": 830,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261113",
+      "source_path": "bhav/sec_bhavdata_full_13112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "50b861608de001d544668f0c1ff425ccab695137",
+      "source_row_number": 820,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261116",
+      "source_path": "bhav/sec_bhavdata_full_16112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "88e287b9e2ee6c1f9fce145241c6d50b5d90893f",
+      "source_row_number": 835,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261117",
+      "source_path": "bhav/sec_bhavdata_full_17112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "aae57b96f9defa5c0b69b6b75f5b1dd53875f643",
+      "source_row_number": 828,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261118",
+      "source_path": "bhav/sec_bhavdata_full_18112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "1b1a727586d97d97f9b6776e5024f774faa39cca",
+      "source_row_number": 831,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261119",
+      "source_path": "bhav/sec_bhavdata_full_19112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "07f73188ee67fb7871e713da01a957a6c0f9b4ea",
+      "source_row_number": 826,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261120",
+      "source_path": "bhav/sec_bhavdata_full_20112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "76e15fceb500e65e71fd40402f210b1788dd134e",
+      "source_row_number": 833,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261123",
+      "source_path": "bhav/sec_bhavdata_full_23112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "d686a71cb893c983e521910367f2c034c6639d06",
+      "source_row_number": 835,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261125",
+      "source_path": "bhav/sec_bhavdata_full_25112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "6968359d84d7a254c20522d9894e222af803a6b7",
+      "source_row_number": 832,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261126",
+      "source_path": "bhav/sec_bhavdata_full_26112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "14a894575d465967638fad6eac03ce1141f5b695",
+      "source_row_number": 819,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261127",
+      "source_path": "bhav/sec_bhavdata_full_27112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "25a54d2e1b3d1d50225e2f062402a4d23a29a182",
+      "source_row_number": 826,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261130",
+      "source_path": "bhav/sec_bhavdata_full_30112026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "8c8e75cca889345b22f321db14f885f993e3ecfb",
+      "source_row_number": 834,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261201",
+      "source_path": "bhav/sec_bhavdata_full_01122026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "5442a31d67f4bea374589e58e37c05d74ff50823",
+      "source_row_number": 826,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261202",
+      "source_path": "bhav/sec_bhavdata_full_02122026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "b370b8f0c8824a9b7f401e14dd490e88aa38cd1d",
+      "source_row_number": 831,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    },
+    {
+      "date": "20261203",
+      "source_path": "bhav/sec_bhavdata_full_03122026.csv",
+      "source_commit": "2842b2f959f5b86967dd831da282b5fe083a6356",
+      "github_blob_sha": "62f937bc323f36d64dd91c31e8ba8a9ddf8d785f",
+      "source_row_number": 819,
+      "result": {
+        "non_eq_observations": 0,
+        "inserted": 1,
+        "corroborated": 0,
+        "enriched": 0,
+        "enrichment_withheld": 0,
+        "conflicts": 0,
+        "placeholders": 0,
+        "invalid_delivery": 0,
+        "rows": 1
+      }
+    }
+  ],
+  "replay": {
+    "candidate_count": 0,
+    "events": [],
+    "state": {
+      "symbol": "DIACABS",
+      "as_of": "2026-12-03",
+      "rules": {
+        "version": "3g",
+        "return_reference_policy": "immediately_previous_trading_session_v1",
+        "open_median_volume_ratio_above": 2.5,
+        "open_close_location_below": 50.0,
+        "open_tests_of_low_at_least": 2,
+        "support_close_location_at_least": 50.0,
+        "fail_close_location_below": 15.0,
+        "break_depth_atr": 0.25,
+        "test_proximity_atr": 0.5,
+        "expire_after_material_sessions": 10,
+        "max_age_sessions": 20,
+        "reclaim_close_location_at_least": 85.0,
+        "reclaim_depth_atr": 0.25
+      },
+      "weekly_bias": "weekly advance, close in upper half (week to date)",
+      "candidates": [],
+      "confirmed_levels": [],
+      "failed_levels": [],
+      "ambiguous_levels": []
+    }
+  }
+}
