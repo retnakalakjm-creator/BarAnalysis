@@ -1,0 +1,45 @@
+--- a/state_engine.py
++++ b/state_engine.py
+@@ -151,6 +151,20 @@
+             "payload": {k: d.get(k) for k in ("close", "low", "high", "close_location_pct",
+                                               "volume_ratio_median_20", "close_to_close_pct",
+                                               "atr_14")},
++            "rules_version": RULES["version"]}
++
++
++def _observed_interruption_event(symbol, cand, start):
++    """Pilot: event is dated when the source first shows non-EQ trading.
++
++    No EQ price is asserted for the interruption session. The event is produced
++    only when the source observation is included by the replay's as-of date.
++    """
++    return {"symbol": symbol, "candidate_id": cand["id"], "event_date": start,
++            "status": INTERRUPTED, "level": cand["level"],
++            "evidence": f"{start}: observed non-EQ interruption; candidate interrupted, no outcome; no EQ price asserted",
++            "payload": {k: None for k in ("close", "low", "high", "close_location_pct",
++                                             "volume_ratio_median_20", "close_to_close_pct", "atr_14")},
+             "rules_version": RULES["version"]}
+ 
+ 
+@@ -323,9 +337,7 @@
+                 for cand in candidates:
+                     if cand["status"] in OPEN_STATES and cand["opened"] < it["start"]:
+                         cand["status"] = INTERRUPTED
+-                        events.append(_event(symbol, cand, day, INTERRUPTED, d,
+-                                             f"observed non-EQ interruption from {it['start']}: candidate "
+-                                             f"interrupted, no outcome"))
++                        events.append(_observed_interruption_event(symbol, cand, it["start"]))
+         for b in boundaries:
+             if b["lo"] < day <= b["hi"]:
+                 for cand in candidates:
+@@ -389,9 +401,7 @@
+                 for cand in candidates:
+                     if cand["status"] in OPEN_STATES and cand["opened"] < it["start"]:
+                         cand["status"] = INTERRUPTED
+-                        events.append(_event(symbol, cand, as_of, INTERRUPTED, last_d,
+-                                             f"observed non-EQ interruption from {it['start']} still open at "
+-                                             f"{as_of}: candidate interrupted, no outcome"))
++                        events.append(_observed_interruption_event(symbol, cand, it["start"]))
+     return _state(symbol, as_of, candidates, db, ref_day=days[-1] if days else None, scope=scope), events
+ 
+ 

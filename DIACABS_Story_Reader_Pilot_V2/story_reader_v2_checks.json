@@ -1,0 +1,173 @@
+{
+  "data_scope": "research pilot; observation dates do not prove historical availability",
+  "stories": {
+    "daily_2026-08-04": {
+      "symbol": "DIACABS",
+      "as_of": "2026-08-04",
+      "scope": "EQ",
+      "research_pilot": true,
+      "lifecycle_events": [],
+      "status": "PAUSED",
+      "where": "EQ analysis is paused: the source records BE from 2026-08-04.",
+      "open_question": "The date of EQ resumption is not yet known as of this reading.",
+      "watch": "Wait for an observed EQ session; comparable baselines must rebuild after resumption.",
+      "last_eq_session": "2026-08-03"
+    },
+    "weekly_2026-08-04": {
+      "symbol": "DIACABS",
+      "as_of": "2026-08-04",
+      "scope": "EQ",
+      "research_pilot": true,
+      "lifecycle_events": [],
+      "status": "PAUSED",
+      "where": "EQ analysis is paused: the source records BE from 2026-08-04.",
+      "open_question": "The date of EQ resumption is not yet known as of this reading.",
+      "watch": "Wait for an observed EQ session; comparable baselines must rebuild after resumption.",
+      "last_eq_session": "2026-08-03"
+    },
+    "daily_2026-11-03": {
+      "symbol": "DIACABS",
+      "as_of": "2026-11-03",
+      "scope": "EQ",
+      "research_pilot": true,
+      "lifecycle_events": [],
+      "status": "AVAILABLE",
+      "gate": {
+        "trade_date": "2026-11-03",
+        "observations": [],
+        "price_volume": {
+          "allowed": false,
+          "reasons": [
+            "withheld: 20 expected session(s) missing from baseline",
+            "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+          ]
+        },
+        "delivery": {
+          "allowed": false,
+          "reasons": [
+            "withheld: 20 expected session(s) missing from baseline",
+            "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)",
+            "delivery_baseline_insufficient: 0 usable of 16 required"
+          ],
+          "integrity_sessions": [],
+          "usable": 0,
+          "required_usable": 16
+        }
+      },
+      "weekly_status": "week to date",
+      "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+      "where": "EQ trading is recorded on 2026-11-03; the prior-period price comparison is unavailable.",
+      "open_question": "A comparable price and volume baseline is not yet available.",
+      "watch": "Check the recorded gate reasons and allow the required EQ history to rebuild."
+    },
+    "daily_2026-12-02": {
+      "symbol": "DIACABS",
+      "as_of": "2026-12-02",
+      "scope": "EQ",
+      "research_pilot": true,
+      "lifecycle_events": [],
+      "status": "AVAILABLE",
+      "gate": {
+        "trade_date": "2026-12-02",
+        "observations": [
+          "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+        ],
+        "price_volume": {
+          "allowed": false,
+          "reasons": [
+            "withheld: 1 expected session(s) missing from baseline",
+            "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+          ]
+        },
+        "delivery": {
+          "allowed": false,
+          "reasons": [
+            "withheld: 1 expected session(s) missing from baseline",
+            "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+          ],
+          "integrity_sessions": [],
+          "usable": 19,
+          "required_usable": 16
+        }
+      },
+      "weekly_status": "week to date",
+      "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+      "where": "EQ trading is recorded on 2026-12-02; the prior-period price comparison is unavailable.",
+      "open_question": "A comparable price and volume baseline is not yet available.",
+      "watch": "Check the recorded gate reasons and allow the required EQ history to rebuild."
+    },
+    "daily_2026-12-03": {
+      "symbol": "DIACABS",
+      "as_of": "2026-12-03",
+      "scope": "EQ",
+      "research_pilot": true,
+      "lifecycle_events": [],
+      "status": "AVAILABLE",
+      "gate": {
+        "trade_date": "2026-12-03",
+        "observations": [
+          "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+        ],
+        "price_volume": {
+          "allowed": true,
+          "reasons": []
+        },
+        "delivery": {
+          "allowed": true,
+          "reasons": [],
+          "integrity_sessions": [],
+          "usable": 20,
+          "required_usable": 16
+        }
+      },
+      "weekly_status": "week to date",
+      "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+      "where": "The close was ₹364.00, +4.99% against the previous trading close. The close was at 100.0% of the day’s range. It opened +1.44% from that close, then moved +3.50% from open to close.",
+      "open_question": "Range was 0.76× its prior-20 average; Volume was 0.85× its prior-20 average. Delivery was 56.72%; it is supporting participation context. The week is still in progress.",
+      "watch": "Watch the prior close, ₹346.70, as a reference for whether the latest advance is retained."
+    },
+    "weekly_2026-12-03": {
+      "symbol": "DIACABS",
+      "as_of": "2026-12-03",
+      "scope": "EQ",
+      "research_pilot": true,
+      "lifecycle_events": [],
+      "status": "AVAILABLE",
+      "gate": {
+        "trade_date": "2026-12-03",
+        "observations": [
+          "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+        ],
+        "price_volume": {
+          "allowed": true,
+          "reasons": []
+        },
+        "delivery": {
+          "allowed": true,
+          "reasons": [],
+          "integrity_sessions": [],
+          "usable": 20,
+          "required_usable": 16
+        }
+      },
+      "weekly_status": "week to date",
+      "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+      "where": "Week starting 2026-11-30 is in progress: high ₹372.00, low ₹338.15, latest close ₹364.00. The close is +0.29% against the prior-week close.",
+      "open_question": "Unavailable: fewer than 20 prior comparable weeks",
+      "watch": "Watch the prior-week low, ₹345.85, as a reference level."
+    },
+    "daily_2026-12-04": {
+      "symbol": "DIACABS",
+      "as_of": "2026-12-04",
+      "scope": "EQ",
+      "research_pilot": true,
+      "lifecycle_events": [],
+      "status": "UNAVAILABLE",
+      "where": "No verified EQ bar is available for the requested session.",
+      "open_question": "The reason for the missing EQ observation is not established.",
+      "watch": "Check the source data for this session."
+    }
+  },
+  "checks": "PASS",
+  "database_sha256_unchanged": "8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba"
+}
