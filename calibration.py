@@ -32,7 +32,8 @@ def usable_sessions(db, symbol, as_of):
     """Usable sessions up to as_of. One rule, shared with the replay (state_engine._usable): a normal
     session that is clean, meaning valid OHLC, valid positive volume, and no unexplained price break.
     test_calibration_v1_review checks the two definitions agree on every session type."""
-    df = M.load_bars(symbol, as_of, db)
+    # Frozen v1 research population; not the ordinary-equity story input.
+    df = M.load_bars(symbol, as_of, db, primary_scope="ALL")
     keep = (~df["special"]) & df["clean"]
     sub = df.loc[keep, ["date", "open", "high", "low", "close"]].reset_index(drop=True)
     return sub

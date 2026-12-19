@@ -23,13 +23,13 @@ class FiniteIndexCloses(unittest.TestCase):
     def test_infinite_reference_close_withholds_the_index_return(self):
         days, idx = self._days_idx()
         idx[days[-2]] = float("inf")
-        d = M.compute_layer1("T", days[-1], db=_index_db(_flat_stock(days), idx))["daily"]
+        d = M.compute_layer1("T", days[-1], db=_index_db(_flat_stock(days), idx), primary_scope="ALL")["daily"]
         self.assertIsNone(d["index_c2c_pct"])
 
     def test_infinite_current_close_withholds_the_index_return(self):
         days, idx = self._days_idx()
         idx[days[-1]] = float("inf")
-        d = M.compute_layer1("T", days[-1], db=_index_db(_flat_stock(days), idx))["daily"]
+        d = M.compute_layer1("T", days[-1], db=_index_db(_flat_stock(days), idx), primary_scope="ALL")["daily"]
         self.assertIsNone(d["index_c2c_pct"])
 
 
@@ -58,7 +58,7 @@ class CalendarConsistentBeta(unittest.TestCase):
         # remove one index observation mid-history; that day cannot contribute to the beta
         del idx[days[30]]
         db = _index_db_from(db, idx)
-        d = M.compute_layer1("T", days[-1], db=db)["daily"]
+        d = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertIsNotNone(d["beta_60"])
         self.assertAlmostEqual(d["beta_60"], 2.0, places=6)
 
@@ -66,7 +66,7 @@ class CalendarConsistentBeta(unittest.TestCase):
         db, days, idx = _alternating_db()
         del idx[days[30]]
         db = _index_db_from(db, idx)
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         # the next session after the missing one must not be measured from the session before it
         self.assertIsNotNone(r["beta_60"])
         self.assertAlmostEqual(r["beta_60"], 2.0, places=6)
@@ -86,7 +86,7 @@ class OutputContractMatrix(unittest.TestCase):
     def test_beta_and_excess_return_are_produced_in_the_matrix(self):
         db, days, idx = _alternating_db()
         db = _index_db_from(db, idx)
-        d = M.compute_layer1("T", days[-1], db=db)["daily"]
+        d = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertIsNotNone(d["beta_60"])
         self.assertIsNotNone(d["index_c2c_pct"])
         self.assertIsNotNone(d["excess_return_pct"])
@@ -98,7 +98,7 @@ class OutputContractMatrix(unittest.TestCase):
 
     def test_non_null_close_to_close_requires_reference_session_and_close(self):
         for name, db, day in C._scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             if d["close_to_close_pct"] is not None:
                 self.assertIsNotNone(d["return_reference_session"], name)
                 self.assertIsNotNone(d["return_reference_close"], name)

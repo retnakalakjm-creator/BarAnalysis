@@ -87,7 +87,7 @@ class DailyFixtures(unittest.TestCase):
         rows = [bar("2024-10-31", 200.0, 200, 202, 199, 201.0, 1000, 500),
                 bar("2024-11-01", 201.0, 201, 201.5, 200.5, 201.2, 10, 5),
                 bar("2024-11-04", 201.2, 202, 204, 201, 203, 1100, 600)]
-        r = M.compute_layer1("T", "2024-11-04", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2024-11-04", db=make_db(rows), primary_scope="ALL")["daily"]
         # decision: direction and gap use the immediately previous trading session (1 Nov Muhurat, 201.2)
         self.assertEqual(r["direction"], "advanced")
         self.assertEqual(r["previous_normal_session"], "2024-10-31")
@@ -100,7 +100,7 @@ class DailyFixtures(unittest.TestCase):
     def test_muhurat_absent_routes_to_known_special_note(self):
         rows = [bar("2024-10-31", 200.0, 200, 202, 199, 201.0, 1000, 500),
                 bar("2024-11-04", 201.2, 202, 204, 201, 203, 1100, 600)]
-        r = M.compute_layer1("T", "2024-11-04", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2024-11-04", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertEqual(r["known_special_session_not_stored"], "2024-11-01")
         self.assertIn("known_special_session_not_stored", r["notes"])
         self.assertNotIn("previous_session_missing", r["notes"])
@@ -116,7 +116,7 @@ class DailyFixtures(unittest.TestCase):
     def test_muhurat_day_itself_suppresses_derived_fields(self):
         rows = [bar("2024-10-31", 200.0, 200, 202, 199, 201.0, 1000, 500),
                 bar("2024-11-01", 201.0, 201, 201.5, 200.5, 201.2, 10, 5)]
-        r = M.compute_layer1("T", "2024-11-01", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2024-11-01", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertEqual(r["session_type"], "muhurat")
         self.assertIsNone(r["volume_ratio"])
         self.assertIsNone(r["direction"])
@@ -130,7 +130,7 @@ class DailyFixtures(unittest.TestCase):
                 bar("2025-10-21", 201.0, 201, 201.5, 200.5, 201.2, 10, 5),
                 bar("2025-10-22", 201.2, 202, 203, 201, 202.5, 900, 400)]
         db = make_db(rows)
-        h = M.compute_layer1("T", "2025-10-22", db=db)["daily"]
+        h = M.compute_layer1("T", "2025-10-22", db=db, primary_scope="ALL")["daily"]
         self.assertEqual(h["session_type"], "unresolved_special")   # milestone 3: a stored bar is a session to investigate
         self.assertTrue(h["quarantined"])
         self.assertIn("stored_bar_on_holiday_unresolved", h["notes"])
@@ -140,7 +140,7 @@ class DailyFixtures(unittest.TestCase):
                 bar("2025-10-21", 201.0, 201, 201.5, 200.5, 201.2, 10, 5),
                 bar("2025-10-22", 201.2, 202, 203, 201, 202.5, 900, 400),
                 bar("2025-10-23", 202.5, 203, 205, 202, 204, 1100, 600)]   # prev close = the 22 Oct close
-        r = M.compute_layer1("T", "2025-10-23", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2025-10-23", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertEqual(r["previous_normal_session"], "2025-10-20")
         self.assertEqual(r["intervening_special_sessions"], ["2025-10-21"])
         self.assertEqual(r["direction"], "advanced")
@@ -148,7 +148,7 @@ class DailyFixtures(unittest.TestCase):
     def test_day_after_holiday_is_not_reported_missing(self):
         rows = [bar("2025-04-11", 99.0, 100, 102, 99, 101, 1000, 500),
                 bar("2025-04-15", 101.0, 101, 103, 100, 102.5, 1200, 600)]
-        r = M.compute_layer1("T", "2025-04-15", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2025-04-15", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertEqual(r["previous_normal_session"], "2025-04-11")
         self.assertNotIn("previous_session_missing", r["notes"])
         self.assertEqual(r["direction"], "advanced")
@@ -157,7 +157,7 @@ class DailyFixtures(unittest.TestCase):
     def test_outside_calendar_coverage_is_flagged_not_missing(self):
         rows = [bar("2023-04-28", 99.0, 100, 101, 99, 100, 1000, 500),
                 bar("2023-05-02", 100.0, 100, 102, 99.5, 101, 1000, 500)]
-        r = M.compute_layer1("T", "2023-05-02", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2023-05-02", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertFalse(r["calendar_covered"])
         self.assertIn("calendar_unverified", r["notes"])
         self.assertNotIn("previous_session_missing", r["notes"])
@@ -171,7 +171,7 @@ class DailyFixtures(unittest.TestCase):
         rows = [bar("2026-09-23", 99, 100, 101, 99, 100, 1000, 500),
                 bar("2026-09-24", 100, 100, 101, 99, 99.5, 1000, 500),
                 bar("2026-09-25", 49.5, 50, 51, 49, 50, 1000, 500)]     # file prev close halved
-        r = M.compute_layer1("T", "2026-09-25", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2026-09-25", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertTrue(r["quarantined"])
         self.assertIn("prev_close_mismatch", r["notes"])
         self.assertIsNone(r["direction"])
@@ -179,7 +179,7 @@ class DailyFixtures(unittest.TestCase):
     def test_close_outside_range_is_invalid(self):
         rows = [bar("2026-09-23", 99, 100, 101, 99, 100, 1000, 500),
                 bar("2026-09-24", 100, 100, 101, 99, 102, 1000, 500)]   # close above high
-        r = M.compute_layer1("T", "2026-09-24", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2026-09-24", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertFalse(r["ohlc_valid"])
         self.assertTrue(r["quarantined"])
         self.assertIsNone(r["close_location_pct"])
@@ -187,14 +187,14 @@ class DailyFixtures(unittest.TestCase):
     def test_narrow_range_gives_no_close_location(self):
         rows = [bar("2026-09-23", 99, 100, 101, 99, 100, 1000, 500),
                 bar("2026-09-24", 100, 100, 100.1, 100.0, 100.05, 1000, 500)]
-        r = M.compute_layer1("T", "2026-09-24", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2026-09-24", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertIsNone(r["close_location_pct"])
         self.assertIn("narrow_range_no_close_location", r["notes"])
 
     def test_zero_range_bar_is_flagged(self):
         rows = [bar("2026-09-23", 99, 100, 101, 99, 100, 1000, 500),
                 bar("2026-09-24", 100, 100, 100, 100, 100, 1000, 500)]
-        r = M.compute_layer1("T", "2026-09-24", db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", "2026-09-24", db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertTrue(r["zero_range_bar"])
         self.assertIsNone(r["close_location_pct"])
 
@@ -202,14 +202,14 @@ class DailyFixtures(unittest.TestCase):
     def test_pinned_delivery_gives_no_zscore(self):
         days = trading_days("2026-06-01", 25)
         db = make_db(flat_rows(days, dq=990.0))            # delivery exactly 99% every day
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertIsNone(r["dly_pct_zscore"])
         self.assertIn("delivery_low_variance_no_zscore", r["notes"])
 
     @synthetic_calendar
     def test_short_history_still_reports_raw_facts(self):
         days = trading_days("2026-06-01", 5)
-        r = M.compute_layer1("T", days[-1], db=make_db(flat_rows(days)))["daily"]
+        r = M.compute_layer1("T", days[-1], db=make_db(flat_rows(days)), primary_scope="ALL")["daily"]
         self.assertIsNotNone(r["dly_pct"])                 # raw delivery, no baseline needed
         self.assertIsNone(r["volume_ratio"])
         self.assertIsNotNone(r["close"])
@@ -234,7 +234,7 @@ class DailyFixtures(unittest.TestCase):
     @synthetic_calendar
     def test_short_complete_week_uses_per_session_volume(self):
         db, tue = self._weekly_db()
-        w = M.compute_layer1("T", tue, db=db)["weekly"]
+        w = M.compute_layer1("T", tue, db=db, primary_scope="ALL")["weekly"]
         self.assertEqual(w["week_status"], "complete")
         self.assertEqual(w["week_sessions"], 2)
         self.assertAlmostEqual(w["week_volume_ratio"], 1.0, places=9)
@@ -253,7 +253,7 @@ class DailyFixtures(unittest.TestCase):
                 for r in rows]
         holidays = [(cur_mon + pd.Timedelta(days=k)).strftime("%Y-%m-%d") for k in (2, 3, 4)]
         db = make_db(rows, holidays=holidays)
-        w = M.compute_layer1("T", tue, db=db)["weekly"]
+        w = M.compute_layer1("T", tue, db=db, primary_scope="ALL")["weekly"]
         self.assertEqual(w["week_delivery_sessions"], 1)
         self.assertIn("delivery_partial", w["notes"])
         self.assertAlmostEqual(w["week_dly_pct"], 99.0, places=9)
@@ -270,7 +270,7 @@ class DailyFixtures(unittest.TestCase):
         r = rows[k]
         rows[k] = (r[0], r[1], r[2] / 2, r[3], r[4], r[5], r[6], r[7], r[8], r[9])
         holidays = [(cur_mon + pd.Timedelta(days=j)).strftime("%Y-%m-%d") for j in (2, 3, 4)]
-        w = M.compute_layer1("T", tue, db=make_db(rows, holidays=holidays))["weekly"]
+        w = M.compute_layer1("T", tue, db=make_db(rows, holidays=holidays), primary_scope="ALL")["weekly"]
         self.assertIn("baseline_spans_corporate_action", w["notes"])
         self.assertNotIn("short_week_baseline_20_of_20", w["notes"])
         self.assertNotIn("short_week_baseline_0_of_20", w["notes"])
@@ -282,7 +282,7 @@ class DailyFixtures(unittest.TestCase):
         rows = flat_rows(days, vol=1000.0, dq=900.0)                 # recomputed delivery 90%
         last = rows[-1]
         rows[-1] = (last[0], last[1], last[2], last[3], last[4], last[5], last[6], last[7], last[8], 99.0)
-        r = M.compute_layer1("T", days[-1], db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", days[-1], db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertTrue(r["delivery_pct_mismatch"])
         self.assertIn("delivery_pct_mismatch", r["notes"])
 
@@ -292,7 +292,7 @@ class DailyFixtures(unittest.TestCase):
         import sqlite3 as _s
         with _s.connect(db) as c:
             c.row_factory = _s.Row
-            df = M.load_bars("T", days[-1], db)
+            df = M.load_bars("T", days[-1], db, primary_scope="ALL")
         d = M.daily_metrics(df)
         w = M.weekly_metrics(df)
         json.dumps(d)                                                # must not need default=str
@@ -302,7 +302,7 @@ class DailyFixtures(unittest.TestCase):
         days = trading_days("2026-06-01", 25)
         rows = flat_rows(days[:-1], price=100.0, vol=1000.0, dq=990.0)   # ATR 2.0, 20-bar low 99
         rows.append(bar(days[-1], 100.0, 100.0, 101.0, 95.0, 99.5, 1000.0, 990.0))
-        d = M.compute_layer1("T", days[-1], db=make_db(rows))["daily"]
+        d = M.compute_layer1("T", days[-1], db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertAlmostEqual(d["atr_14"], 2.0, places=9)
         self.assertAlmostEqual(d["breach_low_depth_atr"], 2.0, places=9)   # (99 - 95) / 2
         self.assertTrue(d["closed_back_inside_low"])
@@ -310,7 +310,7 @@ class DailyFixtures(unittest.TestCase):
 
     def test_all_special_history_does_not_crash(self):
         rows = [bar("2026-11-08", 1016.0, 1016, 1025, 1015.1, 1016.0, 1951000, 938945)]
-        result = M.compute_layer1("T", "2026-11-08", db=make_db(rows))
+        result = M.compute_layer1("T", "2026-11-08", db=make_db(rows), primary_scope="ALL")
         self.assertEqual(result["weekly"]["week_status"], "unavailable")
         for k in M.WEEK_KEYS:
             self.assertIn(k, result["weekly"])
@@ -318,7 +318,7 @@ class DailyFixtures(unittest.TestCase):
     # --- output -------------------------------------------------------------------------
     def test_output_is_plain_json(self):
         days = trading_days("2026-06-01", 25)
-        result = M.compute_layer1("T", days[-1], db=make_db(flat_rows(days)))
+        result = M.compute_layer1("T", days[-1], db=make_db(flat_rows(days)), primary_scope="ALL")
         text = json.dumps(result)                       # no default= hook: must already be JSON-safe
         self.assertIn('"engine_version"', text)
 
@@ -337,7 +337,7 @@ class ReportingFixtures(unittest.TestCase):
         rows = flat_rows(days, price=100.0, vol=1000.0, dq=990.0)
         rows = [(r[0], r[1], r[2], r[3], 99.0 if r[1] == days[3] else r[4], r[5], r[6], r[7], r[8], r[9])
                 for r in rows]                               # Thursday: high below close
-        w = M.compute_layer1("T", days[4], db=make_db(rows))["weekly"]
+        w = M.compute_layer1("T", days[4], db=make_db(rows), primary_scope="ALL")["weekly"]
         # milestone 2: an invalid expected session is missing data, so the week is incomplete_data
         self.assertEqual(w["week_status"], "incomplete_data")
         self.assertIn(days[3], w["week_missing_sessions"])
@@ -347,7 +347,7 @@ class ReportingFixtures(unittest.TestCase):
     @synthetic_calendar
     def test_P1_3_partial_week_uses_wtd_names_only(self):
         days = trading_days("2027-02-01", 2)
-        w = M.compute_layer1("T", days[1], db=make_db(flat_rows(days, dq=990.0)))["weekly"]
+        w = M.compute_layer1("T", days[1], db=make_db(flat_rows(days, dq=990.0)), primary_scope="ALL")["weekly"]
         self.assertTrue(w["week_partial"])
         self.assertIsNone(w["week_result_pct"])
         self.assertIsNone(w["week_direction"])
@@ -359,7 +359,7 @@ class ReportingFixtures(unittest.TestCase):
         rows = flat_rows(days, price=100.0, vol=1000.0, dq=990.0)
         rows = [(r[0], r[1], r[2], r[3], r[4], r[5], r[6] + 5 if r[1] == days[4] else r[6], r[7], r[8], r[9])
                 for r in rows]                               # days[4]: close above high
-        r = M.compute_layer1("T", days[5], db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", days[5], db=make_db(rows), primary_scope="ALL")["daily"]
         # decision: an invalid immediately previous session withholds the return; no older session is used
         self.assertEqual(r["rejected_previous_session"], days[4])
         self.assertEqual(r["previous_normal_session"], days[3])        # context only
@@ -392,7 +392,7 @@ class SequenceFixtures(unittest.TestCase):
         last = self.rows[-1]
         self.rows[-1] = (last[0], last[1], 77.0, 77.0, 77.5, 75.5, 76.0, 1000.0, 990.0, 99.0)
         self.db = make_db(self.rows)
-        self.d = M.compute_layer1("T", self.days[-1], db=self.db)["daily"]
+        self.d = M.compute_layer1("T", self.days[-1], db=self.db, primary_scope="ALL")["daily"]
 
     def test_bars_since_20bar_low_is_one_in_a_falling_series(self):
         self.assertEqual(self.d["bars_since_20bar_low"], 1)
@@ -428,7 +428,7 @@ class SequenceFixtures(unittest.TestCase):
             p = 100.0 + i
             up_rows.append(bar(d, prev, prev, max(prev, p) + 0.5, min(prev, p) - 0.5, p, 1000.0, 990.0))
             prev = p
-        r = M.compute_layer1("T", days[-1], db=make_db(up_rows))["daily"]
+        r = M.compute_layer1("T", days[-1], db=make_db(up_rows), primary_scope="ALL")["daily"]
         self.assertEqual(r["up_down_volume_state_10"], "all_up")
         self.assertIsNone(r["up_down_volume_ratio_10"])
 
@@ -455,7 +455,7 @@ class WeeklyDepthFixtures(unittest.TestCase):
 
     def test_partial_week_breach_depth_in_range_units(self):
         rows, tue = self._flat_then_monday(monday_low=95.0)
-        w = M.compute_layer1("T", tue, db=make_db(rows))["weekly"]
+        w = M.compute_layer1("T", tue, db=make_db(rows), primary_scope="ALL")["weekly"]
         self.assertTrue(w["week_partial"])
         self.assertIsNone(w["breach_prior_week_low_depth"])          # renamed for partial weeks
         self.assertAlmostEqual(w["wtd_breach_prior_week_low_depth"], 2.0, places=9)   # (99-95)/2
@@ -463,7 +463,7 @@ class WeeklyDepthFixtures(unittest.TestCase):
     def test_corporate_action_in_baseline_withholds_weekly_depth(self):
         rows, tue = self._flat_then_monday(monday_low=95.0, prior_break=True)
         holidays = [(pd.Timestamp(tue) + pd.Timedelta(days=j)).strftime("%Y-%m-%d") for j in (1, 2, 3)]
-        w = M.compute_layer1("T", tue, db=make_db(rows, holidays=holidays))["weekly"]
+        w = M.compute_layer1("T", tue, db=make_db(rows, holidays=holidays), primary_scope="ALL")["weekly"]
         self.assertIn("baseline_spans_corporate_action", w["notes"])
         self.assertIsNone(w["breach_prior_week_low_depth"])
         self.assertIsNone(w["wtd_breach_prior_week_low_depth"])
@@ -491,7 +491,7 @@ class P3Fixtures(unittest.TestCase):
     def test_non_eq_series_disables_delivery_metrics(self):
         days = trading_days("2026-06-01", 25)
         db = make_db(flat_rows(days))
-        df = M.load_bars("T", days[-1], db)
+        df = M.load_bars("T", days[-1], db, primary_scope="ALL")
         d = M._daily_metrics(df, frozenset(), {"series": "BE", "tables": {}})
         self.assertFalse(d["delivery_metrics_meaningful"])
         self.assertIsNone(d["dly_qty_ratio"])
@@ -503,7 +503,7 @@ class P3Fixtures(unittest.TestCase):
         db = make_db(flat_rows(days))
         add_table(db, "CREATE TABLE surveillance (symbol TEXT, date_from TEXT, date_to TEXT, stage TEXT)",
                   "INSERT INTO surveillance VALUES (?,?,?,?)", [("T", "2026-01-01", "2026-12-31", "ASM")])
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertEqual(r["surveillance_stage"], "ASM")
         self.assertTrue(r["delivery_metrics_meaningful"])
 
@@ -513,7 +513,7 @@ class P3Fixtures(unittest.TestCase):
         add_table(db, "CREATE TABLE events (symbol TEXT, date TEXT, event_type TEXT)",
                   "INSERT INTO events VALUES (?,?,?)",
                   [("T", days[10], "results"), ("T", days[-1], "results")])
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertTrue(r["event_day"])
         self.assertEqual(r["events_on_day"], ["results"])
         self.assertGreaterEqual(r["events_in_baseline"], 1)
@@ -524,7 +524,7 @@ class P3Fixtures(unittest.TestCase):
         vols = [1000.0] * 25
         vols[5] = 3000.0                       # one spike inside the 20-session baseline
         db = make_db(series_rows(days, vols))
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertAlmostEqual(r["volume_ratio_median_20"], 1.0, places=9)     # median is 1000
         self.assertAlmostEqual(r["volume_ratio"], 1000.0 / 1100.0, places=9)  # mean is 1100
 
@@ -533,7 +533,7 @@ class P3Fixtures(unittest.TestCase):
         # prior volumes 10..840 (no zero: a zero-volume trading session is invalid under milestone 6)
         vols = [10.0 * (i + 1) for i in range(84)] + [395.0]
         db = make_db(series_rows(days, vols))
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         # 39 of the 84 prior volumes (10 to 390) are at or below 395
         self.assertAlmostEqual(r["volume_pct_rank_250"], 39.0 / 84.0 * 100.0, places=9)
 
@@ -552,7 +552,7 @@ class P3Fixtures(unittest.TestCase):
         add_table(db, "CREATE TABLE index_bars (name TEXT, date TEXT, close REAL, PRIMARY KEY (name, date))",
                   "INSERT INTO index_bars VALUES (?,?,?)",
                   [("NIFTY 50", d, c) for d, c in zip(days, index_closes)])
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertTrue(r["index_context_available"])
         self.assertAlmostEqual(r["beta_60"], 2.0, places=6)
         self.assertAlmostEqual(r["excess_return_pct"], 0.0, places=6)
@@ -560,7 +560,7 @@ class P3Fixtures(unittest.TestCase):
     def test_quiet_session_abstains(self):
         days = trading_days("2026-06-01", 25)
         db = make_db(flat_rows(days))
-        r = M.compute_layer1("T", days[-1], db=db)["daily"]
+        r = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
         self.assertEqual(r["materiality_triggers"], [])
         self.assertFalse(r["materiality_pass"])
         self.assertEqual(r["abstain_reason"], "no_new_evidence")
@@ -569,7 +569,7 @@ class P3Fixtures(unittest.TestCase):
         days = trading_days("2026-06-01", 25)
         rows = flat_rows(days[:-1])
         rows.append(bar(days[-1], 100.0, 100.0, 110.0, 99.0, 101.0, 3000.0, 990.0))
-        r = M.compute_layer1("T", days[-1], db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", days[-1], db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertIn("volume_high", r["materiality_triggers"])
         self.assertIn("high_effort_up_weak_close", r["conflict_flags"])
         self.assertFalse(r["abstain_reason"])
@@ -584,11 +584,11 @@ class KnownDefects(unittest.TestCase):
         rows.append(bar(days[21], 50.0, 50, 51, 49, 50, 5000.0, 4950.0))   # quarantined, huge volume
         rows += [bar(d, 50.0, 50, 51, 49, 50, 1000.0, 990.0) for d in days[22:43]]
         # while the bar is inside the window, the ratio is withheld (P1-1)
-        inside = M.compute_layer1("T", days[22], db=make_db(rows[:23]))["daily"]
+        inside = M.compute_layer1("T", days[22], db=make_db(rows[:23]), primary_scope="ALL")["daily"]
         self.assertTrue(inside["baseline_spans_corporate_action"])
         self.assertIsNone(inside["volume_ratio"])
         # once it leaves the window, the baseline must contain only normal volume
-        out = M.compute_layer1("T", days[42], db=make_db(rows))["daily"]
+        out = M.compute_layer1("T", days[42], db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertFalse(out["baseline_spans_corporate_action"])
         self.assertAlmostEqual(out["volume_ratio"], 1.0, places=9)
 
@@ -597,7 +597,7 @@ class KnownDefects(unittest.TestCase):
         rows = flat_rows(days[:21], vol=1000.0, dq=990.0)
         rows.append(bar(days[21], 50.0, 50, 51, 49, 50, 1000.0, 990.0))   # 1:1 bonus-style break
         rows.append(bar(days[22], 50.0, 50, 51, 49, 50, 1000.0, 990.0))   # the day after
-        r = M.compute_layer1("T", days[22], db=make_db(rows))["daily"]
+        r = M.compute_layer1("T", days[22], db=make_db(rows), primary_scope="ALL")["daily"]
         self.assertIsNone(r["volume_ratio"])                  # expected: adjustment window suppressed
 
 
@@ -609,14 +609,14 @@ class RealDataRegression(unittest.TestCase):
         self.db = os.getenv("VSA_DB")
 
     def test_sbin_24_sep_2026(self):
-        r = M.compute_layer1("SBIN", "2026-09-24", db=self.db)["daily"]
+        r = M.compute_layer1("SBIN", "2026-09-24", db=self.db, primary_scope="ALL")["daily"]
         self.assertEqual(r["direction"], "declined")
         self.assertAlmostEqual(r["close_to_close_pct"], -1.57, places=2)
         self.assertAlmostEqual(r["volume_ratio"], 1.94, places=2)
         self.assertAlmostEqual(r["close_location_pct"], 16.67, places=2)
 
     def test_sbin_9_nov_2026(self):
-        r = M.compute_layer1("SBIN", "2026-11-09", db=self.db)["daily"]
+        r = M.compute_layer1("SBIN", "2026-11-09", db=self.db, primary_scope="ALL")["daily"]
         self.assertEqual(r["previous_normal_session"], "2026-11-06")
         # decision: the reference is the immediately previous trading session, the 8 Nov Muhurat (1016.00)
         self.assertEqual(r["return_reference_session"], "2026-11-08")

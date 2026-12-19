@@ -141,7 +141,7 @@ the canonical correctness fixes and availability-contract acceptance pass.
 | G2.1 — Trace all three calculation paths and record discrepancies | Diagnostic | Complete |
 | G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Accepted; full Gate 2 review pending |
 | Pre-G2.3 — Repair and establish current test baseline | Test fixtures/expectations only; no engine changes | Passed: 335 root cases + 29 isolated |
-| G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Pending; prerequisite |
+| G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Implemented and verified on review candidate; owner review pending |
 | G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Pending; prerequisite |
 | G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Pending |
 | G2.6a — Consolidate weekly_facts() | Helper comparison | Pending |
@@ -510,3 +510,104 @@ unqualified and must be rerun after consolidation, with the reviewed
 state-engine transition register. G2.3 is the next task; no EQ scope
 implementation, adapter retirement, versioned store, migration, RAG or
 Gate 2 acceptance is included in this checkpoint.
+
+## G2.3 implementation checkpoint — 19 December 2026
+
+Starting checkpoint: `8dfe7eefba8ea49e02dc26fc99b45cb7e87049b8`.
+The canonical engine's ordinary-equity entry is
+`metrics_v2.compute_equity(symbol, day, db)`, hard-coded to EQ; its
+signature accepts no scope override. Both general `compute_layer1`
+and `load_bars` require explicit EQ or ALL; omitted, None, empty or
+unsupported scope fails closed. Intentional ALL research loading is
+logged through the module logger at INFO level. The CLI uses the
+ordinary EQ entry. No metric formula, availability contract, state rule,
+schema or persistence change. Legacy app and metrics.py remain separate
+until their assigned consolidation steps (G2.5–G2.7). Gate 2 stays open.
+
+### Caller audit and State Engine dependency
+
+| Caller | Before G2.3 | Disposition |
+|---|---|---|
+| Root state_engine.replay, _state, _forward_sessions | Default ordinary replay EQ; explicit resolved scope passed to all general-engine metric/loader calls | Unchanged byte-for-byte; explicit ALL replay remains intentional research. New scope-spy test asserts every real Daily, Weekly and forward loading invocation in a default state run is EQ. |
+| Isolated story reader, story_layer1 and Weekly gate | Explicit EQ for metrics, replay and story; isolated quality gate resolves scope explicitly | Unchanged reference; no availability modification. |
+| Root milestone1.gate_daily | Unscoped loader saw all stored rows for quality/series rejection | Dedicated quality-observation loader shares existing bar validation; it does not invoke the general ALL research loader or calculate ratios. It intentionally observes even rejected/unknown-series rows to retain denial reasons. Negative control prevents use of the general loader. |
+| acceptance_dec3, eq_eligibility_audit, universe_audit | Unscoped raw quality/presence diagnostics | Explicit quality-observation loader; retain the same observed row population, not ordinary-EQ baseline calculations. |
+| calibration.py | Unscoped full-history v1 research session population; EQ replay already explicit internally | Explicit ALL research loading preserves frozen protocol v1 behaviour; this is not a story entry or a new calibration result. Existing difference between v1 full-history research population and EQ replay on interrupted histories is not resolved by this milestone; no calibration or threshold changes authorized. |
+| gate2_layer1_trace.py | Compared explicit EQ vs implicit default ALL | ALL is now explicitly requested and labelled research; trace run succeeds. Earlier pinned diagnostic remains historical evidence. |
+| app.py, metrics.py | Independent legacy calculation paths, not callers of metrics_v2 | Not retired or changed in G2.3; consolidation remains open. |
+| Direct metric test fixtures | Omitted scope historically selected ALL | Explicit ALL for prior general-engine regression fixtures (including legacy SBIN); direct State Engine comparisons use EQ. Existing explicit EQ/ALL controls unchanged. |
+| Isolated state_engine forward-session helper | Already passes resolved scope but also supplies history/day_required keywords not supported by the root loader | Pre-existing isolated-reference incompatibility for that unexercised helper, not a scope change; no ledger implementation or availability work in G2.3. |
+
+Audit of current root and isolated direct `metrics_v2` call sites using
+AST (including positional scope) found no omitted scope outside deliberate
+G2.3 rejection tests. The standalone historical weekly_metrics_update.py
+is a legacy patch fragment, not an active canonical caller. Archived
+snapshot/review directories are not changed. The independent legacy app
+does not yet use the canonical EQ entry; this checkpoint must not be
+described as full application enforcement.
+
+State Engine before/after full event-payload comparison on an identical
+synthetic interruption fixture: candidate 6 July 2026; interrupted
+8 July 2026 (both event payloads identical, root replay rules unchanged).
+DIACABS replay through 3 December produced zero events before and after.
+The retained source-reconciled pilot DB contains one symbol, DIACABS,
+and 23 EQ bars; no other market symbol has an admitted interruption
+fixture in that DB. Existing synthetic BE injection and Weekly segment
+restart regression tests pass. No observed lifecycle change for these
+controls; real multi-symbol transitions remain unverified. G2.9 retains
+the required reviewed before/after register, including any actual
+later transition changes and effects of G2.2 on materiality.
+
+### Engine-direct decisive cases
+
+Verified the general engine directly using explicit EQ on a scratch copy
+of retained DIACABS data; the dedicated equity entry returns the identical
+payload. Ratios shown in spread / volume / Delivery quantity order.
+
+| Actual date | EQ prior normal sessions | Daily ratios | Weekly status / comparable weeks |
+|---|---:|---|---|
+| 16 Nov | 8/20, from 3 Nov | All withheld; individual Delivery 58.8283899681% | WTD, 1 prior week; ratios withheld |
+| 2 Dec | 19/20, from 3 Nov | All withheld | WTD, 3 prior weeks; ratios withheld |
+| 3 Dec | 20/20, from 3 Nov | 0.7609013755 / 0.8489062102 / 0.8950384537 | WTD, 3 prior weeks; ratios withheld |
+| 8 Nov Muhurat | Special session; ordinary ratio not computed | All withheld | Incomplete; 2 Nov missing |
+| Week ending 8 Nov | Actual incomplete resumption week | Not an ordinary baseline week | Only 9 Nov week counts by 16 Nov |
+
+Explicit ALL research negative control on 2 Dec incorrectly for ordinary
+equity reaches 3 Aug and yields 20 sessions and ratios 0.5482233503 /
+1.1958604397 / 0.7182984809. It is reachable only through explicit scope,
+not `compute_equity`. Synthetic sufficient-prior-baseline Muhurat
+control separately confirms the ordinary ratios are withheld.
+No historical knowledge-time or final publication claim is made.
+
+### Verification
+
+`python -m unittest -v test_g23_explicit_scope`: 8/8 passed.
+The same test module against the starting checkpoint fails (14 failed
+subtest/assertions, six errors including missing new entry; pre-existing
+replay-scope spy already passes). This is a scope contract change, not
+new baseline math. State Engine source SHA (git blob) unchanged:
+`ff77773fa55aa66b32b9ec58ca03433de9bea49a`.
+
+Full current root suite (41 modules) run in four partitions as before:
+
+- `python -m unittest -v test_budget_session test_calibration_v1_review test_g22_delivery_integrity test_gate_v4 test_lifecycle_replay test_metrics_v2 test_milestone_3b test_milestone_5b test_output_consistency test_review_followup_7a test_state_run_contract`
+
+- `python -m unittest -v test_calendar_2026_01_15 test_direction_reference test_g23_explicit_scope test_gate_v5 test_m2_weekly test_migration test_milestone_3c test_milestone_6 test_r12 test_review_followups`
+
+- `python -m unittest -v test_calendar_eligibility test_eq_eligibility test_gate_boundary test_index_availability test_m3_calendar test_milestone1 test_milestone_4 test_milestone_6b test_r13 test_special_index`
+
+- `python -m unittest -v test_calibration test_eq_enforcement test_gate_c test_index_followups test_metric_scope test_milestone1_gaps test_milestone_5 test_milestone_7_contracts test_ref_metadata test_state_engine`
+
+Results: 105 tests (103 passed + two optional real SBIN skips), 58/58,
+89/89, 91/91. Optional two SBIN checks separately passed using
+`VSA_DB="../g2baseline/sbin_regression_scratch.sqlite" python -m unittest -v test_metrics_v2.RealDataRegression`.
+Root 343/343 accounted for (335 baseline + eight new).
+Isolated suite: 29/29 using `PYTHONPATH=. python -m unittest discover -s isolated_story_path -p 'test_*.py' -v`.
+Diagnostic: `python gate2_layer1_trace.py --output g23_trace.json`
+completed; original source checksum unchanged, both explicit scopes
+reported, real DIACABS replay empty. DIACABS fixture hash remains
+`8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba`;
+SBIN scratch hash remains
+`12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f`.
+No live database or main branch work. G2.3 candidate ready for review;
+G2.4 availability remains next, not started.

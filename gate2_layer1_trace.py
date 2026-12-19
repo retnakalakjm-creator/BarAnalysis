@@ -45,7 +45,7 @@ def trace(symbol,day,db):
     for name,fn,args,kwargs in [
         ("metrics.py",M1.compute_layer1,(symbol,day,str(db)),{}),
         ("metrics_v2.py EQ",M2.compute_layer1,(symbol,day,str(db)),{"primary_scope":"EQ"}),
-        ("metrics_v2.py default",M2.compute_layer1,(symbol,day,str(db)),{}),
+        ("metrics_v2.py ALL research",M2.compute_layer1,(symbol,day,str(db)),{"primary_scope":"ALL"}),
         ("app.py compute",app["compute"],(symbol,day),{})]:
         raw,captured=call(fn,*args,**kwargs)
         result[name]={"output":raw,**captured}

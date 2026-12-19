@@ -23,7 +23,7 @@ class PartialWeekNames(unittest.TestCase):
 
     def test_partial_week_aggregates_are_wtd_and_the_week_names_are_blank(self):
         db, days = _db()
-        w = M.compute_layer1("T", days[-3], db=db)["weekly"]
+        w = M.compute_layer1("T", days[-3], db=db, primary_scope="ALL")["weekly"]
         self.assertTrue(w["week_partial"])
         for stem, complete_name in AGGREGATES.items():
             wtd_name = "wtd_" + complete_name[len("week_"):]
@@ -40,7 +40,7 @@ class PartialWeekNames(unittest.TestCase):
         while pd.Timestamp(days[-1]).dayofweek != 4:            # end on a Friday: the week is complete
             days = days[:-1]
         db = T.make_db(T.flat_rows(days, price=100.0, vol=1000.0, dq=990.0))
-        w = M.compute_layer1("T", days[-1], db=db)["weekly"]
+        w = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["weekly"]
         self.assertFalse(w["week_partial"])
         self.assertIsNotNone(w["week_high"])
         self.assertIsNotNone(w["week_sessions"])
@@ -50,7 +50,7 @@ class PartialWeekNames(unittest.TestCase):
 
     def test_status_flags_and_baseline_statistics_keep_their_names_when_partial(self):
         db, days = _db()
-        w = M.compute_layer1("T", days[-3], db=db)["weekly"]
+        w = M.compute_layer1("T", days[-3], db=db, primary_scope="ALL")["weekly"]
         for name in ["week_start", "week_status", "week_partial", "week_missing_sessions",
                      "week_unresolved_sessions", "week_data_complete", "week_calendar_verified",
                      "week_anchor", "week_anchor_close", "week_dly_pct_median_20", "week_ratio_basis"]:
@@ -64,7 +64,7 @@ class PartialWeekNames(unittest.TestCase):
         last = pd.Timestamp(prior[-1])
         cur = [(last + pd.Timedelta(days=3 + k)).strftime("%Y-%m-%d") for k in range(2)]
         db = T.make_db(T.flat_rows(prior + cur, price=100.0, vol=1000.0, dq=990.0))
-        w = M.compute_layer1("T", cur[-1], db=db)["weekly"]
+        w = M.compute_layer1("T", cur[-1], db=db, primary_scope="ALL")["weekly"]
         self.assertTrue(w["week_partial"])
         self.assertIsNotNone(w["week_anchor"])                  # the prior week's reference survives the rename
         self.assertIsNotNone(w["week_anchor_close"])

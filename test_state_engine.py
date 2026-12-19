@@ -298,14 +298,14 @@ class UsabilityConsistency(unittest.TestCase):
         rows += T.flat_rows(days[24:27], price=100.0, vol=1000.0, dq=990.0)
         db = T.make_db(rows)
         as_of = days[26]
-        df = M.load_bars("T", as_of, db)
+        df = M.load_bars("T", as_of, db, primary_scope="EQ")
         for d in df["date"]:
             if d == as_of:
                 continue
             row = df[df["date"] == d].iloc[0]
             if row["session_type"] != "normal":
                 continue
-            day = M.compute_layer1("T", d, db=db)["daily"]
+            day = M.compute_layer1("T", d, db=db, primary_scope="EQ")["daily"]
             self.assertEqual(bool(day["quarantined"]), not bool(row["clean"]), d)
 
 
@@ -317,16 +317,16 @@ class CalendarFixtures(unittest.TestCase):
         conflict_day = days[25]
         db = T.make_db(rows, holidays=[conflict_day])        # a manual mark on a day that has a bar
         as_of = days[26]
-        df = M.load_bars("T", as_of, db)
-        d_next = M.compute_layer1("T", as_of, db=db)["daily"]
+        df = M.load_bars("T", as_of, db, primary_scope="EQ")
+        d_next = M.compute_layer1("T", as_of, db=db, primary_scope="EQ")["daily"]
         # the day after the conflicting date must use it as its previous session
-        after = M.compute_layer1("T", days[26], db=db)
+        after = M.compute_layer1("T", days[26], db=db, primary_scope="EQ")
         self.assertEqual(after["provenance"]["holiday_table_conflicts"], [conflict_day])
         for d in df["date"]:
             row = df[df["date"] == d].iloc[0]
             if row["session_type"] != "normal":
                 continue
-            day = M.compute_layer1("T", d, db=db)["daily"]
+            day = M.compute_layer1("T", d, db=db, primary_scope="EQ")["daily"]
             self.assertEqual(bool(day["quarantined"]), not bool(row["clean"]), d)
         self.assertIsNotNone(d_next["close_to_close_pct"])
 
@@ -338,7 +338,7 @@ class CalendarFixtures(unittest.TestCase):
         rows.append(T.bar("2026-02-02", 100.0, 100.0, 101.0, 99.0, 100.5, 1000.0, 990.0))
         sources = dict(M.SPECIAL_SESSION_SOURCES, **{"2026-02-01": "inferred_from_volume"})
         with mock.patch.object(M, "SPECIAL_SESSION_SOURCES", sources):
-            r = M.compute_layer1("T", "2026-02-02", db=T.make_db(rows))["daily"]
+            r = M.compute_layer1("T", "2026-02-02", db=T.make_db(rows), primary_scope="EQ")["daily"]
         self.assertTrue(r["reference_provisional"])
 
 

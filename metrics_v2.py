@@ -21,6 +21,7 @@ Usage:
     python metrics_v2.py SBIN 2026-11-09
 """
 import json
+import logging
 import math
 import re
 import sqlite3
@@ -28,6 +29,8 @@ import sys
 
 import numpy as np
 import pandas as pd
+
+_LOG = logging.getLogger(__name__)
 
 ENGINE_VERSION = "metrics-v2"
 SCHEMA_VERSION = "1"
@@ -244,11 +247,24 @@ def _segment_start(db, symbol, day):
 
 
 def load_bars(symbol, day, db=DB, primary_scope=None):
-    """Bars the metrics see. primary_scope 'EQ': verified EQ bars only, from the current primary segment.
-    'ALL' (default for this engine's existing callers): every stored bar."""
-    scope = primary_scope or "ALL"
-    if scope not in ("EQ", "ALL"):
-        raise ValueError(scope)
+    """Load explicit EQ analysis inputs or explicit ALL research inputs; no implicit scope."""
+    if primary_scope not in ("EQ", "ALL"):
+        raise ValueError("primary_scope must be explicitly EQ or ALL")
+    if primary_scope == "ALL":
+        _LOG.info("Explicit ALL research input: symbol=%s as_of=%s", symbol, day)
+    return _load_classified_bars(symbol, day, db, primary_scope)
+
+
+def load_quality_observations(symbol, day, db=DB):
+    """Raw observation classification for eligibility diagnostics only.
+
+    Inspect even unknown/non-EQ rows so the gate can explain denial; never use
+    these rows as ordinary-equity metric input. No ratios are calculated here.
+    """
+    return _load_classified_bars(symbol, day, db, "ALL")
+
+
+def _load_classified_bars(symbol, day, db, scope):
     with sqlite3.connect(db) as c:
         c.row_factory = sqlite3.Row
         if scope == "EQ":
@@ -1226,7 +1242,13 @@ def weekly_metrics(df, holidays=frozenset()):
 
 
 # ---------- entry point ----------
+def compute_equity(symbol, day, db=DB):
+    """Canonical ordinary NSE equity entry; a scope override is not accepted."""
+    return compute_layer1(symbol, day, db=db, primary_scope="EQ")
+
+
 def compute_layer1(symbol, day, db=DB, primary_scope=None):
+    """General engine: EQ or explicit ALL research; omitted/None fails closed."""
     df = load_bars(symbol, day, db, primary_scope)
     holidays, conflicts, table_set = df.attrs["calendar"]     # resolved once, in load_bars
     table_rows = len(table_set)
@@ -1257,4 +1279,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 3:
         print("usage: python metrics_v2.py SYMBOL YYYY-MM-DD")
         sys.exit(1)
-    print(json.dumps(compute_layer1(sys.argv[1], sys.argv[2]), indent=2))
+    print(json.dumps(compute_equity(sys.argv[1], sys.argv[2]), indent=2))

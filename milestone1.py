@@ -554,7 +554,7 @@ def gate_daily(db_path, symbol, trade_date, window_sessions=20, require_series=N
            "delivery": {"allowed": False, "reasons": shared + dlo, "integrity_sessions": [],
                         "usable": None, "required_usable": None}}
     try:
-        df = M.load_bars(symbol, trade_date, db_path)
+        df = M.load_quality_observations(symbol, trade_date, db_path)
     except ValueError:
         shared.append("withheld: trade date has no stored bar")
         res["price_volume"]["reasons"] = shared + pvo

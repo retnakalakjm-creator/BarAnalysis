@@ -13,7 +13,7 @@ def _row(day, prev=100.0, o=100.0, h=101.0, l=99.0, c=100.0, vol=1000.0, dq=990.
 
 
 def _loaded(rows, day):
-    return M.load_bars("T", day, db=T.make_db(rows)).set_index("date")
+    return M.load_bars("T", day, db=T.make_db(rows), primary_scope="ALL").set_index("date")
 
 
 class VolumeValidation(unittest.TestCase):                                  # R10
@@ -77,7 +77,7 @@ class DeliveryBaselineCoverage(unittest.TestCase):                           # R
 
     def test_thin_delivery_baseline_withholds_delivery_ratios(self):
         rows, day = self._rows(covered={4, 5, 6, 7, 8})            # 5 of the 20 baseline sessions (days 4-23)
-        m = M.compute_layer1("T", day, db=T.make_db(rows))["daily"]
+        m = M.compute_layer1("T", day, db=T.make_db(rows), primary_scope="ALL")["daily"]
         self.assertEqual(m["baseline_delivery_sessions_used"], 5)
         self.assertIsNone(m["dly_qty_ratio"])
         self.assertIsNone(m["dly_pct_median_20"])
@@ -86,7 +86,7 @@ class DeliveryBaselineCoverage(unittest.TestCase):                           # R
 
     def test_full_delivery_baseline_publishes_delivery_ratios(self):
         rows, day = self._rows(covered=set(range(24)))
-        m = M.compute_layer1("T", day, db=T.make_db(rows))["daily"]
+        m = M.compute_layer1("T", day, db=T.make_db(rows), primary_scope="ALL")["daily"]
         self.assertEqual(m["baseline_delivery_sessions_used"], 20)
         self.assertIsNotNone(m["dly_qty_ratio"])
 

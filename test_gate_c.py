@@ -21,7 +21,7 @@ class A_SessionType(B.Base):
         for d in ["2026-01-29", "2026-01-30"]:
             put(self.db, "ASX", d)
         put(self.db, "ASX", "2026-02-01")                       # Budget Sunday: clean but special
-        self.assertEqual(E.load_bars("ASX", "2026-02-01", self.db).iloc[-1]["session_type"], "special")
+        self.assertEqual(E.load_bars("ASX", "2026-02-01", self.db, primary_scope="ALL").iloc[-1]["session_type"], "special")
         g = M.gate_daily(self.db, "ASX", "2026-02-01", window_sessions=2)
         self.assertFalse(g["price_volume"]["allowed"])
         self.assertTrue(any("not an ordinary session" in r for r in g["price_volume"]["reasons"]), g["price_volume"]["reasons"])
@@ -31,7 +31,7 @@ class A_SessionType(B.Base):
         for d in ["2026-01-12", "2026-01-13", "2026-01-14", "2026-01-16"]:
             put(self.db, "NNB", d)
         put(self.db, "NNB", "2026-01-15")
-        self.assertNotEqual(E.load_bars("NNB", "2026-01-15", self.db).iloc[-1]["session_type"], "normal")
+        self.assertNotEqual(E.load_bars("NNB", "2026-01-15", self.db, primary_scope="ALL").iloc[-1]["session_type"], "normal")
         g = M.gate_daily(self.db, "NNB", "2026-01-16", window_sessions=3)
         self.assertTrue(any(o.startswith("2026-01-15:") for o in g["observations"]), g["observations"])
         self.assertTrue(g["price_volume"]["allowed"], g["price_volume"]["reasons"])

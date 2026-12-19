@@ -16,7 +16,7 @@ class CalendarResolvedOnce(unittest.TestCase):
         db = T.make_db(T.flat_rows(days, price=100.0, vol=1000.0, dq=990.0))
         real = M._calendar
         with mock.patch.object(M, "_calendar", side_effect=real) as spy:
-            M.compute_layer1("T", days[-1], db=db)
+            M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")
         self.assertEqual(spy.call_count, 1)
 
 
@@ -27,7 +27,7 @@ class PriorWeekDiagnostic(unittest.TestCase):
         # The following week is the one being read; its prior week is the March week.
         days = pd.bdate_range("2026-02-23", "2026-03-13").strftime("%Y-%m-%d").tolist()
         rows = T.flat_rows(days, price=100.0, vol=1000.0, dq=990.0)
-        w = M.compute_layer1("T", "2026-03-13", db=T.make_db(rows))["weekly"]
+        w = M.compute_layer1("T", "2026-03-13", db=T.make_db(rows), primary_scope="ALL")["weekly"]
         self.assertIsNone(w["prior_week_low"])
         self.assertTrue(any("unresolved_1" in n and "missing_0" in n for n in w["notes"]), w["notes"])
 
@@ -38,7 +38,7 @@ class SpecialSessionReason(unittest.TestCase):
         days = ["2024-10-28", "2024-10-29", "2024-10-30", "2024-10-31"]
         rows = T.flat_rows(days, price=100.0, vol=1000.0, dq=990.0)
         rows.append(T.bar("2024-11-01", 100.0, 100.0, 101.0, 99.0, 100.0, 10.0, 5.0))   # Muhurat, traded
-        w = M.compute_layer1("T", "2024-11-01", db=T.make_db(rows))["weekly"]
+        w = M.compute_layer1("T", "2024-11-01", db=T.make_db(rows), primary_scope="ALL")["weekly"]
         self.assertEqual(w["week_status"], "complete")
         self.assertEqual(w["excluded_special_sessions"], ["2024-11-01"])
         self.assertIn("special_session_excluded", w["notes"])
@@ -53,7 +53,7 @@ class BaselineProvenance(unittest.TestCase):
             prior = prior[:-1]
         cur = T.trading_days("2027-01-04", 5)
         rows = T.flat_rows(prior + cur, price=100.0, vol=1000.0, dq=990.0)
-        w = M.compute_layer1("T", cur[-1], db=T.make_db(rows))["weekly"]
+        w = M.compute_layer1("T", cur[-1], db=T.make_db(rows), primary_scope="ALL")["weekly"]
         self.assertEqual(w["week_ratio_basis"], "Unavailable: calendar unverified")
         self.assertIsNotNone(w["week_baseline_start"])
         self.assertIsNotNone(w["week_baseline_full_delivery_weeks"])

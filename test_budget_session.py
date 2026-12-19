@@ -21,14 +21,14 @@ class BudgetSessionReference(unittest.TestCase):
 
     def test_reading_after_the_budget_uses_1_feb_and_is_not_provisional(self):
         self.assertEqual(M.SPECIAL_SESSION_SOURCES["2026-02-01"], "circular_ref")
-        r = M.compute_layer1("T", "2026-02-02", db=T.make_db(_budget_rows()))["daily"]
+        r = M.compute_layer1("T", "2026-02-02", db=T.make_db(_budget_rows()), primary_scope="ALL")["daily"]
         self.assertEqual(r["return_reference_session"], "2026-02-01")
         self.assertFalse(r["reference_provisional"])
 
     def test_the_same_reading_is_provisional_when_the_source_is_inferred(self):
         sources = dict(M.SPECIAL_SESSION_SOURCES, **{"2026-02-01": "inferred_from_volume"})
         with mock.patch.object(M, "SPECIAL_SESSION_SOURCES", sources):
-            r = M.compute_layer1("T", "2026-02-02", db=T.make_db(_budget_rows()))["daily"]
+            r = M.compute_layer1("T", "2026-02-02", db=T.make_db(_budget_rows()), primary_scope="ALL")["daily"]
         self.assertEqual(r["return_reference_session"], "2026-02-01")
         self.assertTrue(r["reference_provisional"])
 

@@ -33,13 +33,13 @@ class OutputContract(unittest.TestCase):
 
     def test_declared_keys_are_present_on_every_path(self):
         for name, db, day in _scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             missing = [k for k in M.DAILY_KEYS if k not in d]
             self.assertEqual(missing, [], name)
 
     def test_return_fields_come_together(self):
         for name, db, day in _scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             if d["direction"] is not None:
                 self.assertIsNotNone(d["close_to_close_pct"], name)
                 self.assertIsNotNone(d["return_reference_close"], name)
@@ -49,7 +49,7 @@ class OutputContract(unittest.TestCase):
 
     def test_direction_agrees_with_the_sign_of_close_to_close(self):
         for name, db, day in _scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             if d["direction"] is None:
                 continue
             c = d["close_to_close_pct"]
@@ -58,26 +58,26 @@ class OutputContract(unittest.TestCase):
 
     def test_clean_implies_valid_ohlc_and_valid_volume(self):
         for name, db, day in _scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             if d["quarantined"] is False and d["session_type"] == "normal":
                 self.assertTrue(d["ohlc_valid"], name)
                 self.assertTrue(d["volume_valid"], name)
 
     def test_policy_is_recorded_whenever_the_calendar_is_covered(self):
         for name, db, day in _scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             self.assertEqual(d["return_reference_policy"], M.RETURN_REFERENCE_POLICY, name)
 
     def test_excess_return_needs_both_a_return_and_a_beta(self):
         for name, db, day in _scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             if d["excess_return_pct"] is not None:
                 self.assertIsNotNone(d["close_to_close_pct"], name)
                 self.assertIsNotNone(d["beta_60"], name)
 
     def test_index_return_needs_its_reference_session(self):
         for name, db, day in _scenarios():
-            d = M.compute_layer1("T", day, db=db)["daily"]
+            d = M.compute_layer1("T", day, db=db, primary_scope="ALL")["daily"]
             if d["index_c2c_pct"] is not None:
                 self.assertIsNotNone(d["index_reference_session"], name)
 

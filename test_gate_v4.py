@@ -22,12 +22,12 @@ class BaselineSessionType(B.Base):
     def test_selected_baseline_bar_classified_non_normal_by_engine_is_withheld(self):
         dates = ["2026-03-09", "2026-03-10", "2026-03-11"]
         bars_rows(self, "BST", dates)
-        real = M.M.load_bars
+        real = M.M.load_quality_observations
         def tampered(symbol, day, db):
             df = real(symbol, day, db)
             df.loc[df["date"] == "2026-03-10", "session_type"] = "unresolved_special"
             return df
-        with mock.patch.object(M.M, "load_bars", tampered):
+        with mock.patch.object(M.M, "load_quality_observations", tampered):
             g = M.gate_daily(self.db, "BST", "2026-03-11", window_sessions=2)
         self.assertFalse(g["price_volume"]["allowed"])
         self.assertFalse(g["delivery"]["allowed"])
