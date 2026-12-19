@@ -2,6 +2,8 @@
 
 This is a research prototype, not an integrated or published Market Story. The copies of `milestone1.py` and `state_engine.py` are isolated pilot versions based on commit `168a3d9ef44bd2707d1152146504b23144f9ef64`; the latter uses the pilot rules version and blocks writing into a store with an active different version. They are not replacements for the application modules.
 
+The reader does not intentionally write to its input database. Its initial SQLite connection uses read-only mode, but its engine and metric helpers open ordinary SQLite connections. Read-only enforcement is therefore not guaranteed across the full call chain.
+
 For a Weekly gate denial the reader exposes the gate reasons, sets `comparison_status` to `WITHHELD`, and provides only descriptive candle fields as `DESCRIPTIVE_ONLY`. Prior-week return and prior-week watch level are not published. If the gate allows comparison, those fields may be shown. `knowledge_time_status` remains `UNVERIFIED`.
 
 Run from the repository root with Python, pandas and numpy installed:

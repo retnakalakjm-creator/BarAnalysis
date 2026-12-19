@@ -1,12 +1,12 @@
-"""Read-only DIACABS pilot story adapter. Research only; no publishing or DB writes."""
+"""DIACABS pilot story adapter. Research only; the reader does not intentionally write."""
 import argparse, json, sqlite3
 import metrics_v2 as E
 import milestone1 as G
 import state_engine as S
 
 def story(db, symbol, day, view='daily'):
-    # Opening the caller's database read-only here; the existing prototype engine separately
-    # opens read-only query connections for metrics, gating and replay.
+    # This connection is read-only. Engine and metric helpers open ordinary SQLite
+    # connections; the reader does not intentionally write through those helpers.
     c = sqlite3.connect('file:' + db + '?mode=ro', uri=True)
     c.row_factory = sqlite3.Row
     active = c.execute("""SELECT first_non_eq_session, observed_series FROM series_interruptions
