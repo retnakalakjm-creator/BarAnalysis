@@ -31,3 +31,13 @@ python -m unittest discover -s isolated_story_path -p 'test_*' -v
 ```
 
 Activation deliberately permits switching to an older as-of run, including a rollback; the reason is mandatory and the activation is recorded. The prototype has no freshness guard or warning. Reconstruction creates a scratch database in the target directory and links it into place only after successful ingestion; this requires same-filesystem hard-link support. Trigger protections do not defend against a privileged operator modifying schema or database files.
+
+### Additional pilot contracts
+
+The journal uses one strictly increasing UTC recording clock across the whole journal, not a clock per source. The prototype supports one canonical source file per trade date; it does not yet support combining separate benchmark and equity files. Separate journals have no established total ordering. Recording time starts when evidence is journaled and is not proof of earlier source availability.
+
+Reinstatement is permitted only immediately after a retraction and its `previous_revision` identifies that retraction. A replace or retraction requires a current non-retracted revision. The parser requires every file `DATE1` to match the supplied date; the NSE-local recording-date check applies to that validated date. A reconstruction records each selected revision's original `known_at` and source in `reconstruction_sources`, and places that recording time in its scratch `ingest_runs.imported_at`. These fields do not authorize backdating or re-journaling as if evidence had been available earlier.
+
+Scratch databases use `.baranalysis-*.db` names in the target parent directory and are hard-linked into place only after ingestion succeeds. A forced process termination can leave an orphan; there is no automatic sweeper, durability/fsync guarantee or process-kill test. Do not remove a scratch file while another reconstruction may be using it.
+
+Legacy single-run import checks the membership count, each event's content hash, and the source snapshot hash using this pilot's event-hash algorithm. An unknown or incompatible historical hash scheme fails closed; this is not a bulk legacy migration. Active-pointer insert, update and delete are guarded by SQLite triggers requiring a matching activation record, while the API records the reason and pointer change together. These controls do not protect against privileged database/schema modification and do not establish authorization of the person making a change.

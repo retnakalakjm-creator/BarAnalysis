@@ -22,6 +22,35 @@ import versioned_event_store as V
 
 
 class KnowledgeJournalTest(unittest.TestCase):
+    def test_reinstatement_transition_table_and_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp,'journal.db')
+            J.initialize(journal)
+            p1 = F.write_src(os.path.join(tmp,'one.csv'),[F.src_row('T','EQ','03-Aug-2026',100)])
+            p2 = F.write_src(os.path.join(tmp,'two.csv'),[F.src_row('T','EQ','04-Aug-2026',100)])
+            raw1, raw2 = Path(p1).read_bytes(), Path(p2).read_bytes()
+            ticks = [dt.datetime(2026,8,5,tzinfo=dt.timezone.utc)+dt.timedelta(seconds=i) for i in range(10)]
+            with patch.object(J,'_now',side_effect=ticks):
+                for date, raw, actions in [
+                    ('2026-08-03',raw1,['initial','replace','retract','reinstate','replace']),
+                    ('2026-08-04',raw2,['initial','retract','reinstate','retract','reinstate'])]:
+                    revisions = []
+                    for action in actions:
+                        rev, _ = J.append(journal,date,action,'src','reason',None if action=='retract' else raw)
+                        revisions.append(rev)
+                    with sqlite3.connect(journal) as c:
+                        for i, action in enumerate(actions):
+                            if action == 'reinstate':
+                                self.assertEqual(c.execute('SELECT previous_revision FROM journal_files WHERE revision=?',
+                                                           (revisions[i],)).fetchone()[0],revisions[i-1])
+                    with self.assertRaisesRegex(ValueError,'history'):
+                        J.append(journal,date,'reinstate','src','invalid double reinstatement',raw)
+            with tempfile.TemporaryDirectory() as other:
+                empty = os.path.join(other,'journal.db')
+                J.initialize(empty)
+                with self.assertRaisesRegex(ValueError,'history'):
+                    J.append(empty,'2026-08-03','reinstate','src','never retracted',raw1)
+
     def test_reinstate_and_nse_date_boundary(self):
         with tempfile.TemporaryDirectory() as tmp:
             journal = os.path.join(tmp, 'journal.db')
@@ -33,6 +62,8 @@ class KnowledgeJournalTest(unittest.TestCase):
             with patch.object(J, '_now', return_value=early):
                 with self.assertRaisesRegex(ValueError, 'precedes trade date'):
                     J.append(journal,'2026-08-04','initial','src','reason',raw)
+                with self.assertRaisesRegex(ValueError, 'trade date'):
+                    J.append(journal,'2026-08-03','initial','src','mislabeled',raw)
             times = [early + dt.timedelta(minutes=i) for i in (1,2,3,4)]
             with patch.object(J, '_now', side_effect=times):
                 _, initial = J.append(journal,'2026-08-04','initial','src','first',raw)
@@ -42,9 +73,15 @@ class KnowledgeJournalTest(unittest.TestCase):
                 _, restored = J.append(journal,'2026-08-04','reinstate','src','correct retraction',raw)
             for cutoff, expected in ((initial,1),(removed,0),(restored,1)):
                 db = os.path.join(tmp, cutoff.replace(':','_')+'.db')
-                J.reconstruct(journal,db,'2026-08-04',cutoff)
+                with patch.object(J.os, 'link', wraps=os.link) as linked:
+                    J.reconstruct(journal,db,'2026-08-04',cutoff)
+                self.assertEqual(os.path.dirname(linked.call_args.args[0]), os.path.dirname(os.path.abspath(db)))
                 with sqlite3.connect(db) as c:
                     self.assertEqual(c.execute('SELECT count(*) FROM bars').fetchone()[0],expected)
+                    if expected:
+                        expected_time = initial if cutoff == initial else restored
+                        self.assertEqual(c.execute('SELECT known_at FROM reconstruction_sources').fetchone()[0],expected_time)
+                        self.assertEqual(c.execute('SELECT imported_at FROM ingest_runs').fetchone()[0],expected_time)
 
     def test_failure_rolls_back_and_rebuild_does_not_expose_partial_target(self):
         with tempfile.TemporaryDirectory() as tmp:

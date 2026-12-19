@@ -142,13 +142,13 @@ def reconstruct(journal, db, effective_date, known_at):
     if os.path.exists(db):
         raise ValueError('reconstruction target must not exist')
     with sqlite3.connect(journal) as c:
-        files = c.execute("""SELECT f.revision,f.bytes,f.trade_date FROM journal_files f JOIN journal_seals s ON s.revision=f.revision
+        files = c.execute("""SELECT f.revision,f.bytes,f.trade_date,f.known_at,f.source FROM journal_files f JOIN journal_seals s ON s.revision=f.revision
             WHERE f.trade_date<=? AND f.known_at<=?
             AND f.revision=(SELECT MAX(x.revision) FROM journal_files x
                             WHERE x.trade_date=f.trade_date AND x.known_at<=?
                             AND EXISTS(SELECT 1 FROM journal_seals z WHERE z.revision=x.revision))
             AND f.action!='retract' ORDER BY f.trade_date""", (effective_date,cutoff,cutoff)).fetchall()
-        for rev, raw, trade_date in files:
+        for rev, raw, trade_date, _, _ in files:
             actual = c.execute('SELECT row_no,symbol,series,raw_values FROM journal_rows '
                                'WHERE revision=? ORDER BY row_no', (rev,)).fetchall()
             if actual != _parse_source(raw, trade_date):
@@ -160,14 +160,21 @@ def reconstruct(journal, db, effective_date, known_at):
         with sqlite3.connect(scratch) as c:
             c.executescript("""CREATE TABLE bars(symbol TEXT,date TEXT,prev_close REAL,open REAL,high REAL,
             low REAL,close REAL,volume REAL,deliv_qty REAL,deliv_pct REAL,PRIMARY KEY(symbol,date));
-            CREATE TABLE holidays(date TEXT PRIMARY KEY);""")
+            CREATE TABLE holidays(date TEXT PRIMARY KEY);
+            CREATE TABLE reconstruction_sources(run_id TEXT PRIMARY KEY, revision INTEGER NOT NULL,
+                trade_date TEXT NOT NULL, known_at TEXT NOT NULL, source TEXT NOT NULL);""")
         M.migrate_schema(scratch)
         with tempfile.TemporaryDirectory() as tmp:
-            for rev, raw, _ in files:
+            for rev, raw, trade_date, recorded_at, source in files:
                 path = os.path.join(tmp, f'{rev}.csv')
                 with open(path, 'wb') as f:
                     f.write(raw)
                 M.ingest_file(scratch, path, f'journal-{rev}', primary_scope='EQ')
+                with sqlite3.connect(scratch) as c:
+                    c.execute('UPDATE ingest_runs SET imported_at=? WHERE run_id=?',
+                              (recorded_at, f'journal-{rev}'))
+                    c.execute('INSERT INTO reconstruction_sources VALUES (?,?,?,?,?)',
+                              (f'journal-{rev}', rev, trade_date, recorded_at, source))
         # Hard-link in the same directory prevents replacing an existing target.
         os.link(scratch, db)
     finally:

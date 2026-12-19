@@ -1,5 +1,6 @@
 """Experimental version-partitioned event snapshots in a separate SQLite store."""
 import json
+import hashlib
 import sqlite3
 
 
@@ -29,6 +30,27 @@ def initialize(db):
             activation_id INTEGER PRIMARY KEY, symbol TEXT NOT NULL, previous_run INTEGER,
             new_run INTEGER NOT NULL, reason TEXT NOT NULL,
             activated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+        CREATE TRIGGER IF NOT EXISTS activations_validate BEFORE INSERT ON version_activations
+        WHEN length(trim(NEW.reason))=0 OR NOT EXISTS(
+            SELECT 1 FROM version_runs r JOIN version_seals s ON s.run_id=r.run_id
+            WHERE r.run_id=NEW.new_run AND r.symbol=NEW.symbol)
+          OR NEW.previous_run IS NOT (SELECT run_id FROM version_active WHERE symbol=NEW.symbol)
+          OR NEW.previous_run IS NEW.new_run
+        BEGIN SELECT RAISE(ABORT,'invalid activation record'); END;
+        CREATE TRIGGER IF NOT EXISTS active_audit_insert BEFORE INSERT ON version_active
+        WHEN EXISTS(SELECT 1 FROM version_active WHERE symbol=NEW.symbol)
+          OR NOT EXISTS(SELECT 1 FROM version_activations a WHERE a.symbol=NEW.symbol
+             AND a.activation_id=(SELECT max(activation_id) FROM version_activations WHERE symbol=NEW.symbol)
+             AND a.previous_run IS NULL AND a.new_run=NEW.run_id)
+        BEGIN SELECT RAISE(ABORT,'activation audit required'); END;
+        CREATE TRIGGER IF NOT EXISTS active_audit_update BEFORE UPDATE ON version_active
+        WHEN NEW.symbol != OLD.symbol OR NOT EXISTS(SELECT 1 FROM version_activations a
+             WHERE a.symbol=OLD.symbol AND a.activation_id=(SELECT max(activation_id)
+             FROM version_activations WHERE symbol=OLD.symbol)
+             AND a.previous_run=OLD.run_id AND a.new_run=NEW.run_id)
+        BEGIN SELECT RAISE(ABORT,'activation audit required'); END;
+        CREATE TRIGGER IF NOT EXISTS active_no_delete BEFORE DELETE ON version_active
+        BEGIN SELECT RAISE(ABORT,'activation audit required'); END;
         CREATE TRIGGER IF NOT EXISTS versions_no_replace BEFORE INSERT ON version_runs
         WHEN EXISTS(SELECT 1 FROM version_runs WHERE run_id=NEW.run_id OR source_key=NEW.source_key)
         BEGIN SELECT RAISE(ABORT,'event runs are append-only'); END;
@@ -91,8 +113,10 @@ def activate(db, symbol, run_id, reason):
             return False
         c.execute('INSERT INTO version_activations(symbol,previous_run,new_run,reason) VALUES (?,?,?,?)',
                   (symbol,old[0] if old else None,run_id,reason))
-        c.execute('INSERT INTO version_active(symbol,run_id) VALUES (?,?) '
-                  'ON CONFLICT(symbol) DO UPDATE SET run_id=excluded.run_id', (symbol,run_id))
+        if old:
+            c.execute('UPDATE version_active SET run_id=? WHERE symbol=?', (run_id,symbol))
+        else:
+            c.execute('INSERT INTO version_active(symbol,run_id) VALUES (?,?)', (symbol,run_id))
     return True
 
 
@@ -107,9 +131,11 @@ def import_legacy_run(target, legacy, run_seq, source_name):
     uri = 'file:' + legacy + '?mode=ro'
     with sqlite3.connect(uri, uri=True) as c:
         c.row_factory = sqlite3.Row
+        c.execute('BEGIN')
         run = c.execute('SELECT * FROM state_event_runs WHERE run_seq=?', (run_seq,)).fetchone()
         if run is None:
             raise ValueError('legacy run not found')
+        member_count = c.execute('SELECT count(*) FROM state_event_membership WHERE run_seq=?', (run_seq,)).fetchone()[0]
         rows = c.execute("""SELECT l.* FROM state_event_log l JOIN state_event_membership m
             ON m.symbol=l.symbol AND m.candidate_id=l.candidate_id AND m.event_date=l.event_date
             AND m.status=l.status AND m.rules_version=l.rules_version AND m.values_hash=l.values_hash
@@ -117,5 +143,15 @@ def import_legacy_run(target, legacy, run_seq, source_name):
     events = [dict(r) for r in rows]
     for e in events:
         e['payload'] = json.loads(e['payload'])
+        basis = json.dumps([e['candidate_id'],e['event_date'],e['status'],e['level'],e['evidence'],
+                            e['payload'],e['rules_version']], sort_keys=True, default=str)
+        if hashlib.sha256(basis.encode()).hexdigest() != e['values_hash']:
+            raise ValueError('legacy event content hash mismatch')
+    if member_count != run['n_events'] or len(events) != member_count:
+        raise ValueError('legacy membership count mismatch')
+    snapshot = hashlib.sha256((run['symbol'] + run['as_of'] + '|' +
+                               '|'.join(sorted(e['values_hash'] for e in events))).encode()).hexdigest()
+    if snapshot != run['snapshot_hash']:
+        raise ValueError('legacy snapshot hash mismatch')
     return record(target,run['symbol'],run['rules_version'],run['as_of'],events,
                   source_key=f'{source_name}:{run_seq}')
