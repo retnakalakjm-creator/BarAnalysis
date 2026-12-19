@@ -19,8 +19,12 @@ class CurrentWeekVerificationFirst(unittest.TestCase):
         w = M.compute_layer1("T", cur[-1], db=T.make_db(rows))["weekly"]
         self.assertGreaterEqual(w["prior_weeks_used"], 20)       # the baseline is sufficient
         self.assertEqual(w["week_status"], "unverified_calendar")
-        self.assertIsNotNone(w["week_high"])                     # observed values are kept
-        self.assertIsNotNone(w["week_close"])
+        self.assertIsNotNone(w["wtd_high"])                      # observed values are kept under WTD keys
+        self.assertIsNotNone(w["wtd_close"])
+        self.assertIsNone(w["week_high"])
+        self.assertIsNone(w["week_close"])
+        for key in ("wtd_volume_ratio", "wtd_dly_qty_ratio", "wtd_range_ratio"):
+            self.assertIsNone(w[key], key)
         self.assertIsNone(w["week_volume_ratio"])
         self.assertIsNone(w["week_dly_qty_ratio"])
         self.assertIsNone(w["week_range_ratio"])
