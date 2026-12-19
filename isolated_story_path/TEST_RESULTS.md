@@ -2,9 +2,10 @@
 
 Command: `python -m unittest discover -s isolated_story_path -p 'test_*' -v`
 
-Python: 3.12.16; synthetic data except the DIACABS pilot fixture.
+Python: 3.12.16; synthetic data except the retained DIACABS pilot fixture.
 
 ```text
+test_comparison_detects_changed_reference_and_short_baseline (test_diacabs_comparison.ComparisonTest.test_comparison_detects_changed_reference_and_short_baseline) ... ok
 test_concurrent_reconstructions_use_unique_same_parent_scratch (test_knowledge_journal.KnowledgeJournalTest.test_concurrent_reconstructions_use_unique_same_parent_scratch) ... ok
 test_failure_rolls_back_and_rebuild_does_not_expose_partial_target (test_knowledge_journal.KnowledgeJournalTest.test_failure_rolls_back_and_rebuild_does_not_expose_partial_target) ... ok
 test_invalid_sources_and_nonadvancing_clock_fail_closed (test_knowledge_journal.KnowledgeJournalTest.test_invalid_sources_and_nonadvancing_clock_fail_closed) ... ok
@@ -17,6 +18,11 @@ test_reinstatement_link_must_be_current_retraction_of_same_date (test_knowledge_
 test_reinstatement_transition_table_and_links (test_knowledge_journal.KnowledgeJournalTest.test_reinstatement_transition_table_and_links) ... ok
 test_simultaneous_writers_have_one_initial_winner (test_knowledge_journal.KnowledgeJournalTest.test_simultaneous_writers_have_one_initial_winner) ... ok
 test_source_to_replay_story_and_versioned_events (test_knowledge_journal.KnowledgeJournalTest.test_source_to_replay_story_and_versioned_events) ... ok
+test_eight_prior_sessions_has_contract_reason_and_no_ratio (test_story_acceptance.StoryAcceptance.test_eight_prior_sessions_has_contract_reason_and_no_ratio) ... ok
+test_gate_withholds_numeric_ratios_even_if_metrics_contain_them (test_story_acceptance.StoryAcceptance.test_gate_withholds_numeric_ratios_even_if_metrics_contain_them) ... ok
+test_real_recording_time_does_not_claim_knowledge_on_3_december (test_story_acceptance.StoryAcceptance.test_real_recording_time_does_not_claim_knowledge_on_3_december) ... ok
+test_synthetic_late_source_retraction_and_correction_mechanism (test_story_acceptance.StoryAcceptance.test_synthetic_late_source_retraction_and_correction_mechanism) ... ok
+test_synthetic_reconstructed_candidate_is_interrupted_and_story_matches (test_story_acceptance.StoryAcceptance.test_synthetic_reconstructed_candidate_is_interrupted_and_story_matches) ... ok
 test_diacabs_story_reports_weekly_gate_and_does_not_claim_point_in_time (test_story_time_demo.SnapshotExperiment.test_diacabs_story_reports_weekly_gate_and_does_not_claim_point_in_time) ... ok
 test_late_observation_and_retraction_do_not_change_earlier_snapshot (test_story_time_demo.SnapshotExperiment.test_late_observation_and_retraction_do_not_change_earlier_snapshot) ... ok
 test_weekly_gate_controls_comparison_output (test_story_time_demo.SnapshotExperiment.test_weekly_gate_controls_comparison_output) ... ok
@@ -27,9 +33,9 @@ test_legacy_history_and_new_events_coexist_until_explicit_activation (test_versi
 test_simultaneous_activations_are_serialized (test_versioned_event_store.VersionsTest.test_simultaneous_activations_are_serialized) ... ok
 
 ----------------------------------------------------------------------
-Ran 20 tests in 11.307s
+Ran 26 tests in 34.073s
 
 OK
 ```
 
-The full project suite was not rerun. These results do not establish knowledge-time or migration acceptance.
+The full project suite was not rerun. Synthetic-time tests do not establish historical source availability. The story acceptance tests do not call the versioned event store; its existing tests are also in this isolated suite.

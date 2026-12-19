@@ -846,3 +846,99 @@ def gate_weekly(db_path, symbol, week_date, require_series=None):
                            f"{it['first_non_eq_session']}")
     res["allowed"] = not reasons
     return res
+
+
+def story_layer1(db_path, symbol, trade_date):
+    """One EQ story input: deterministic metrics plus a unified availability contract."""
+    with _conn(db_path) as c:
+        interruption = c.execute("""SELECT first_non_eq_session,observed_series FROM series_interruptions
+            WHERE symbol=? AND status IN ('open','closed') AND first_non_eq_session<=?
+            AND (first_eq_after IS NULL OR first_eq_after>?) ORDER BY first_non_eq_session DESC LIMIT 1""",
+            (symbol,trade_date,trade_date)).fetchone()
+        bar = c.execute("SELECT date,series,prev_close,open,high,low,close,volume FROM bars WHERE symbol=? AND date=?",
+                        (symbol,trade_date)).fetchone()
+        prior = c.execute("SELECT date,close FROM bars WHERE symbol=? AND series='EQ' AND date<=? "
+                          "ORDER BY date DESC LIMIT 1",(symbol,trade_date)).fetchone()
+    bar = dict(bar) if bar else None
+    prior = dict(prior) if prior else None
+    interruption = dict(interruption) if interruption else None
+    status = "PAUSED" if interruption else ("AVAILABLE" if bar and bar["series"] == "EQ" else "UNAVAILABLE")
+    if status != "AVAILABLE":
+        reason = ("EQ series interruption" if status == "PAUSED" else "No verified EQ bar is available")
+        return {"metrics": None, "bar": bar, "prior": prior, "interruption": interruption,
+                "daily_gate": None, "weekly_gate": None, "delivery_observation_pct": None,
+                "availability": {"session_status": status, "baseline_n": None, "baseline_window": 20,
+                                 "baseline_reliable": False, "delivery_available": False,
+                                 "delivery_baseline_reliable": False, "week_complete": None,
+                                 "weekly_comparison_reliable": False, "weekly_candle_available": False,
+                                 "week_in_progress": None, "week_status": None, "weekly_ratio_basis": None,
+                                 "special_session": None, "close_comparison_available": False,
+                                 "close_location_available": False, "gap_and_intraday_available": False,
+                                 "prior_week_return_available": False, "prior_week_low_available": False,
+                                 "gates": [{"scope":"session","name":"eq_session","passed":False,"reason":reason}]}}
+    metrics = M.compute_layer1(symbol, trade_date, db=db_path, primary_scope="EQ")
+    d, w = metrics["daily"], metrics["weekly"]
+    daily = gate_daily(db_path, symbol, trade_date, 20, require_series="EQ")
+    weekly = gate_weekly(db_path, symbol, trade_date, require_series="EQ")
+    n = d.get("baseline_sessions_used")
+    n_valid = isinstance(n, int) and not isinstance(n, bool) and n >= 0
+    enough = n_valid and n >= 20
+    def finite(value):
+        try:
+            return value is not None and not isinstance(value, bool) and math.isfinite(value)
+        except TypeError:
+            return False
+    ratio_values = (d.get("spread_ratio"), d.get("volume_ratio"))
+    ratios_present = all(finite(v) for v in ratio_values)
+    pv_ok = bool(daily["price_volume"]["allowed"])
+    delivery_value, delivery_reason = delivery_visible(db_path, symbol, trade_date)
+    pct_valid = finite(delivery_value)
+    partial = bool(w.get("week_partial"))
+    prefix = "wtd_" if partial else "week_"
+    candle = [w.get(prefix + k) for k in ("high", "low", "close")]
+    candle_ok = (w.get("week_status") in ("complete", "week to date")
+                 and w.get("week_data_complete") is True
+                 and all(finite(v) for v in candle))
+    week_complete = (w.get("week_status") == "complete" and not partial
+                     and w.get("week_data_complete") is True)
+    def item(scope, name, passed, reason):
+        return {"scope": scope, "name": name, "passed": bool(passed), "reason": None if passed else reason}
+    def readable(reasons, fallback):
+        return "; ".join(r.removeprefix("withheld: ").replace("observed_non_eq_series:", "non-EQ ")
+                         for r in reasons) or fallback
+    count_reason = f"{n} of 20 prior sessions" if n_valid else "prior-session count unavailable"
+    gates = [
+        item("daily_baseline", "min_prior_sessions", enough, count_reason),
+        item("daily_baseline", "price_volume_gate", pv_ok,
+             readable(daily["price_volume"]["reasons"], "price and volume comparison unavailable")),
+        item("daily_baseline", "ratio_values", ratios_present, "range or volume ratio unavailable"),
+        item("daily_reference", "close_reference", finite(d.get("close_to_close_pct")),
+             "Previous-close comparison is unavailable"),
+        item("delivery", "delivery_observation", pct_valid, delivery_reason),
+        item("delivery_baseline", "delivery_gate", daily["delivery"]["allowed"],
+             readable(daily["delivery"]["reasons"], "delivery comparison unavailable")),
+        item("weekly", "weekly_gate", weekly["allowed"],
+             readable(weekly["reasons"], "weekly comparison unavailable")),
+        item("weekly_candle", "weekly_candle", candle_ok, "weekly candle incomplete or unavailable"),
+    ]
+    availability = {
+        "session_status": status,
+        "baseline_n": n if n_valid else None, "baseline_window": 20,
+        "baseline_reliable": bool(enough and pv_ok and ratios_present),
+        "delivery_available": bool(pct_valid),
+        "delivery_baseline_reliable": bool(daily["delivery"]["allowed"]),
+        "week_complete": bool(week_complete), "weekly_comparison_reliable": bool(weekly["allowed"]),
+        "weekly_candle_available": bool(candle_ok), "week_in_progress": bool(partial),
+        "week_status": w.get("week_status"),
+        "weekly_ratio_basis": w.get("week_ratio_basis") or "Weekly ratio status is unavailable.",
+        "special_session": d.get("session_type") != "normal",
+        "close_comparison_available": finite(d.get("close_to_close_pct")),
+        "close_location_available": finite(d.get("close_location_pct")),
+        "gap_and_intraday_available": finite(d.get("gap_pct")) and finite(d.get("open_to_close_pct")),
+        "prior_week_return_available": finite(w.get(prefix + "result_pct")),
+        "prior_week_low_available": finite(w.get("prior_week_low")),
+        "gates": gates,
+    }
+    return {"metrics": metrics, "availability": availability, "delivery_observation_pct": delivery_value,
+            "daily_gate": daily, "weekly_gate": weekly, "bar": bar, "prior": prior,
+            "interruption": interruption}

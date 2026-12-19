@@ -53,3 +53,7 @@ A new `append()` always uses a new recording timestamp. A reconstructed database
 Legacy import requires the caller to declare `sha256-json-v1`; unrecognized declarations and any hash mismatch are rejected. The legacy source does not itself identify its hash format, so the declaration must be justified separately; this is not automatic format discovery.
 
 Proposed future cross-source policy: for one shared knowledge cutoff T, select each source's latest eligible evidence recorded no later than T and explicitly show sources that were not yet available. A bar recorded at T1 and an index recorded later at T2 would therefore yield a bars-only view at T1.5. This policy and source readiness checks are not implemented; the current one-file-per-date journal cannot represent the two independent sources and must not be used for multi-source stories.
+
+## First-story path (isolated)
+
+`milestone1.story_layer1()` now combines the existing EQ metrics and gates into one `availability` object consumed by the pilot reader. This does not change the application's `metrics_v2.compute_layer1()` API. The first-story mechanism tests, their synthetic versus actual clock boundaries, and the decision to defer real DIACABS lifecycle validation are documented in `DIACABS_FIRST_STORY_ACCEPTANCE.md`. The versioned event store is not called by those acceptance tests. The wider milestone and production integration remain open.
