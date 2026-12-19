@@ -1,0 +1,130 @@
+"""Synthetic source-file corrections through the actual pilot importer."""
+import datetime as dt
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'repo_snapshot', 'src'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import test_milestone1 as F
+import knowledge_journal as J
+import pilot_story_reader as R
+import state_engine as S
+import test_calibration as C
+import versioned_event_store as V
+
+
+class KnowledgeJournalTest(unittest.TestCase):
+    def test_invalid_sources_and_nonadvancing_clock_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp, 'journal.db')
+            J.initialize(journal)
+            path = F.write_src(os.path.join(tmp, 'source.csv'),
+                               [F.src_row('T', 'EQ', '03-Aug-2026', 100)])
+            raw = Path(path).read_bytes()
+            instant = dt.datetime(2026, 8, 5, tzinfo=dt.timezone.utc)
+            with patch.object(J, '_now', return_value=instant):
+                J.append(journal, '2026-08-03', 'initial', 'test', 'test', raw)
+                with self.assertRaisesRegex(ValueError, 'clock'):
+                    J.append(journal, '2026-08-03', 'replace', 'test', 'test', raw)
+            with self.assertRaises(ValueError):
+                J.append(journal, '2026-08-04', 'initial', 'test', 'wrong trade date', raw)
+            duplicate = F.write_src(os.path.join(tmp, 'duplicate.csv'),
+                                    [F.src_row('T','EQ','04-Aug-2026',100)] * 2)
+            with self.assertRaisesRegex(ValueError, 'duplicated'):
+                J.append(journal, '2026-08-04', 'initial', 'test', 'duplicate', Path(duplicate).read_bytes())
+            with sqlite3.connect(journal) as c:
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_files').fetchone()[0], 1)
+
+    def test_source_to_replay_story_and_versioned_events(self):
+        days = C._days()
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp, 'journal.db')
+            J.initialize(journal)
+            ticks = [dt.datetime(2026, 9, 1, tzinfo=dt.timezone.utc) + dt.timedelta(seconds=i) for i in range(27)]
+            stamps = []
+            with patch.object(J, '_now', side_effect=ticks):
+                for i, date in enumerate(days[:25]):
+                    source_date = dt.date.fromisoformat(date).strftime('%d-%b-%Y')
+                    row = F.src_row('T', 'EQ', source_date, 91 if i == 24 else 100,
+                                    vol=3000 if i == 24 else 1000, dq='500',
+                                    dp='16.67' if i == 24 else '50', prev=100, o=100,
+                                    h=100.5 if i == 24 else 101, l=90 if i == 24 else 99)
+                    path = F.write_src(os.path.join(tmp, f'source{i}.csv'), [row])
+                    _, stamp = J.append(journal, date, 'initial', f'test:{i}', 'synthetic source', Path(path).read_bytes())
+                    stamps.append(stamp)
+                date = days[25]
+                source_date = dt.date.fromisoformat(date).strftime('%d-%b-%Y')
+                path = F.write_src(os.path.join(tmp, 'late.csv'),
+                                   [F.src_row('T', 'BE', source_date, 91, dq='-', dp='-')])
+                _, interrupted_at = J.append(journal, date, 'initial', 'test:late', 'late BE source', Path(path).read_bytes())
+                path = F.write_src(os.path.join(tmp, 'corrected.csv'),
+                                   [F.src_row('T', 'EQ', source_date, 91)])
+                _, corrected_at = J.append(journal, date, 'replace', 'test:corrected', 'corrected source', Path(path).read_bytes())
+            results = []
+            version_db = os.path.join(tmp, 'versions.db')
+            V.initialize(version_db)
+            for i, cutoff in enumerate([stamps[-1], interrupted_at, corrected_at, interrupted_at]):
+                db = os.path.join(tmp, f'path{i}.db')
+                J.reconstruct(journal, db, days[25], cutoff)
+                story = R.story(db, 'T', days[25], 'weekly')
+                _, events = S.replay(db, 'T', days[25], primary_scope='EQ')
+                run = V.record(version_db, 'T', S.RULES['version'], days[25], events, source_key=f'test:{cutoff}')
+                results.append((story['status'], [e['status'] for e in events], run))
+            self.assertNotIn(S.INTERRUPTED, results[0][1])
+            self.assertEqual(results[1][0], 'PAUSED')
+            self.assertIn(S.INTERRUPTED, results[1][1])
+            self.assertNotIn(S.INTERRUPTED, results[2][1])
+            self.assertEqual(results[1], results[3])
+            self.assertTrue(V.activate(version_db, 'T', results[1][2], 'synthetic review'))
+            self.assertEqual(V.events_for_run(version_db, results[1][2])[1]['event_date'], days[25])
+
+    def test_real_import_replay_story_and_historical_cutoffs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp, 'journal.db')
+            J.initialize(journal)
+            file1 = F.write_src(os.path.join(tmp, 'a.csv'), [F.src_row('T', 'EQ', '03-Aug-2026', 100)])
+            file2 = F.write_src(os.path.join(tmp, 'b.csv'), [F.src_row('T', 'BE', '04-Aug-2026', 100, dq='-', dp='-')])
+            file3 = F.write_src(os.path.join(tmp, 'c.csv'), [F.src_row('T', 'EQ', '04-Aug-2026', 100)])
+            ticks = [dt.datetime(2026, 8, 5, 10, i, tzinfo=dt.timezone.utc) for i in range(4)]
+            with patch.object(J, '_now', side_effect=ticks):
+                _, t1 = J.append(journal, '2026-08-03', 'initial', 'test:a', 'first observation', Path(file1).read_bytes())
+                _, t2 = J.append(journal, '2026-08-04', 'initial', 'test:b', 'late observation', Path(file2).read_bytes())
+                _, t3 = J.append(journal, '2026-08-04', 'replace', 'test:c', 'source correction', Path(file3).read_bytes())
+                _, t4 = J.append(journal, '2026-08-04', 'retract', 'test:c', 'source retracted')
+            seen = []
+            for i, cutoff in enumerate([t1, t2, t3, t4]):
+                db = os.path.join(tmp, f'rebuilt{i}.db')
+                J.reconstruct(journal, db, '2026-08-04', cutoff)
+                seen.append(R.story(db, 'T', '2026-08-04', 'weekly')['status'])
+            self.assertEqual(seen, ['UNAVAILABLE', 'PAUSED', 'DESCRIPTIVE_ONLY', 'UNAVAILABLE'])
+            with sqlite3.connect(journal) as c:
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_files').fetchone()[0], 4)
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_rows').fetchone()[0], 3)
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute('DELETE FROM journal_files')
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute('UPDATE journal_rows SET symbol=\'X\'')
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute("INSERT INTO journal_rows VALUES (1,999,'X','EQ','{}')")
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute("INSERT OR REPLACE INTO journal_seals VALUES (1)")
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute("INSERT OR REPLACE INTO journal_files SELECT * FROM journal_files WHERE revision=1")
+            # An old cutoff remains unchanged after later records have been appended.
+            db = os.path.join(tmp, 'rebuilt_again.db')
+            J.reconstruct(journal, db, '2026-08-04', t2)
+            self.assertEqual(R.story(db, 'T', '2026-08-04', 'weekly')['status'], 'PAUSED')
+            db = os.path.join(tmp, 'effective_before.db')
+            J.reconstruct(journal, db, '2026-08-03', t4)
+            with sqlite3.connect(db) as c:
+                self.assertEqual(c.execute('SELECT MAX(date) FROM bars').fetchone()[0], '2026-08-03')
+
+
+if __name__ == '__main__':
+    unittest.main()
