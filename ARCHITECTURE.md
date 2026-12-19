@@ -1166,3 +1166,55 @@ show a verified EQ history.
 Status: 189 tests pass from a clean snapshot; EQ-flow acceptance 12 of 12 evidenced steps, 2 deferred. Not closed: the 3 December ratio (19 unknown-series sessions); the
 open-interruption evidence; the weekly gate and story layer; and Market Stories. Replay results remain working-copy observations, not accepted Market Stories. The real
 database is untouched.
+
+## 37. Ledger across interruptions and full run on paused dates (18 December 2026)
+
+Two defects reproduced and fixed. First, the ledger loaded only the current EQ segment, so a pre-interruption event after resumption was reported as skipped
+("not a usable session"). The forward-session loader now reads the full primary history (`history="full"`), so earlier events keep their own forward sessions.
+A forward horizon that would cross an observed interruption is skipped and named, so no outcome is read across a gap that is not in the primary history.
+Second, the full run failed on a paused date, because the ledger loader required a bar on the as-of date. The loader now accepts `day_required=False` for the ledger,
+so the run completes on a date inside an interruption, and the interrupted state and prior evidence remain in the event log.
+
+Tests (test_ledger_interruption): pre-interruption horizons 1, 3 and 5 are kept and horizon 10, which would cross the interruption, is skipped with its reason; the full
+run on a paused date succeeds, keeps the candidate evidence and records the interruption; and a paused run on a database without the resumption gives the same events as
+the complete database. 192 tests pass from a clean snapshot. The EQ-flow acceptance passes 12 of 12 evidenced steps.
+
+Still open: gate and story-layer integration checks for weekly restart; explicit EQ selection at every entry point, since the metric engine default remains all-series
+for existing callers; the 19 DIACABS sessions with unknown series, which keep the 3 December ratio unaccepted; and the 155 open interruptions, which stay unverified. The
+real database is untouched.
+
+## 38. Explicit EQ scope at the entry points (18 December 2026)
+
+Every non-test caller of the metric loader, replay, run and the ledger builder was checked. Entry points on the EQ workflow now carry their scope explicitly:
+the calibration session list follows the replay's primary scope (previously it read all series while its replay read EQ, so the two could disagree); the state-and-ledger
+`run()` passes one scope to replay, the ledger builder and grounding; the ledger builder and grounding take the scope as a parameter. The coverage audit and the eligibility
+diagnostic read every stored row by design and say so explicitly. The legacy metric CLIs (`metrics.py`, `weekly_metrics_update.py`, the `metrics_v2` command line) are outside
+the EQ workflow and still default to all series; they should not be used for EQ analysis.
+
+Tests: a calibration session-list test with a sensitivity check. 193 tests pass from a clean snapshot; EQ-flow acceptance 12 of 12 evidenced steps, 2 deferred.
+
+Still open: gate and story-layer integration checks for weekly restart; the 19 DIACABS unknown-series sessions, which keep the 3 December ratio unaccepted; the 155 open interruptions,
+which remain unverified; Market Stories, which are out of scope. The real database is untouched.
+
+## 39. Weekly gate integration on the EQ path (18 December 2026)
+
+`gate_weekly` now exists, so weekly restart is checked at the gate, not only in the metric engine. It withholds the weekly verdict when the candle is in progress or
+its data are incomplete; when an observed interruption overlaps the week (a resumption week is a mixed-series week); when the weekly baseline is not established from
+complete post-return weeks; and when an interruption overlaps the baseline window. Each withholding carries its reason.
+
+Tests (test_gate_weekly): the resumption week is withheld; a Tuesday in progress is withheld; an early post-return week has no established baseline; a later complete week
+is allowed with a baseline that starts on or after the resumption; and an all-series sensitivity check shows that the unscoped baseline does cross the gap while the EQ
+restart does not. 198 tests pass from a clean snapshot; the EQ-flow acceptance passes 12 of 12 evidenced steps.
+
+Still open: the story layer (not built); the 19 DIACABS unknown-series sessions, which keep the 3 December ratio unaccepted; the 155 open interruptions, which remain
+unverified and out of stories. The real database is untouched.
+
+## 40. Open interruptions split by cause (18 December 2026)
+
+Of the 155 open interruption records (fresh working copy, derived from the retained evidence):
+- 68 have stored unknown-series rows after their start. Those rows could contain an EQ resumption that the EQ-only evidence cannot see. These records are unresolved, not
+  open-ended: their status depends on legacy series that are not yet established.
+- 87 have no stored rows at all after their start. They are open only because the evidence ends there. Nothing shows a resumption, and nothing shows that trading continued.
+
+Neither group is evidence of an ongoing interruption. Neither may be used in a Market Story. Resolving the 68 requires per-row series provenance for the legacy unknown-series
+rows; resolving the 87 requires later source data. The 32 closed records resume on known EQ bars and are the only interruptions with a verified end in the evidence.

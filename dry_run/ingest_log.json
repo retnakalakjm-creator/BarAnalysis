@@ -1,0 +1,821 @@
+[
+ [
+  "run-2026-08-04",
+  {
+   "inserted": 954,
+   "corroborated": 2329,
+   "enriched": 2329,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 315,
+   "invalid_delivery": 0,
+   "rows": 3283
+  }
+ ],
+ [
+  "run-2026-08-05",
+  {
+   "inserted": 960,
+   "corroborated": 2332,
+   "enriched": 2332,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 315,
+   "invalid_delivery": 0,
+   "rows": 3292
+  }
+ ],
+ [
+  "run-2026-08-06",
+  {
+   "inserted": 956,
+   "corroborated": 2331,
+   "enriched": 2331,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 317,
+   "invalid_delivery": 0,
+   "rows": 3287
+  }
+ ],
+ [
+  "run-2026-08-07",
+  {
+   "inserted": 967,
+   "corroborated": 2332,
+   "enriched": 2332,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 318,
+   "invalid_delivery": 0,
+   "rows": 3299
+  }
+ ],
+ [
+  "run-2026-08-10",
+  {
+   "inserted": 1017,
+   "corroborated": 2344,
+   "enriched": 2344,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 323,
+   "invalid_delivery": 0,
+   "rows": 3361
+  }
+ ],
+ [
+  "run-2026-08-11",
+  {
+   "inserted": 934,
+   "corroborated": 2376,
+   "enriched": 2376,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 277,
+   "invalid_delivery": 0,
+   "rows": 3310
+  }
+ ],
+ [
+  "run-2026-08-12",
+  {
+   "inserted": 933,
+   "corroborated": 2375,
+   "enriched": 2375,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 276,
+   "invalid_delivery": 0,
+   "rows": 3308
+  }
+ ],
+ [
+  "run-2026-08-13",
+  {
+   "inserted": 928,
+   "corroborated": 2379,
+   "enriched": 2379,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 276,
+   "invalid_delivery": 0,
+   "rows": 3307
+  }
+ ],
+ [
+  "run-2026-08-14",
+  {
+   "inserted": 917,
+   "corroborated": 2379,
+   "enriched": 2379,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 278,
+   "invalid_delivery": 0,
+   "rows": 3296
+  }
+ ],
+ [
+  "run-2026-08-17",
+  {
+   "inserted": 917,
+   "corroborated": 2540,
+   "enriched": 2540,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 267,
+   "invalid_delivery": 0,
+   "rows": 3457
+  }
+ ],
+ [
+  "run-2026-08-18",
+  {
+   "inserted": 886,
+   "corroborated": 2548,
+   "enriched": 2548,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 257,
+   "invalid_delivery": 0,
+   "rows": 3434
+  }
+ ],
+ [
+  "run-2026-08-19",
+  {
+   "inserted": 903,
+   "corroborated": 2545,
+   "enriched": 2545,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 254,
+   "invalid_delivery": 0,
+   "rows": 3448
+  }
+ ],
+ [
+  "run-2026-08-20",
+  {
+   "inserted": 922,
+   "corroborated": 2546,
+   "enriched": 2546,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 256,
+   "invalid_delivery": 0,
+   "rows": 3468
+  }
+ ],
+ [
+  "run-2026-08-21",
+  {
+   "inserted": 930,
+   "corroborated": 2549,
+   "enriched": 2549,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 259,
+   "invalid_delivery": 0,
+   "rows": 3479
+  }
+ ],
+ [
+  "run-2026-08-24",
+  {
+   "inserted": 951,
+   "corroborated": 2555,
+   "enriched": 2555,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 271,
+   "invalid_delivery": 0,
+   "rows": 3506
+  }
+ ],
+ [
+  "run-2026-08-25",
+  {
+   "inserted": 919,
+   "corroborated": 2552,
+   "enriched": 2552,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 258,
+   "invalid_delivery": 0,
+   "rows": 3471
+  }
+ ],
+ [
+  "run-2026-08-26",
+  {
+   "inserted": 927,
+   "corroborated": 2548,
+   "enriched": 2548,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 266,
+   "invalid_delivery": 0,
+   "rows": 3475
+  }
+ ],
+ [
+  "run-2026-08-27",
+  {
+   "inserted": 918,
+   "corroborated": 2539,
+   "enriched": 2539,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 270,
+   "invalid_delivery": 0,
+   "rows": 3457
+  }
+ ],
+ [
+  "run-2026-08-28",
+  {
+   "inserted": 914,
+   "corroborated": 2546,
+   "enriched": 2546,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 271,
+   "invalid_delivery": 0,
+   "rows": 3460
+  }
+ ],
+ [
+  "run-2026-08-31",
+  {
+   "inserted": 912,
+   "corroborated": 2563,
+   "enriched": 2563,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 269,
+   "invalid_delivery": 0,
+   "rows": 3475
+  }
+ ],
+ [
+  "run-2026-09-01",
+  {
+   "inserted": 933,
+   "corroborated": 2562,
+   "enriched": 2562,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 261,
+   "invalid_delivery": 0,
+   "rows": 3495
+  }
+ ],
+ [
+  "run-2026-09-02",
+  {
+   "inserted": 920,
+   "corroborated": 2562,
+   "enriched": 2562,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 262,
+   "invalid_delivery": 0,
+   "rows": 3482
+  }
+ ],
+ [
+  "run-2026-09-03",
+  {
+   "inserted": 942,
+   "corroborated": 2548,
+   "enriched": 2548,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 278,
+   "invalid_delivery": 0,
+   "rows": 3490
+  }
+ ],
+ [
+  "run-2026-09-04",
+  {
+   "inserted": 957,
+   "corroborated": 2549,
+   "enriched": 2549,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 279,
+   "invalid_delivery": 0,
+   "rows": 3506
+  }
+ ],
+ [
+  "run-2026-09-07",
+  {
+   "inserted": 952,
+   "corroborated": 2568,
+   "enriched": 2568,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 275,
+   "invalid_delivery": 0,
+   "rows": 3520
+  }
+ ],
+ [
+  "run-2026-09-08",
+  {
+   "inserted": 943,
+   "corroborated": 2566,
+   "enriched": 2566,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 266,
+   "invalid_delivery": 0,
+   "rows": 3509
+  }
+ ],
+ [
+  "run-2026-09-09",
+  {
+   "inserted": 951,
+   "corroborated": 2560,
+   "enriched": 2560,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 270,
+   "invalid_delivery": 0,
+   "rows": 3511
+  }
+ ],
+ [
+  "run-2026-09-10",
+  {
+   "inserted": 946,
+   "corroborated": 2554,
+   "enriched": 2554,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 272,
+   "invalid_delivery": 0,
+   "rows": 3500
+  }
+ ],
+ [
+  "run-2026-09-11",
+  {
+   "inserted": 932,
+   "corroborated": 2553,
+   "enriched": 2553,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 297,
+   "invalid_delivery": 0,
+   "rows": 3485
+  }
+ ],
+ [
+  "run-2026-09-15",
+  {
+   "inserted": 951,
+   "corroborated": 2568,
+   "enriched": 2568,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 277,
+   "invalid_delivery": 0,
+   "rows": 3519
+  }
+ ],
+ [
+  "run-2026-09-16",
+  {
+   "inserted": 915,
+   "corroborated": 2566,
+   "enriched": 2566,
+   "enrichment_withheld": 0,
+   "conflicts": 6,
+   "placeholders": 263,
+   "invalid_delivery": 0,
+   "rows": 3482
+  }
+ ],
+ [
+  "run-2026-09-17",
+  {
+   "inserted": 918,
+   "corroborated": 2565,
+   "enriched": 2565,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 266,
+   "invalid_delivery": 0,
+   "rows": 3483
+  }
+ ],
+ [
+  "run-2026-09-18",
+  {
+   "inserted": 945,
+   "corroborated": 2563,
+   "enriched": 2563,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 275,
+   "invalid_delivery": 0,
+   "rows": 3508
+  }
+ ],
+ [
+  "run-2026-09-21",
+  {
+   "inserted": 963,
+   "corroborated": 2581,
+   "enriched": 2581,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 277,
+   "invalid_delivery": 0,
+   "rows": 3544
+  }
+ ],
+ [
+  "run-2026-09-22",
+  {
+   "inserted": 933,
+   "corroborated": 2578,
+   "enriched": 2578,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 259,
+   "invalid_delivery": 0,
+   "rows": 3511
+  }
+ ],
+ [
+  "run-2026-09-23",
+  {
+   "inserted": 933,
+   "corroborated": 2584,
+   "enriched": 2584,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 260,
+   "invalid_delivery": 0,
+   "rows": 3517
+  }
+ ],
+ [
+  "run-2026-09-24",
+  {
+   "inserted": 912,
+   "corroborated": 2580,
+   "enriched": 2580,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 263,
+   "invalid_delivery": 0,
+   "rows": 3492
+  }
+ ],
+ [
+  "run-2026-09-25",
+  {
+   "inserted": 931,
+   "corroborated": 2576,
+   "enriched": 2576,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 266,
+   "invalid_delivery": 0,
+   "rows": 3507
+  }
+ ],
+ [
+  "run-2026-09-28",
+  {
+   "inserted": 934,
+   "corroborated": 2592,
+   "enriched": 2592,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 268,
+   "invalid_delivery": 0,
+   "rows": 3526
+  }
+ ],
+ [
+  "run-2026-09-29",
+  {
+   "inserted": 935,
+   "corroborated": 2587,
+   "enriched": 2587,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 258,
+   "invalid_delivery": 0,
+   "rows": 3522
+  }
+ ],
+ [
+  "run-2026-09-30",
+  {
+   "inserted": 943,
+   "corroborated": 2586,
+   "enriched": 2586,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 261,
+   "invalid_delivery": 0,
+   "rows": 3529
+  }
+ ],
+ [
+  "run-2026-10-01",
+  {
+   "inserted": 872,
+   "corroborated": 2662,
+   "enriched": 2662,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 272,
+   "invalid_delivery": 0,
+   "rows": 3534
+  }
+ ],
+ [
+  "run-2026-10-05",
+  {
+   "inserted": 846,
+   "corroborated": 2678,
+   "enriched": 2678,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 272,
+   "invalid_delivery": 0,
+   "rows": 3524
+  }
+ ],
+ [
+  "run-2026-10-06",
+  {
+   "inserted": 851,
+   "corroborated": 2679,
+   "enriched": 2679,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 263,
+   "invalid_delivery": 0,
+   "rows": 3530
+  }
+ ],
+ [
+  "run-2026-10-07",
+  {
+   "inserted": 854,
+   "corroborated": 2678,
+   "enriched": 2678,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 263,
+   "invalid_delivery": 0,
+   "rows": 3532
+  }
+ ],
+ [
+  "run-2026-10-08",
+  {
+   "inserted": 870,
+   "corroborated": 2681,
+   "enriched": 2681,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 266,
+   "invalid_delivery": 0,
+   "rows": 3551
+  }
+ ],
+ [
+  "run-2026-10-09",
+  {
+   "inserted": 837,
+   "corroborated": 2675,
+   "enriched": 2675,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 263,
+   "invalid_delivery": 0,
+   "rows": 3512
+  }
+ ],
+ [
+  "run-2026-10-12",
+  {
+   "inserted": 829,
+   "corroborated": 2696,
+   "enriched": 2696,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 266,
+   "invalid_delivery": 0,
+   "rows": 3525
+  }
+ ],
+ [
+  "run-2026-10-13",
+  {
+   "inserted": 827,
+   "corroborated": 2691,
+   "enriched": 2691,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 253,
+   "invalid_delivery": 0,
+   "rows": 3518
+  }
+ ],
+ [
+  "run-2026-10-14",
+  {
+   "inserted": 832,
+   "corroborated": 2689,
+   "enriched": 2689,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 255,
+   "invalid_delivery": 0,
+   "rows": 3521
+  }
+ ],
+ [
+  "run-2026-10-15",
+  {
+   "inserted": 824,
+   "corroborated": 2687,
+   "enriched": 2687,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 259,
+   "invalid_delivery": 0,
+   "rows": 3511
+  }
+ ],
+ [
+  "run-2026-10-16",
+  {
+   "inserted": 820,
+   "corroborated": 2691,
+   "enriched": 2691,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 258,
+   "invalid_delivery": 0,
+   "rows": 3511
+  }
+ ],
+ [
+  "run-2026-10-19",
+  {
+   "inserted": 819,
+   "corroborated": 2698,
+   "enriched": 2698,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 263,
+   "invalid_delivery": 0,
+   "rows": 3517
+  }
+ ],
+ [
+  "run-2026-10-21",
+  {
+   "inserted": 842,
+   "corroborated": 2694,
+   "enriched": 2694,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 252,
+   "invalid_delivery": 0,
+   "rows": 3536
+  }
+ ],
+ [
+  "run-2026-10-22",
+  {
+   "inserted": 808,
+   "corroborated": 2694,
+   "enriched": 2694,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 251,
+   "invalid_delivery": 0,
+   "rows": 3502
+  }
+ ],
+ [
+  "run-2026-10-23",
+  {
+   "inserted": 836,
+   "corroborated": 2706,
+   "enriched": 2706,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 252,
+   "invalid_delivery": 0,
+   "rows": 3542
+  }
+ ],
+ [
+  "run-2026-10-26",
+  {
+   "inserted": 817,
+   "corroborated": 2709,
+   "enriched": 2709,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 263,
+   "invalid_delivery": 0,
+   "rows": 3526
+  }
+ ],
+ [
+  "run-2026-10-27",
+  {
+   "inserted": 818,
+   "corroborated": 2712,
+   "enriched": 2712,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 246,
+   "invalid_delivery": 0,
+   "rows": 3530
+  }
+ ],
+ [
+  "run-2026-10-28",
+  {
+   "inserted": 801,
+   "corroborated": 2711,
+   "enriched": 2711,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 243,
+   "invalid_delivery": 0,
+   "rows": 3512
+  }
+ ],
+ [
+  "run-2026-10-29",
+  {
+   "inserted": 823,
+   "corroborated": 2712,
+   "enriched": 2712,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 247,
+   "invalid_delivery": 0,
+   "rows": 3535
+  }
+ ],
+ [
+  "run-2026-10-30",
+  {
+   "inserted": 800,
+   "corroborated": 2703,
+   "enriched": 2703,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 249,
+   "invalid_delivery": 0,
+   "rows": 3503
+  }
+ ],
+ [
+  "run-2026-11-02",
+  {
+   "inserted": 839,
+   "corroborated": 2714,
+   "enriched": 2714,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 258,
+   "invalid_delivery": 0,
+   "rows": 3553
+  }
+ ],
+ [
+  "run-2026-11-03",
+  {
+   "inserted": 804,
+   "corroborated": 2744,
+   "enriched": 2744,
+   "enrichment_withheld": 0,
+   "conflicts": 0,
+   "placeholders": 226,
+   "invalid_delivery": 0,
+   "rows": 3548
+  }
+ ]
+]

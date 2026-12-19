@@ -1,0 +1,144 @@
+{
+ "legacy_rows": 626913,
+ "legacy_rows_missing_after": 0,
+ "legacy_non_null_values_changed": 0,
+ "rows_now": 684516,
+ "rows_added": 57603,
+ "series_null_now": 462121,
+ "series_by_value": [
+  [
+   null,
+   462121
+  ],
+  [
+   "EQ",
+   168316
+  ],
+  [
+   "SM",
+   23545
+  ],
+  [
+   "BE",
+   15236
+  ],
+  [
+   "ST",
+   5881
+  ],
+  [
+   "GS",
+   3372
+  ],
+  [
+   "GB",
+   2691
+  ],
+  [
+   "BZ",
+   1956
+  ],
+  [
+   "IV",
+   815
+  ],
+  [
+   "RR",
+   384
+  ],
+  [
+   "E1",
+   123
+  ],
+  [
+   "SZ",
+   39
+  ]
+ ],
+ "enrichment_rows": 329584,
+ "enrichment_withheld": 0,
+ "transitions_by_status": [
+  [
+   "exact",
+   660
+  ],
+  [
+   "uncertain",
+   38
+  ]
+ ],
+ "transitions_total": 698,
+ "diacabs_transitions": [
+  [
+   "DIACABS",
+   "EQ",
+   "BE",
+   "2026-08-03",
+   "2026-08-04",
+   "exact",
+   "consecutive_known_observations"
+  ],
+  [
+   "DIACABS",
+   "BE",
+   "EQ",
+   "2026-11-02",
+   "2026-11-03",
+   "exact",
+   "consecutive_known_observations"
+  ]
+ ],
+ "diacabs_BE_rows_4aug_2nov": 62,
+ "diacabs_BE_placeholder_missing": 62,
+ "diacabs_3aug_series": [
+  "EQ"
+ ],
+ "diacabs_3nov_series": [
+  "EQ"
+ ],
+ "diacabs_gate_2026_08_10": [
+  false,
+  "withheld: series unknown for a session in window"
+ ],
+ "diacabs_gate_2026_11_20": [
+  false,
+  "withheld: series unknown for a session in window"
+ ],
+ "diacabs_delivery_11sep": [
+  null,
+  "Delivery data is unavailable for this session pending reconciliation."
+ ],
+ "diacabs_price_11sep": {
+  "open": 356.8,
+  "high": 369.05,
+  "low": 341.0,
+  "close": 369.05,
+  "volume": 1300799.0,
+  "under_review": false,
+  "descriptive_only": false,
+  "series": "BE"
+ },
+ "sep11_symbols": 3485,
+ "sep11_delivery_shown": 0,
+ "iifl_16sep_price_visible": {
+  "open": 583.55,
+  "high": 592.65,
+  "low": 567.4,
+  "close": 585.7,
+  "volume": 1242412.0,
+  "under_review": true,
+  "descriptive_only": false,
+  "series": "EQ"
+ },
+ "conflicts_total": 6,
+ "state_events_v3_rows": [
+  2,
+  2
+ ],
+ "outcome_ledger_v2_rows": [
+  8,
+  8
+ ],
+ "state_tables_identical": true,
+ "integrity": "ok"
+}
