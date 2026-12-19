@@ -91,7 +91,7 @@ class VersionsAndEvidence(unittest.TestCase):
                 {"symbol": "T", "split": "train", "label": "FAILED", "fwd_close_pct": -5.0},
                 {"symbol": "T", "split": "validation", "label": "CONFIRMED", "fwd_close_pct": 5.0},
                 {"symbol": "T", "split": "validation", "label": "FAILED", "fwd_close_pct": -5.0}]
-        self.assertNotEqual(C.evidence_status(rows, "CONFIRMED"), "validated")
+        self.assertNotEqual(C.evidence_status(rows, "CONFIRMED"), C.EVENT_CONDITIONED_VALIDATED)
 
     def test_validated_requires_every_protocol_condition(self):
         rows = []
@@ -101,7 +101,7 @@ class VersionsAndEvidence(unittest.TestCase):
             rows.append({"symbol": sym, "split": "train", "label": "FAILED", "fwd_close_pct": -3.0})
             rows.append({"symbol": sym, "split": "validation", "label": "CONFIRMED", "fwd_close_pct": 3.0})
             rows.append({"symbol": sym, "split": "validation", "label": "FAILED", "fwd_close_pct": -3.0})
-        self.assertEqual(C.evidence_status(rows, "CONFIRMED"), "validated")
+        self.assertEqual(C.evidence_status(rows, "CONFIRMED"), C.EVENT_CONDITIONED_VALIDATED)
 
 
 if __name__ == "__main__":
