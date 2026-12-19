@@ -1,6 +1,6 @@
 # Gate 2 — Layer 1 consolidation diagnostic
 
-**19 December 2026 — diagnostic complete; G2.2 focused implementation verified on the review branch; Gate 2 remains open.**
+**19 December 2026 — diagnostic complete; G2.2 accepted by the owner on the review branch; Gate 2 remains open.**
 
 Gate 1 remains accepted for the isolated path. This diagnostic is pinned to
 `c1738ba2e5c0d30d00e6b4c0199f09422ac6ce6b`, not a finding about a deployed process.
@@ -139,7 +139,8 @@ the canonical correctness fixes and availability-contract acceptance pass.
 | Task | Scope | Status |
 |---|---|---|
 | G2.1 — Trace all three calculation paths and record discrepancies | Diagnostic | Complete |
-| G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Focused checks pass; full Gate 2 review pending |
+| G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Accepted; full Gate 2 review pending |
+| Pre-G2.3 — Repair and establish current test baseline | Test fixtures/expectations only; no engine changes | Passed: 335 root cases + 29 isolated |
 | G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Pending; prerequisite |
 | G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Pending; prerequisite |
 | G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Pending |
@@ -169,6 +170,13 @@ under the accepted tolerance is not verified Delivery evidence. Correct
 | Integrity mismatch within required prior window | Affected rolling Delivery comparison withheld; separately valid measured observation stays available |
 | Delivery-only integrity problem | Independently valid price and volume unchanged |
 | Source percentage differs from recomputed percentage | Preserve both separately as internal audit evidence, including mismatch reason; neither conflicting value is publication-ready and the narrative must not publish either |
+| Ordinary Delivery coverage | 16/20 allows an otherwise eligible rolling calculation; 15/20 withholds |
+| Percentage tolerance | Accept the existing rounded difference at 0.05 percentage points; withhold above it |
+| Invalid or missing measured Delivery pair | No verified measured Delivery or dependent comparisons |
+| Integrity mismatch in a required prior comparable week | Withhold affected Weekly comparisons; valid measured aggregate remains available |
+| Integrity mismatch in the measured week | Withhold affected aggregate and comparisons; do not make a partial total appear complete |
+| Active Delivery quarantine or open relevant conflict | Withhold affected evidence and rolling comparisons; valid price and volume remain available |
+| Integrity mismatch inside the 250-session Delivery percentile window | Withhold Delivery percentile and its dependent delivery_extreme materiality trigger; preserve independently valid prior-20 Delivery and price/volume measures |
 
 Apply the existing Gate 1 coverage and integrity rules; do not invent new
 thresholds. This applies to **Daily and Weekly** calculations. A mismatch
@@ -337,7 +345,7 @@ discovered by the full suite.
 | Measured Delivery discrepancy | v2 flags mismatch but retains ratio | Withhold affected Delivery; preserve price/volume and audit-only raw values | Gate 1 integrity contract |
 | 16 Nov individual Delivery | metrics.py suppresses; app and v2 expose it | Show valid 58.83%; rolling Delivery withheld | Gate 1 independent observation contract |
 
-State Engine impact is deliberate only when justified by corrected evidence: G2.2/G2.3 can change materiality and lifecycle outcomes; retain before/after event identities, statuses, dates and reasons for affected replay cases, and require explicit review of each changed transition in G2.9. Existing valid candidate/confirm/invalidate sequences must remain protected by tests; unexplained changes block acceptance.
+State Engine impact is deliberate only when justified by corrected evidence: G2.2/G2.3 can change materiality and lifecycle outcomes; retain before/after event identities, statuses, dates and reasons for affected replay cases, and require explicit review of each changed transition in G2.9. Existing valid candidate/confirm/invalidate sequences must remain protected by tests; unexplained changes block acceptance. State-engine consumption of corrected Delivery evidence and the percentile is verified by two G2.2 controls. Full-suite verification and the reviewed before/after transition register in G2.9 establish that no unintended transition drift is observed in the tested cases; a passing suite alone cannot prove absence of drift throughout the market.
 
 These are the governing targets from the accepted EQ/Gate 1 policy and
 chosen v2 semantics, not permission to change unrelated formulas. Any
@@ -398,8 +406,8 @@ The DIACABS pilot SHA-256 remains
   test_reference_provisional_marks_a_day_after_the_inferred_budget_session
   (the source now treats the Budget session as circular-confirmed).
   Do not weaken the real EQ policy to make those fixtures pass. Correct
-  test fixture/expectation incompatibilities under G2.9 with recorded
-  evidence; the full suite has not been run and is not accepted.
+  test fixture/expectation incompatibilities before G2.3, as recorded in
+  the baseline checkpoint below; the historical run above did not cover the full suite.
 - Explicit EQ synthetic replay: candidate and confirmation dates/statuses
   are unchanged on the price/volume-driven control after an injected
   Delivery mismatch. Another direct test confirms that an older mismatch
@@ -409,9 +417,7 @@ The DIACABS pilot SHA-256 remains
   (including expiry); no blanket lifecycle parity claim. Review affected
   event changes before Gate 2 acceptance.
 
-G2.2 is a focused checked candidate only. Gate 2 remains OPEN; G2.3 is next,
-not started. The remaining project-suite incompatibilities block final
-Gate 2 acceptance, not review of this isolated fix.
+G2.2 is accepted by the owner as a focused canonical fix. Gate 2 remains OPEN. G2.3 has not started; its prerequisite is the repaired project test baseline. No G2.9 acceptance is implied.
 
 Gate 3 stays deferred: replay through the last retained DIACABS date,
 3 December, using root state_engine and EQ scope returned zero events.
@@ -422,3 +428,85 @@ historical knowledge-time claim is added here.
 No main branch or real database modification. RAG, cross-source schema,
 versioned event store, external hash chains, migration and whole-market
 coverage remain out of scope.
+
+## Pre-G2.3 test-baseline checkpoint — 19 December 2026
+
+Owner decision: fix pre-existing test incompatibilities now; do not weaken
+G2.9 by excluding known failing cases. G2.2 was accepted; G2.3 has not
+started. The full current suite is 40 root test modules plus five modules
+in isolated_story_path. Historical review/snapshot directories are
+archived copies, not additional current suites.
+
+### Reproduction and classification
+
+Pinned review-branch starting commit:
+`3cfaf558ddfd4cb19832bb49e9db336ed1e50ad1`.
+Ran `python -m unittest discover -s . -p 'test_*.py' -v` in a clean
+current-root layout. Result: 335 tests, 247 passed, 19 failures, 67 errors,
+2 optional real-data skips. A control using the pre-G2.2 metric blob
+(`84e00f215e97c7f5073ea6d9aa7e6aa8d1951356`) and excluding the new
+12-case G2.2 module ran 323 tests, with exactly the same 86 named
+failures/errors and two skips. Thus the previously reported 26 were
+only a subset of pre-existing failures; none of those named failures
+was introduced by G2.2. After initial fixture repairs, full discovery
+ran 335 cases with only two errors and two skips. Both remaining
+errors were old test double signatures missing primary_scope; the
+five review-followup tests passed after that repair.
+
+| Test-only repair | Purpose; original contract retained |
+|---|---|
+| test_metrics_v2, test_g22_delivery_integrity, test_milestone_5 | Synthetic ordinary-equity fixtures carry explicit EQ; legacy schema remains an explicit fixture option; G2.2 fixtures no longer add the same column twice; forward inserts name columns |
+| test_state_engine | Explicitly inject inferred Budget-session classification rather than changing the now circular-confirmed production calendar |
+| test_milestone1, test_milestone1_gaps, test_gate_boundary | Explicit ALL research ingestion for historical all-series regression tests; supply a real prior session for the Delivery-only conflict ratio test |
+| test_gate_c | Explicit BE research override must pass; the same BE fixture must fail the default EQ gate |
+| test_gate_v4 | A quantity change with unchanged percentage creates both quantity and mismatch-status conflicts; no suppression of the original assertion |
+| test_milestone_3b | Unverified calendar observations use WTD fields; assert completed-week fields and both sets of ratio fields remain unavailable |
+| test_calibration | Assert the existing event-conditioned validation label, including the negative small-sample test |
+| test_review_followups | Test doubles forward primary_scope to real Layer 1; keep original material-session expiry and broken-level assertions |
+
+No production code, rule version, ingestion policy, source data or
+persisted state was changed in this prerequisite.
+
+### Final suite evidence
+
+To rerun the complete 40-module root suite in four independent processes,
+partition the sorted root test modules by index modulo four. These are
+the exact final commands:
+
+- `python -m unittest -v test_budget_session test_calibration_v1_review test_g22_delivery_integrity test_gate_v5 test_m2_weekly test_migration test_milestone_3c test_milestone_6 test_r12 test_review_followups`
+
+- `python -m unittest -v test_calendar_2026_01_15 test_direction_reference test_gate_boundary test_index_availability test_m3_calendar test_milestone1 test_milestone_4 test_milestone_6b test_r13 test_special_index`
+
+- `python -m unittest -v test_calendar_eligibility test_eq_eligibility test_gate_c test_index_followups test_metric_scope test_milestone1_gaps test_milestone_5 test_milestone_7_contracts test_ref_metadata test_state_engine`
+
+- `python -m unittest -v test_calibration test_eq_enforcement test_gate_v4 test_lifecycle_replay test_metrics_v2 test_milestone_3b test_milestone_5b test_output_consistency test_review_followup_7a test_state_run_contract`
+
+| Suite | Result |
+|---|---|
+| Root partition 0 | 60/60 |
+| Root partition 1 | 57/57 |
+| Root partition 2 | 118/118 |
+| Root partition 3 | 98 passed, 2 optional real-data checks skipped |
+| Optional SBIN real-data tests | 2/2 on a separate copy of the retained legacy database |
+| Isolated story suite | 29/29 |
+
+All 335 root cases accounted for; no cases dropped. One test was renamed
+to reflect the explicit BE research override. Total 335/335 root cases,
+including the two optional checks run separately, plus 29/29 isolated
+cases. The isolated suite command was
+`PYTHONPATH=. python -m unittest discover -s isolated_story_path -p 'test_*.py' -v`.
+The optional command was
+`VSA_DB="$PWD/sbin_regression_scratch.sqlite" python -m unittest -v test_metrics_v2.RealDataRegression`.
+The SBIN checks are legacy regression witnesses, not newly source-reconciled
+EQ admissions; the copied database and retained original have the same
+SHA-256 after the optional test run:
+`12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f`.
+The DIACABS pilot remains byte-identical to its admitted research fixture
+(hash recorded in G2.2). All real checks used retained research/scratch
+copies, not a live database.
+
+The pre-G2.3 prerequisite passes. The G2.9 full-suite requirement remains
+unqualified and must be rerun after consolidation, with the reviewed
+state-engine transition register. G2.3 is the next task; no EQ scope
+implementation, adapter retirement, versioned store, migration, RAG or
+Gate 2 acceptance is included in this checkpoint.
