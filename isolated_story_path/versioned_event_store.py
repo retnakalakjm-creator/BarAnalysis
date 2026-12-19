@@ -30,8 +30,13 @@ def initialize(db):
             activation_id INTEGER PRIMARY KEY, symbol TEXT NOT NULL, previous_run INTEGER,
             new_run INTEGER NOT NULL, reason TEXT NOT NULL,
             activated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
-        CREATE TRIGGER IF NOT EXISTS activations_validate BEFORE INSERT ON version_activations
-        WHEN length(trim(NEW.reason))=0 OR NOT EXISTS(
+        DROP TRIGGER IF EXISTS activations_validate;
+        CREATE TRIGGER activations_validate BEFORE INSERT ON version_activations
+        WHEN length(trim(NEW.reason,
+             char(9)||char(10)||char(11)||char(12)||char(13)||char(28)||char(29)||char(30)||char(31)||
+             char(32)||char(133)||char(160)||char(5760)||char(8192)||char(8193)||char(8194)||
+             char(8195)||char(8196)||char(8197)||char(8198)||char(8199)||char(8200)||char(8201)||
+             char(8202)||char(8232)||char(8233)||char(8239)||char(8287)||char(12288)))=0 OR NOT EXISTS(
             SELECT 1 FROM version_runs r JOIN version_seals s ON s.run_id=r.run_id
             WHERE r.run_id=NEW.new_run AND r.symbol=NEW.symbol)
           OR NEW.previous_run IS NOT (SELECT run_id FROM version_active WHERE symbol=NEW.symbol)
@@ -126,8 +131,10 @@ def events_for_run(db, run_id):
                                                      'ORDER BY position', (run_id,))]
 
 
-def import_legacy_run(target, legacy, run_seq, source_name):
+def import_legacy_run(target, legacy, run_seq, source_name, *, hash_format):
     """Copy one legacy run and its exact membership; does not activate it."""
+    if hash_format != 'sha256-json-v1':
+        raise ValueError('unknown legacy hash format')
     uri = 'file:' + legacy + '?mode=ro'
     with sqlite3.connect(uri, uri=True) as c:
         c.row_factory = sqlite3.Row
@@ -154,4 +161,4 @@ def import_legacy_run(target, legacy, run_seq, source_name):
     if snapshot != run['snapshot_hash']:
         raise ValueError('legacy snapshot hash mismatch')
     return record(target,run['symbol'],run['rules_version'],run['as_of'],events,
-                  source_key=f'{source_name}:{run_seq}')
+                  source_key=f'{source_name}:{run_seq}:{hash_format}')

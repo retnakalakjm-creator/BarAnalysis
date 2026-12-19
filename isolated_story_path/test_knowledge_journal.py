@@ -22,6 +22,88 @@ import versioned_event_store as V
 
 
 class KnowledgeJournalTest(unittest.TestCase):
+    def test_new_recording_does_not_backdate_reconstructed_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp,'j.db')
+            J.initialize(journal)
+            raw = Path(F.write_src(os.path.join(tmp,'a.csv'),[F.src_row('T','EQ','03-Aug-2026',100)])).read_bytes()
+            times = [dt.datetime(2026,8,5,tzinfo=dt.timezone.utc)+dt.timedelta(seconds=i) for i in range(2)]
+            with patch.object(J,'_now',side_effect=times):
+                _, t1 = J.append(journal,'2026-08-03','initial','src','first',raw)
+                before = os.path.join(tmp,'before.db')
+                J.reconstruct(journal,before,'2026-08-03',t1)
+                _, t2 = J.append(journal,'2026-08-03','replace','src','new recording',raw)
+            after = os.path.join(tmp,'after.db')
+            J.reconstruct(journal,after,'2026-08-03',t2)
+            with sqlite3.connect(before) as c:
+                self.assertEqual(c.execute('SELECT known_at FROM reconstruction_sources').fetchone()[0],t1)
+            with sqlite3.connect(after) as c:
+                self.assertEqual(c.execute('SELECT known_at FROM reconstruction_sources').fetchone()[0],t2)
+            self.assertLess(t1,t2)
+
+    def test_reinstatement_link_must_be_current_retraction_of_same_date(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp,'j.db')
+            J.initialize(db)
+            one = Path(F.write_src(os.path.join(tmp,'a.csv'),[F.src_row('T','EQ','03-Aug-2026',100)])).read_bytes()
+            two = Path(F.write_src(os.path.join(tmp,'b.csv'),[F.src_row('T','EQ','04-Aug-2026',100)])).read_bytes()
+            times = [dt.datetime(2026,8,5,tzinfo=dt.timezone.utc)+dt.timedelta(seconds=i) for i in range(7)]
+            with patch.object(J,'_now',side_effect=times):
+                J.append(db,'2026-08-03','initial','src','reason',one)
+                r1,_ = J.append(db,'2026-08-03','retract','src','reason')
+                J.append(db,'2026-08-03','reinstate','src','reason',one,linked_retraction_id=r1)
+                r2,_ = J.append(db,'2026-08-03','retract','src','reason')
+                J.append(db,'2026-08-04','initial','src','reason',two)
+                other,_ = J.append(db,'2026-08-04','retract','src','reason')
+                for stale in (r1, other, 999999):
+                    with self.assertRaisesRegex(ValueError,'current retraction'):
+                        J.append(db,'2026-08-03','reinstate','src','reason',one,linked_retraction_id=stale)
+                restored,_ = J.append(db,'2026-08-03','reinstate','src','reason',one,linked_retraction_id=r2)
+            with sqlite3.connect(db) as c:
+                self.assertEqual(c.execute('SELECT previous_revision FROM journal_files WHERE revision=?',
+                                           (restored,)).fetchone()[0],r2)
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute("INSERT INTO journal_files(trade_date,action,known_at,source,reason,previous_revision) "
+                              "VALUES ('2026-08-03','reinstate','9999','src','reason',?)", (r1,))
+
+    def test_mixed_date_file_rejected_before_any_journal_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = os.path.join(tmp,'j.db')
+            J.initialize(db)
+            rows = [F.src_row(f'S{i}','EQ','03-Aug-2026',100) for i in range(2000)]
+            rows[-1] = F.src_row('LAST','EQ','04-Aug-2026',100)
+            raw = Path(F.write_src(os.path.join(tmp,'mixed.csv'),rows)).read_bytes()
+            with self.assertRaisesRegex(ValueError,'trade date'):
+                J.append(db,'2026-08-03','initial','src','reason',raw)
+            with sqlite3.connect(db) as c:
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_files').fetchone()[0],0)
+                self.assertEqual(c.execute('SELECT count(*) FROM journal_rows').fetchone()[0],0)
+
+    def test_concurrent_reconstructions_use_unique_same_parent_scratch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = os.path.join(tmp,'j.db')
+            J.initialize(journal)
+            raw = Path(F.write_src(os.path.join(tmp,'a.csv'),[F.src_row('T','EQ','03-Aug-2026',100)])).read_bytes()
+            _, stamp = J.append(journal,'2026-08-03','initial','src','reason',raw)
+            barrier = threading.Barrier(2)
+            real_link = os.link
+            links = []
+            def link(source, target):
+                links.append((source,target))
+                barrier.wait(timeout=10)
+                self.assertFalse(os.path.exists(target))
+                real_link(source,target)
+            def build(i):
+                target = os.path.join(tmp,f'out{i}.db')
+                J.reconstruct(journal,target,'2026-08-03',stamp)
+                return target
+            with patch.object(J.os,'link',side_effect=link):
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    targets = list(pool.map(build,[1,2]))
+            self.assertEqual(len({src for src,_ in links}),2)
+            self.assertTrue(all(os.path.dirname(src)==tmp for src,_ in links))
+            self.assertTrue(all(os.path.exists(t) for t in targets))
+
     def test_reinstatement_transition_table_and_links(self):
         with tempfile.TemporaryDirectory() as tmp:
             journal = os.path.join(tmp,'journal.db')

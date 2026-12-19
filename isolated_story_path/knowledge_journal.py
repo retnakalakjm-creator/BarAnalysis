@@ -38,6 +38,16 @@ def initialize(path):
             PRIMARY KEY(revision,row_no), FOREIGN KEY(revision) REFERENCES journal_files(revision));
         CREATE TABLE IF NOT EXISTS journal_seals(revision INTEGER PRIMARY KEY,
             FOREIGN KEY(revision) REFERENCES journal_files(revision));
+        CREATE TRIGGER IF NOT EXISTS journal_validate_transition BEFORE INSERT ON journal_files
+        WHEN NEW.previous_revision IS NOT (SELECT revision FROM journal_files
+             WHERE trade_date=NEW.trade_date ORDER BY revision DESC LIMIT 1)
+          OR NOT (
+             (NEW.action='initial' AND NEW.previous_revision IS NULL) OR
+             (NEW.action IN ('replace','retract') AND
+              (SELECT action FROM journal_files WHERE revision=NEW.previous_revision) IN ('initial','replace','reinstate')) OR
+             (NEW.action='reinstate' AND
+              (SELECT action FROM journal_files WHERE revision=NEW.previous_revision)='retract'))
+        BEGIN SELECT RAISE(ABORT,'invalid journal transition'); END;
         CREATE TRIGGER IF NOT EXISTS journal_rows_sealed BEFORE INSERT ON journal_rows
         WHEN EXISTS(SELECT 1 FROM journal_seals WHERE revision=NEW.revision)
         BEGIN SELECT RAISE(ABORT,'journal revision is sealed'); END;
@@ -90,13 +100,17 @@ def _parse_source(data, trade_date):
     return rows
 
 
-def append(path, trade_date, action, source, reason, data=None):
+def append(path, trade_date, action, source, reason, data=None, linked_retraction_id=None):
     """Record the time of this operation, not the purported historical source time."""
     trade = dt.date.fromisoformat(trade_date)
     if action not in ('initial', 'replace', 'retract', 'reinstate') or not source.strip() or not reason.strip():
         raise ValueError('action, source and reason are required')
     if (action == 'retract') != (data is None):
         raise ValueError('source bytes required except for retract')
+    if linked_retraction_id is not None and action != 'reinstate':
+        raise ValueError('retraction link applies only to reinstatement')
+    if data is not None:
+        data = bytes(data)  # Freeze caller-owned buffers before validating or storing.
     rows = _parse_source(data, trade_date)
     with sqlite3.connect(path, isolation_level=None) as c:
         c.execute('PRAGMA foreign_keys=ON')
@@ -108,6 +122,8 @@ def append(path, trade_date, action, source, reason, data=None):
                  (action == 'reinstate' and prev and prev[1] == 'retract'))
         if not valid:
             raise ValueError('action does not match source history')
+        if action == 'reinstate' and linked_retraction_id is not None and linked_retraction_id != prev[0]:
+            raise ValueError('retraction link must identify the current retraction for this trade date')
         now = _now()
         stamp = _stamp(now)
         nse_date = now.astimezone(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
