@@ -126,37 +126,105 @@ Raw compute results and prompt facts still come from a separate rule implementat
 App daily_summary_text and previous_sessions_text also calculate metrics;
 weekly_facts/week_table independently aggregate data.
 
-## Recommendation (not implemented)
+## Gate 2 consolidation plan (not implemented)
 
 This is a correctness consolidation, not a mechanical wrapper transfer.
-Use metrics_v2 as the canonical deterministic core because replay already
+Use `metrics_v2.py` as the canonical deterministic core because replay already
 uses it, its EQ segment handling is correct on the pilot, and its calendar
-and per-session baseline policies are stricter. It is not yet a sufficient
-standalone publication contract. Bring the existing Gate 1 availability
-and integrity rules into that core rather than accepting raw flag-only
-Delivery mismatch outputs. The existing daily/weekly gates must continue
-to deny comparisons outside eligible windows, including WTD when Gate 1
-denies Weekly comparisons. Explicitly select EQ for ordinary equity.
+and per-session baseline policies are stricter. **Canonical adoption is
+blocked until the two correctness fixes below pass their regression checks.**
 
-1. Freeze the intentional differences: interruption boundaries, immediately
-   previous trading-session reference including Muhurat, measured special
-   suppression, incomplete-data week handling, prior-week comparability,
-   per-session Weekly volume/Delivery normalization, Delivery coverage and
-   independent integrity withholding. Preserve independently valid individual
-   Delivery on short Daily baselines.
-2. Replace legacy metric functions in the app (including historical summaries)
-   with adapters to the canonical module. Retain presentation and compatible
-   keys, not duplicated calculations. Retire metrics.py calculations or make
-   it a compatibility adapter. Check all callers before removal.
-3. Adopt one canonical availability contract, and ensure report/story code
-   uses only approved metrics. No new journal/store/migration infrastructure.
-4. Fresh source-reconciled scratch DB; compare Daily/Weekly Gate 1 and new
-   application story evidence/results, including 16 Nov and 2/3 Dec,
-   and assert a changed bar changes the applicable result. Regress all
-   intentional behaviour changes above and run full relevant tests.
-   Raw dictionaries of the old engines have different schemas; the A == B
-   requirement is for equivalent canonical story payloads, not their
-   legacy field names or a nondeterministic LLM response.
+### Ordered implementation tasks
+
+| Task | Scope | Status |
+|---|---|---|
+| G2.1 — Trace all three calculation paths and record discrepancies | Diagnostic | Complete |
+| G2.2 — Fix Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Pending; prerequisite |
+| G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point | Focused canonical fix | Pending; prerequisite |
+| G2.4 — Move existing eligibility and availability contract into the canonical Layer 1 | Consolidation | Pending |
+| G2.5 — Retire app.py compute() calculation body; retain a thin adapter if needed | Small | Pending |
+| G2.6 — Retire duplicated calculations in app.py metric/report-fact helpers | Medium; independent helper comparisons | Pending |
+| G2.7 — Retire metrics.py calculations or convert to a compatibility adapter; audit callers including replay | Consolidation | Pending |
+| G2.8 — Compare Gate 1 and Gate 2 story payloads on a fresh source-reconciled working copy | Acceptance | Pending |
+| G2.9 — Run negative controls, regression suite and record intentional behaviour changes | Acceptance | Pending |
+
+Tasks G2.2 and G2.3 must pass before any existing calculation path is
+retired or redirected to the canonical engine. No production activation
+or real database migration is implied by this plan.
+
+### G2.2 — Delivery integrity must be enforced inside the metric engine
+
+A source Delivery percentage that disagrees with quantity-derived percentage
+under the accepted tolerance is not verified Delivery evidence. Correct
+`metrics_v2.py` itself, not just a reader or presentation wrapper.
+Preserve both source values for diagnosis; withhold the affected individual
+Delivery observation and dependent rolling comparisons when the measured
+session or applicable prior window has an unresolved integrity mismatch.
+Preserve independently valid price and volume outputs. Apply the existing
+Gate 1 coverage and integrity rules; do not invent a new threshold.
+
+Required checks: the synthetic 3 December source percentage of 80%
+(implied 56.7234%) must no longer produce a usable Delivery comparison.
+A mismatched prior observation must also withhold the affected rolling
+Delivery output; price and volume must be unchanged. Retest a valid
+individual Delivery observation on 16 November with insufficient rolling history,
+and a normal valid measured pair on 3 December.
+
+### G2.3 — Explicit scope is an enforced contract, not a caller convention
+
+Ordinary NSE equity analysis must use one canonical entry point that
+enforces EQ scope. Prefer requiring an explicit scope in the underlying
+general-purpose metric engine: omitted/None scope fails closed rather
+than falling back to ALL. Any intentional ALL-series research path must
+explicitly request ALL and must not be reachable through the ordinary
+equity reader. Audit the loaders and call chain (including replay,
+application adapters and historical summaries) for implicit ALL defaults
+before retiring duplicate calculations.
+
+Required checks: the ordinary equity entry point withholds the 2 December
+ratios (19 comparable prior sessions) and allows the supported 3 December
+ratios (20 comparable prior sessions). The 16 November count is eight.
+An omitted/None scope cannot silently produce the premature ALL-series
+result. An explicitly requested ALL research control may remain for
+diagnostics, but is not accepted ordinary-equity output.
+
+### G2.4–G2.7 — One implementation, separate application tasks
+
+Freeze the intentional differences: interruption boundaries, immediately
+previous trading-session reference including Muhurat, measured special
+suppression, incomplete-data week handling, prior-week comparability,
+per-session Weekly volume/Delivery normalization, Delivery coverage and
+independent integrity withholding. Preserve independently valid individual
+Delivery on short Daily baselines. The existing Weekly gate continues
+to govern publication, including WTD comparisons that it denies.
+
+Retiring `app.compute()` is a narrow adapter change (G2.5). Retiring the
+report-fact helpers is separate work (G2.6), not assumed complete because
+compute() delegates. Preserve presentation and compatible keys where
+needed, and eliminate duplicate calculations in:
+
+| Helper | Required focused comparison |
+|---|---|
+| `weekly_facts()` (and `week_table()` aggregation it uses) | Completed, shortened, incomplete and interrupted weeks; WTD withholding; approved Weekly normalization and Delivery |
+| `daily_summary_text()` | Daily direction, gap, retention, special-session treatment, available and withheld Daily ratios and individual Delivery |
+| `previous_sessions_text()` | Prior-session selection and each historical metric/availability result at that session's cutoff |
+
+Each helper needs its own before/after comparison against canonical facts.
+Record intentional behaviour changes rather than forcing parity with a
+known defective calculation. Retire `metrics.py` calculations or make
+it a compatibility adapter only after auditing callers. Do not introduce
+a fourth metric implementation.
+
+### G2.8–G2.9 — Acceptance
+
+On a fresh source-reconciled scratch DB, compare Daily and Weekly Gate 1
+and consolidated application story evidence/results, including 16 November
+and 2/3 December. Assert that a changed bar changes the applicable result.
+Run the relevant regression suite, including checks for the two canonical
+fixes and each helper listed above; record the actual results and intentional
+behaviour changes. Raw dictionaries of the old engines have different
+schemas; A == B applies to equivalent canonical story payloads, not
+legacy field names or nondeterministic LLM responses.
 
 Gate 3 stays deferred: replay through the last retained DIACABS date,
 3 December, using root state_engine and EQ scope returned zero events.
