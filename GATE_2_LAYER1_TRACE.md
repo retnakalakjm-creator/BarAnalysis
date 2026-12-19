@@ -1039,3 +1039,140 @@ opening gap/intraday move (1.0%, 0.990099%, respectively), explicit
 exclusion of week starting 2 Nov, and direct canonical Weekly context
 parity; all six passed again. No implementation changed after the
 full suite. Focused command: `python -m unittest -v test_g26_helpers`.
+
+
+## G2.7 — Legacy metrics retirement (19 December 2026)
+
+Review base: `f77cb672db8e003ba7e935d3152b4915803c88db`.
+Only this retirement and its focused verification are in scope; no
+G2.8 HTTP parity, G2.9 final acceptance, rule or production release.
+The earlier three-path diagnostic is historical pre-consolidation
+evidence pinned to `c1738ba2e5c0d30d00e6b4c0199f09422ac6ce6b`.
+Its script is labelled historical and refuses current CLI execution.
+The original diagnostic was NOT rerun. Targeted old-function calls
+below compare the G2.6 legacy module on copies with the unchanged
+G2.6 canonical engine; these are not a replacement three-engine trace.
+
+### Preconditions and callers
+
+The recursive Git tree at the review base was inspected. All locally
+retained active Python blobs matched that tree byte-for-byte; the five
+other non-snapshot Python files (two historical isolated review tests,
+two DIACABS V2 reader/verification files, and check_limits.py) were
+checked directly at that commit for imports/calls. repo_snapshot/src
+is an archived prior review snapshot, not a live root import path;
+its historical formulas/tests are retained, not edited or counted as
+new application paths. No claim about privately held external scripts.
+
+| G2.6 helper | Current callers in maintained code | Resolution |
+|---|---|---|
+| weekly_facts(symbol, day) | app.week_status, app.previous_weeks_text; test_g26_helpers.test_weekly_facts_and_table_share_canonical_week | all pass symbol and cutoff |
+| week_table(symbol, day) | same G2.6 test | symbol and cutoff |
+| daily_summary_text(symbol, day) | test_g26_helpers.test_historical_summaries_use_own_cutoffs_and_never_future_bar | symbol and cutoff |
+| previous_sessions_text(symbol, day) | same historical summary test | symbol and cutoff |
+| all four | application report consumers | use app.compute canonical projection, no direct DataFrame calls |
+
+No current pre-existing fixture was rewritten during G2.7. G2.6's
+previous_sessions_text selects the last three normal dates in the
+current EQ segment and calls _publication_at separately at each
+date through _historical_daily_lines. No state_engine replay, event
+mutation, duplicate lifecycle rules or independently calculated ratios.
+
+DIACABS 3 Dec availability weekly gate reason verbatim:
+"week in progress (week to date), not a complete weekly candle;
+weekly baseline not established (insufficient complete post-return
+weeks)". Canonical week_ratio_basis: "Unavailable: fewer than 20 prior
+comparable weeks"; prior_weeks_used=3. Four withheld application
+fields are wk_gap_pct, wk_recent_high_20w, wk_recent_low_20w,
+wk_effort_result. The existing positive complete synthetic 4 Dec
+control restores all four, including nonzero gap and effort/result.
+No real-data positive claim: the retained accepted EQ pilot is
+DIACABS-only; SBIN scratch has no series column and must not be
+reclassified by assumption. Real 20-week publication verification
+requires independently admitted EQ history; not an implementation
+placeholder or a reason to expand this milestone.
+
+| metrics.py caller/export | Disposition |
+|---|---|
+| gate2_layer1_trace.py import and M1.compute_layer1 | historical diagnostic only; reproduce at pinned original commit, not current branch |
+| metrics.py CLI and compute_layer1(symbol,day,db) | kept as canonical EQ forwarder, full canonical nested payload (additive provenance and WTD names) |
+| load_bars(symbol,day,db) | kept as canonical loader with explicit EQ; old frame schema is superseded |
+| daily_metrics(df), weekly_metrics(df,holidays) | no maintained external callers; explicit symbol/day/db replacement forwards canonical result section, refuses arbitrary unverified frames |
+| _none, _ratio, _direction, _week_start | private, no external callers; direct aliases to canonical helpers, including canonical JSON-safe numeric semantics |
+| _prior_normal | private retired selector; explicit error; canonical clean baseline selection lives in metrics_v2, no equivalent independent selector |
+| compare_with_app and old CLI --compare | retired independent-engine diagnostic; function explicitly rejects; CLI uses canonical metric display and optional --db; pinned trace retains old comparison |
+| weekly_metrics_update.py | discovered obsolete executable paste-in patch with duplicate Weekly and entry formulas; no active callers; converted to re-export of adapter functions, historical source preserved in Git |
+| state_engine.py and isolated_story_path/state_engine.py | import metrics_v2 directly, unchanged |
+| application, calibration, tests, prior pilot/isolated readers | no active imports of legacy metrics.py except the historical trace; no direct legacy arithmetic or disagreement tests in the G2.6 baseline |
+
+Existing public compute signature remains. The helper API change is
+intentional, because an arbitrary legacy preprocessed frame cannot
+prove EQ scope, interruption metadata or calendar/Delivery eligibility.
+External consumers of those old methods must supply symbol and cutoff.
+The adapter emits deterministic engine evidence, not a publication
+approval: WTD fields remain explicitly named and all story/report
+callers continue to use the canonical availability gate. No new
+rule, threshold, arithmetic, formula or fallback is in the adapter.
+
+### Before/after findings (G2.9 register supplement)
+
+| Register / evidence | Old legacy metrics.py | Canonical forwarder |
+|---|---|---|
+| 1 and 10: real 16 Nov | 9 prior; single DQ percentage suppressed | 8 prior; ratios None; raw computed 58.8283899681% (publication uses verified source 58.83%) |
+| 2: real 2 Dec | 20 prior; spread .5482233503, vol 1.1958604397, DQ .7182984809; median 53.37249, z-score -4.156803; rolling high 398.5, low 316.5 and breakout flags False | 19 prior; ALL rolling-dependent fields including structural flags and z-score None; positive 3 Dec retains .7609013755/.8489062102/.8950384537 |
+| 3: real 8 Nov | derived return +.188857%, gap +.903818%, location 44.5833%, prior count 5 | measured special session; derived values None; descriptive observation retained |
+| 4: real 9 Nov | previous-normal anchor 370.65; return +.2697963%, gap +1.9020639% | immediate trading reference 371.35 (8 Nov), return +.0807863%, gap +1.7099771%; previous-normal context remains separate |
+| 5: real 8 Nov / 3 Dec | incomplete resumption week called complete; high 398.5, prior weeks subsequently 4 | incomplete_data, high withheld; 3 prior comparable weeks on 3 Dec |
+| 6: WTD, controlled 3 Dec | week_volume_ratio 1.0, week_dly_qty_ratio 1.0 in completed-week keys | week_* ratios None; raw wtd_volume_ratio 1.0 clearly separate, wtd_dly_qty_ratio None (11 Sep integrity quarantine); publication gate rejects WTD comparison |
+| 7: complete synthetic 4 Dec | week_volume_ratio and week_dly_qty_ratio 1.0526316 (week totals) | normalized volume 1.0, range 1.0; DQ None because 11 Sep falls in baseline |
+| 8: controlled 15/20 DQ | ratio 1.0, median 50% | both None; price-volume ratio 1.0 unaffected |
+| 9: controlled measured mismatch and BE row | legacy could use mismatched DQ or non-EQ observations | canonical DQ percent/ratio/zscore withheld; BE insertion has no effect on EQ result, volume unaffected by Delivery defect |
+
+Fresh detail beyond the earlier trace: legacy 2 Dec's structural flags
+and z-score appeared as valid values on an ineligible old window;
+now explicitly unavailable, as tested. The synthetic Weekly Delivery
+ratio difference is independently explained by the existing date-based
+11 Sep quarantine, not a new calculation change. The old private
+selector ignored clean flags; it is retired, not retained alongside
+canonical selection. Primitive helper spot checks for finite values,
+zero denominator, direction and Monday grouping matched; aliases
+inherit canonical type normalization (including Python int/bool and
+NaN handling) instead of the legacy float coercion. All original
+Daily/Weekly fields on the five real inspected dates exist in the
+canonical payload; WTD descriptive values have distinct canonical keys.
+No silent replacement with new formulas.
+
+### Regression evidence and test disposition
+
+No existing test identity removed, moved, weakened, or skipped anew.
+No direct legacy arithmetic/disagreement test in the active G2.6
+suite to convert; its existing metrics_v2 arithmetic tests retained.
+Historical snapshot tests and G2.1 diagnostic record remain preserved.
+Six new tests in test_g27_metrics_forwarder (exact canonical
+delegation, real baseline boundaries and structural withholding,
+special/reference/week status, delivery/non-EQ isolation, complete
+and WTD controls/coverage, AST and explicit retired API checks).
+Canonical metrics_v2.py, state_engine.py, app.py, milestone1.py
+and all existing test files byte-identical to review base.
+
+Re-executed the G2.6 regression baseline (not final G2.9 acceptance):
+370 root test identities (365 baseline + five new initially),
+groups 109/111 (two optional SBIN skips), 63/63, 95/95, 101/101;
+the two SBIN tests separately passed against the retained scratch
+DB, and 29/29 isolated tests passed. No baseline root or isolated
+test identity missing. A sixth additional focused test added after
+the grouped run passed along with all five others in a final
+`python -m unittest -v test_g27_metrics_forwarder` run. Thus
+400/400 distinct tests accounted for (398 analytical/existing
+project regressions + 2 credential configuration tests).
+CLI smoke on separate DIACABS copy: 20 prior, volume
+0.8489062101977684. Source hashes unchanged:
+DIACABS 8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba;
+SBIN 12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f.
+
+G2.9 register remains open: Calibration v1 research population not
+EQ-comparable, isolated forward-session helper unsupported keyword
+signature, real multi-symbol lifecycle unverified. Neither research
+protocol nor isolated helper was touched. Gate 3 deferred. No
+production story, main branch, real DB or external AI call.
+G2.7 awaits review; G2.8 and G2.9 explicitly not started.

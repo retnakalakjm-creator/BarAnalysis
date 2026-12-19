@@ -1,3 +1,10 @@
+"""Historical G2.1 diagnostic, pre-consolidation only.
+
+The evidence is pinned to c1738ba2e5c0d30d00e6b4c0199f09422ac6ce6b.
+This script is preserved here for archival review, not current execution.
+Run the original script from that commit to reproduce the disagreements.
+See GATE_2_LAYER1_TRACE.md; current metrics.py is a canonical forwarder.
+"""
 import argparse, ast, hashlib, json, math, shutil, sqlite3, sys, tempfile
 from pathlib import Path
 import numpy as np
@@ -88,4 +95,5 @@ def main():
     result["source_sha256_after"]=digest(src)
     assert result["source_sha256_before"] == result["source_sha256_after"]
     args.output.write_text(json.dumps(clean(result),indent=2,allow_nan=False,default=str))
-if __name__=="__main__": main()
+if __name__=="__main__":
+    raise SystemExit("Historical diagnostic only; use the pinned G2.1 commit.")
