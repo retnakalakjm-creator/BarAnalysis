@@ -1,10 +1,10 @@
 # Gate 2 — Layer 1 consolidation diagnostic
 
-**19 December 2026 — diagnostic complete; Gate 2 implementation not started.**
+**19 December 2026 — diagnostic complete; G2.2 focused implementation verified on the review branch; Gate 2 remains open.**
 
 Gate 1 remains accepted for the isolated path. This diagnostic is pinned to
 `c1738ba2e5c0d30d00e6b4c0199f09422ac6ce6b`, not a finding about a deployed process.
-No calculation, report, ingestion or persistence implementation has changed.
+The diagnostic above remains pinned to its pre-consolidation source blobs. Subsequent G2.2 changes are recorded below; no app, ingestion, persistence or database change is authorized.
 
 ## Method and reproduction
 
@@ -126,7 +126,7 @@ Raw compute results and prompt facts still come from a separate rule implementat
 App daily_summary_text and previous_sessions_text also calculate metrics;
 weekly_facts/week_table independently aggregate data.
 
-## Gate 2 consolidation plan (not implemented)
+## Gate 2 consolidation plan (G2.2 focused candidate implemented)
 
 This is a correctness consolidation, not a mechanical wrapper transfer.
 Use `metrics_v2.py` as the canonical deterministic core because replay already
@@ -139,7 +139,7 @@ the canonical correctness fixes and availability-contract acceptance pass.
 | Task | Scope | Status |
 |---|---|---|
 | G2.1 — Trace all three calculation paths and record discrepancies | Diagnostic | Complete |
-| G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Pending; prerequisite |
+| G2.2 — Fix Daily and Weekly Delivery discrepancy handling inside metrics_v2.py | Focused canonical fix | Focused checks pass; full Gate 2 review pending |
 | G2.3 — Enforce EQ scope at the canonical ordinary-equity entry point for Daily and Weekly | Focused canonical fix | Pending; prerequisite |
 | G2.4 — Move existing eligibility and availability contract into canonical Layer 1 and prove parity | Consolidation | Pending; prerequisite |
 | G2.5 — Replace app.py compute() calculation body with a forwarder | Small | Pending |
@@ -299,13 +299,13 @@ Use this same list for G2.3, G2.4, G2.8 and final G2.9 acceptance, on
 the retained real DIACABS inputs (with existing labelled synthetic
 controls where a real data case cannot detect a leak).
 
-| Case | Canonical outcome | Evidence to compare |
-|---|---|---|
-| 16 Nov 2026 | 8/20; no Daily ratios; valid individual Delivery 58.83% | Exact availability, Daily and Weekly story evidence |
-| 2 Dec 2026 | 19/20; no Daily ratios across interruption | Negative boundary control; deliberate ALL research result differs |
-| 3 Dec 2026 | 20/20; supported Daily ratios available, Weekly comparisons still withheld | Positive arithmetic control; exact availability and Daily/Weekly story payloads |
-| 8 Nov 2026 Muhurat | Measured special session; ordinary Daily ratios withheld | Daily special classification and withheld ratios, including synthetic sufficient-baseline control |
-| Week ending 8 Nov 2026 | Incomplete resumption week, excluded from comparable Weekly baseline | Weekly status/eligibility and withholding; verify its exclusion from subsequent baseline counts |
+| Case | Evidence type | Canonical outcome | Evidence to compare |
+|---|---|---|---|
+| 16 Nov 2026 | DIACABS real | 8/20; no Daily ratios; valid individual Delivery 58.83% | Exact availability, Daily and Weekly story evidence |
+| 2 Dec 2026 | DIACABS real | 19/20; no Daily ratios across interruption | Negative boundary control; deliberate ALL research result differs |
+| 3 Dec 2026 | DIACABS real | 20/20; supported Daily ratios available, Weekly comparisons still withheld | Positive arithmetic control; exact availability and Daily/Weekly story payloads |
+| 8 Nov 2026 Muhurat | DIACABS real; additional synthetic full-baseline control | Measured special session; ordinary Daily ratios withheld | Daily special classification and withheld ratios, including synthetic sufficient-baseline control |
+| Week ending 8 Nov 2026 | DIACABS real; 3–6 and 8 Nov EQ rows present, 2 Nov absent during interruption | Incomplete resumption week, excluded from comparable Weekly baseline | Weekly status/eligibility and withholding; verify its exclusion from subsequent baseline counts |
 
 Compare Gate 1 (A) and consolidated application story path (B) on a fresh
 source-reconciled scratch copy for all five cases. Compare canonical
@@ -337,6 +337,8 @@ discovered by the full suite.
 | Measured Delivery discrepancy | v2 flags mismatch but retains ratio | Withhold affected Delivery; preserve price/volume and audit-only raw values | Gate 1 integrity contract |
 | 16 Nov individual Delivery | metrics.py suppresses; app and v2 expose it | Show valid 58.83%; rolling Delivery withheld | Gate 1 independent observation contract |
 
+State Engine impact is deliberate only when justified by corrected evidence: G2.2/G2.3 can change materiality and lifecycle outcomes; retain before/after event identities, statuses, dates and reasons for affected replay cases, and require explicit review of each changed transition in G2.9. Existing valid candidate/confirm/invalidate sequences must remain protected by tests; unexplained changes block acceptance.
+
 These are the governing targets from the accepted EQ/Gate 1 policy and
 chosen v2 semantics, not permission to change unrelated formulas. Any
 new behaviour not covered by the agreed policy must be resolved before
@@ -358,6 +360,58 @@ Report actual commands, counts, failures and environment limitations.
 A focused-suite pass alone does not close Gate 2, nor does a skipped or
 unexecutable full suite. A failure is not a reason to silently weaken
 expectations or extend scope. No production release is authorized here.
+
+## G2.2 implementation checkpoint — 19 December 2026
+
+The root `metrics_v2.py` now validates the Delivery pair before using it
+in any Daily/Weekly calculation. The existing 0.05 percentage-point
+tolerance uses Gate 1's six-decimal difference rounding. Invalid/missing
+pairs are unavailable, not zero. Mismatches, active Delivery quarantine
+and open relevant conflicts withhold the affected observation/comparisons
+independently of price and volume. The 20-session baseline and 250-session
+rank cannot use a mismatched observation inside their respective required
+windows. Weekly measured aggregates are withheld on an applicable
+integrity mismatch; prior-week mismatch blocks the comparison but not
+the independently valid measured aggregate. Audit-only dictionaries retain
+source and recomputed values; approved percentage fields and ratios are
+null when withheld. No claim is made that arbitrary consumers of a raw
+internal dictionary are safe; G2.4–G2.6 must enforce publication boundaries.
+Legacy research schemas without the optional status/authority tables
+use numeric-pair validation; migrated schemas with a status require ok.
+No G2.3 scope change, new schema, wrapper fix or state-rule change.
+
+Evidence: `python -m unittest -v test_g22_delivery_integrity` — 12/12 pass,
+including the five direct Delivery conditions, 15/16 coverage, precision
+boundary, Daily and Weekly mismatch, quarantine/conflict, 250-session
+materiality and a real DIACABS working-copy correction. The first nine
+test functions were run before the patch: 11 failing assertions/subtests
+across 9 functions. After the fix all nine passed; three additional tests
+then passed, including the actual pilot and EQ lifecycle control.
+The DIACABS pilot SHA-256 remains
+`8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba`.
+
+- `python -m unittest test_metrics_v2`: 47 tests, 45 pass and 2 skipped.
+- `python -m unittest test_metrics_v2 test_state_engine`: before and after,
+  77 tests, 49 pass, 2 skipped, 25 errors and 1 failure; identical named
+  errors/failure. The 25 errors are pre-existing missing-series-column
+  fixtures; the failure is
+  test_reference_provisional_marks_a_day_after_the_inferred_budget_session
+  (the source now treats the Budget session as circular-confirmed).
+  Do not weaken the real EQ policy to make those fixtures pass. Correct
+  test fixture/expectation incompatibilities under G2.9 with recorded
+  evidence; the full suite has not been run and is not accepted.
+- Explicit EQ synthetic replay: candidate and confirmation dates/statuses
+  are unchanged on the price/volume-driven control after an injected
+  Delivery mismatch. Another direct test confirms that an older mismatch
+  suppresses Delivery percentile and the delivery_extreme materiality
+  trigger without changing the valid prior-20 ratio or volume ratio.
+  This intentional evidence change can affect material-session decisions
+  (including expiry); no blanket lifecycle parity claim. Review affected
+  event changes before Gate 2 acceptance.
+
+G2.2 is a focused checked candidate only. Gate 2 remains OPEN; G2.3 is next,
+not started. The remaining project-suite incompatibilities block final
+Gate 2 acceptance, not review of this isolated fix.
 
 Gate 3 stays deferred: replay through the last retained DIACABS date,
 3 December, using root state_engine and EQ scope returned zero events.
