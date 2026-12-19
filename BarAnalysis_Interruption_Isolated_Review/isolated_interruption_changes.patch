@@ -1,0 +1,106 @@
+--- a/repo_snapshot/src/milestone1.py
++++ b/repo_snapshot/src/milestone1.py
+@@ -832,7 +832,8 @@
+     wk_start = wk.get("week_start") or wk.get("prior_week_start")
+     week_mon = (dt.date.fromisoformat(week_date) - dt.timedelta(days=dt.date.fromisoformat(week_date).weekday())).isoformat()
+     week_fri = (dt.date.fromisoformat(week_mon) + dt.timedelta(days=4)).isoformat()
+-    for it in _interruptions_overlapping(db_path, symbol, week_mon, week_fri):
++    # Only include sessions at or before the requested reading date.
++    for it in _interruptions_overlapping(db_path, symbol, week_mon, min(week_fri, week_date)):
+         reasons.append(f"withheld: observed {it['cause']} interruption from {it['first_non_eq_session']} "
+                        f"overlaps this week (mixed-series week)")
+     bs, be = wk.get("week_baseline_start"), wk.get("week_baseline_end")
+@@ -845,4 +846,3 @@
+                            f"{it['first_non_eq_session']}")
+     res["allowed"] = not reasons
+     return res
+-
+--- a/repo_snapshot/src/state_engine.py
++++ b/repo_snapshot/src/state_engine.py
+@@ -86,7 +86,7 @@
+ import metrics_v2 as M
+ 
+ RULES = {
+-    "version": "3g",
++    "version": "3g-interruption-pilot-v1",
+     "return_reference_policy": M.RETURN_REFERENCE_POLICY,
+     "open_median_volume_ratio_above": 2.5,
+     "open_close_location_below": 50.0,
+@@ -151,6 +151,16 @@
+             "payload": {k: d.get(k) for k in ("close", "low", "high", "close_location_pct",
+                                               "volume_ratio_median_20", "close_to_close_pct",
+                                               "atr_14")},
++            "rules_version": RULES["version"]}
++
++
++def _interruption_event(symbol, candidate, start):
++    # This is an observed-series event, not an EQ candle. Do not attach
++    # the last EQ or later resumption candle as though it traded on start.
++    return {"symbol": symbol, "candidate_id": candidate["id"], "event_date": start,
++            "status": INTERRUPTED, "level": candidate["level"],
++            "evidence": f"{start}: observed non-EQ interruption; candidate interrupted, no outcome",
++            "payload": {k: None for k in ("close", "low", "high", "close_location_pct", "volume_ratio_median_20", "close_to_close_pct", "atr_14")},
+             "rules_version": RULES["version"]}
+ 
+ 
+@@ -267,7 +277,8 @@
+ 
+ 
+ def _interruptions(db, symbol, as_of):
+-    """Interruptions AS KNOWN AT as_of.
++    """Interruptions with effective dates on or before as_of.
++    This is not a knowledge-time query: late imports and later corrections are not versioned here.
+     start: the first observed non-EQ session, if it is on or before as_of.
+     hi: the first EQ session after the interruption, but ONLY if that session is on or before as_of. A resumption
+     that is recorded in the complete database but dated after as_of is not yet known, so the interruption is open
+@@ -323,9 +334,7 @@
+                 for cand in candidates:
+                     if cand["status"] in OPEN_STATES and cand["opened"] < it["start"]:
+                         cand["status"] = INTERRUPTED
+-                        events.append(_event(symbol, cand, day, INTERRUPTED, d,
+-                                             f"observed non-EQ interruption from {it['start']}: candidate "
+-                                             f"interrupted, no outcome"))
++                        events.append(_interruption_event(symbol, cand, it['start']))
+         for b in boundaries:
+             if b["lo"] < day <= b["hi"]:
+                 for cand in candidates:
+@@ -389,9 +398,7 @@
+                 for cand in candidates:
+                     if cand["status"] in OPEN_STATES and cand["opened"] < it["start"]:
+                         cand["status"] = INTERRUPTED
+-                        events.append(_event(symbol, cand, as_of, INTERRUPTED, last_d,
+-                                             f"observed non-EQ interruption from {it['start']} still open at "
+-                                             f"{as_of}: candidate interrupted, no outcome"))
++                        events.append(_interruption_event(symbol, cand, it['start']))
+     return _state(symbol, as_of, candidates, db, ref_day=days[-1] if days else None, scope=scope), events
+ 
+ 
+@@ -531,8 +538,11 @@
+                          "ORDER BY run_seq DESC LIMIT 1", (symbol, snapshot)).fetchone()
+         if same:
+             return {"event_run": "unchanged", "run_seq": same[0], "added": 0, "superseded": 0, "retracted": 0}
+-        latest = c.execute("SELECT run_seq, as_of FROM state_event_runs WHERE symbol=? AND role='active' "
++        latest = c.execute("SELECT run_seq, as_of, rules_version FROM state_event_runs WHERE symbol=? AND role='active' "
+                            "ORDER BY as_of DESC, run_seq DESC LIMIT 1", (symbol,)).fetchone()
++        if latest and latest[2] != RULES["version"]:
++            raise RuntimeError("event rules version differs from existing active history; "
++                               "use an isolated store or an explicit migration")
+         historical = bool(latest and as_of < latest[1])
+         before = c.total_changes
+         c.executemany("INSERT OR IGNORE INTO state_event_log VALUES (?,?,?,?,?,?,?,?,?)", rows)
+@@ -746,4 +756,3 @@
+     if "--db" in sys.argv:
+         db = sys.argv[sys.argv.index("--db") + 1]
+     print(json.dumps(M._clean(run(db, sys.argv[1], sys.argv[2])), indent=2))
+-
+--- a/repo_snapshot/src/test_eq_enforcement.py
++++ b/repo_snapshot/src/test_eq_enforcement.py
+@@ -80,7 +80,7 @@
+         self.assertIn(S.INTERRUPTED, st)
+         self.assertNotIn(S.CONFIRMED, st)
+         self.assertNotIn(S.FAILED, st)
+-        self.assertEqual([e["event_date"] for e in ev if e["status"] == S.INTERRUPTED], [d[26]])
++        self.assertEqual([e["event_date"] for e in ev if e["status"] == S.INTERRUPTED], [d[25]])
+ 
+     def test_database_without_the_resumption_gives_the_same_result_as_of_inside_the_interruption(self):
+         d = self.days
