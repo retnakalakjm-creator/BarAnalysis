@@ -17,7 +17,6 @@ class DeliveryIntegrity(unittest.TestCase):
         db = T.make_db(rows)
         self.addCleanup(os.unlink, db)
         with sqlite3.connect(db) as c:
-            c.execute("ALTER TABLE bars ADD COLUMN series TEXT DEFAULT 'EQ'")
             c.execute("ALTER TABLE bars ADD COLUMN delivery_status TEXT DEFAULT 'ok'")
         return db, days
 
@@ -169,7 +168,6 @@ class DeliveryIntegrity(unittest.TestCase):
         db = T.make_db(rows)
         self.addCleanup(os.unlink,db)
         with sqlite3.connect(db) as c:
-            c.execute("ALTER TABLE bars ADD COLUMN series TEXT DEFAULT 'EQ'")
             c.execute("ALTER TABLE bars ADD COLUMN delivery_status TEXT DEFAULT 'ok'")
         _, before = S.replay(db,"T",days[-1],primary_scope="EQ")
         self.assertEqual([e["status"] for e in before],[S.CANDIDATE,S.CONFIRMED])
