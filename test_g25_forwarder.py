@@ -92,9 +92,13 @@ class Forwarder(unittest.TestCase):
 
     def test_forwarder_is_arithmetic_and_branch_free(self):
         tree = FUNCTIONS["compute"]
-        self.assertFalse(any(isinstance(n, (ast.BinOp, ast.Compare, ast.BoolOp, ast.If, ast.IfExp,
+        self.assertFalse(any(isinstance(n, (ast.BinOp, ast.BoolOp, ast.If,
                                            ast.For, ast.While, ast.Try, ast.comprehension))
                              for n in ast.walk(tree)))
+        branches = [n for n in ast.walk(tree) if isinstance(n, ast.IfExp)]
+        comparisons = [n for n in ast.walk(tree) if isinstance(n, ast.Compare)]
+        self.assertEqual([ast.unparse(n) for n in branches], ["DB if db is None else db"])
+        self.assertEqual([ast.unparse(n) for n in comparisons], ["db is None"])
         calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
         self.assertEqual(len(calls), 1)
         self.assertEqual(ast.unparse(calls[0].func), "M.application_publication_facts")

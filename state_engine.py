@@ -78,6 +78,7 @@ SAMPLE SIZE (read this before reading the ledger)
 Usage:
     python state_engine.py SBIN 2026-11-09 --db vsa.db
 """
+from contextlib import nullcontext
 import hashlib
 import json
 import sqlite3
@@ -109,6 +110,11 @@ INTERRUPTED = "INTERRUPTED"               # terminal: candidate spans an observe
 OPEN_STATES = {CANDIDATE, CHALLENGED}
 MONITOR_STATES = {CONFIRMED, BROKEN, RECLAIMED}
 
+
+
+def _db_conn(db):
+    """Borrow a caller-owned connection without committing or closing it."""
+    return nullcontext(db) if isinstance(db, sqlite3.Connection) else sqlite3.connect(db)
 
 def _usable(d):
     return (not d["special_session"]) and d["ohlc_valid"] and not d["quarantined"]
@@ -254,7 +260,7 @@ def _series_boundaries(db, symbol, as_of):
     """Series boundaries known as of `as_of`. A boundary is revealed by its first new-series observation, so it is
     used only when that observation is on or before as_of. Later boundaries must not affect an earlier replay.
     Absent table or no rows: no boundaries, so databases without the table replay exactly as before."""
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         try:
             rows = c.execute("SELECT last_old_session, first_new_session, status FROM series_transitions "
                              "WHERE symbol=? AND first_new_session<=?", (symbol, as_of)).fetchall()
@@ -272,7 +278,7 @@ def _interruptions(db, symbol, as_of):
     hi: the first EQ session after the interruption, but ONLY if that session is on or before as_of. A resumption
     that is recorded in the complete database but dated after as_of is not yet known, so the interruption is open
     as of as_of (hi None). Absent table or no rows: none."""
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         try:
             rows = c.execute("SELECT first_non_eq_session, first_eq_after FROM series_interruptions "
                              "WHERE symbol=? AND first_non_eq_session<=? AND status IN ('open','closed')",
@@ -290,7 +296,7 @@ def _replay_days(db, symbol, as_of, scope):
     """Sessions the replay walks. EQ scope: stored EQ bars only (non-EQ and unknown-series bars are not primary)."""
     if scope not in ("EQ", "ALL"):
         raise ValueError(scope)
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         if scope == "EQ":
             try:
                 return [r[0] for r in c.execute(
@@ -305,7 +311,7 @@ def replay(db, symbol, as_of, primary_scope=None):
     """Replay every session up to as_of. Returns (state, events).
     Series boundaries are processed before the usability test. A candidate open across a boundary is closed as
     SERIES_TRANSITION (no outcome), and no candidate opens while a boundary interval is in progress."""
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         pass
     scope = primary_scope or DEFAULT_PRIMARY_SCOPE
     days = _replay_days(db, symbol, as_of, scope)
@@ -509,7 +515,7 @@ def persist_event_run(db, symbol, as_of, events):
     keys4 = {(r[1], r[2], r[3], r[4]) for r in rows}            # an event, whatever its content
     versions = {(r[1], r[2], r[3], r[4], r[5]) for r in rows}   # an event version
     snapshot = hashlib.sha256((symbol + as_of + "|" + "|".join(sorted(r[5] for r in rows))).encode()).hexdigest()
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         c.execute("""CREATE TABLE IF NOT EXISTS state_event_log (
                          symbol TEXT, candidate_id TEXT, event_date TEXT, status TEXT, rules_version TEXT,
                          values_hash TEXT, level REAL, evidence TEXT, payload TEXT,
@@ -569,7 +575,7 @@ def grounding_problems(db, state, scope=None):
     """Each candidate's level must equal the low of the session that opened it, on the primary scope."""
     problems = []
     series_clause = " AND series='EQ'" if (scope or DEFAULT_PRIMARY_SCOPE) == "EQ" else ""
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         for cand in state["candidates"]:
             if cand["opened"] > state["as_of"]:
                 problems.append(f"{cand['id']}: opened after the as-of date")
@@ -669,7 +675,7 @@ def persist_ledger(db, rows):
        correction_rows    : inserted rows that replace an earlier version of the same key
        correction_events  : distinct (candidate_id, event_date) pairs among those corrections
     A re-run with unchanged data reports zero for all three."""
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         c.execute(f"""CREATE TABLE IF NOT EXISTS {LEDGER_TABLE} (
                          symbol TEXT, candidate_id TEXT, event_date TEXT, event_status TEXT,
                          level REAL, horizon INTEGER, horizon_date TEXT,

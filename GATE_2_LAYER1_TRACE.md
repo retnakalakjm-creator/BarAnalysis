@@ -1367,3 +1367,121 @@ Final grouped suite and focused six tests were rerun after the complete
 implementation and test changes. Full five-case HTTP parity and the
 close-only control passed on static copies. The working-copy result is
 ready for review, not production authorization or final Gate 2 sign-off.
+
+## G2.9 publication-readiness working-copy candidate
+
+Base: f954576fec02485af611f2c4e67c89dfcb98471f. This is a candidate
+for review, not final Gate 2 acceptance or production publication.
+
+### Storage finding and boundary
+
+The application bars, interruptions, provenance and reports reside in
+one application SQLite DB (app.DB). The isolated knowledge journal uses
+its own journal DB. reconstruct(journal, db, effective_date, known_at)
+creates a new scratch application DB and hard-links it into a previously
+nonexistent target only after reconstruction completes. The app does not
+share a transaction with the journal and cannot claim atomic cross-file
+live correction. Treat the reconstructed DB as a staged candidate: no
+journal-to-live-DB automatic activation is introduced here. A reviewed
+cross-file activation/operations decision is required before release.
+Receipt timestamps do not recover pre-journal historical arrival times.
+
+### Working-copy implementation
+
+* app.capture_story opens one connection, begins and establishes one read
+  snapshot, passes that same connection into canonical metrics, gates,
+  historical session selection and State Engine replay, then closes the
+  transaction before invoking the provider. Borrowed connection helpers
+  use nullcontext and do not commit/close the caller's transaction.
+* Reports retain evidence_hash, evidence_schema_version, prompt_version,
+  prompt_hash and created. Evidence hash identifies the structured facts
+  supplied to the relevant Daily/Weekly prompt; prompt hash covers exact
+  formatted user prompt, actual system instruction and prompt version.
+  Existing unhashed or incompletely identified rows are unverified.
+* Daily and Weekly reads expose CURRENT, STALE, EVIDENCE_NOT_VERIFIED,
+  or GENERATION_INPUT_CHANGED. Previous report rows are retained.
+  After the provider returns, a fresh read plus insert share one short
+  BEGIN IMMEDIATE transaction; changed evidence is explicitly marked.
+  CURRENT means current at its most recent snapshot check, not a future
+  guarantee against a subsequent write.
+* migrate_report_schema(path) must be called explicitly on a reviewed
+  copy. Page requests never silently add the new columns; absent schema
+  fails closed. Existing report rows remain and their new fields are NULL.
+  No operational database migration is authorized by this candidate.
+* Baseline start/end are added to the gated structured evidence when
+  the prior baseline is reliable, otherwise withheld. G2.8's independent
+  comparison is extended to compare the same fields on Gate 1 evidence.
+* Series-aware milestone1.ingest_file now commits source run, bar,
+  observations, conflicts, series transitions and interruption/alternate
+  refresh in the same application-DB transaction. Nested derivations
+  borrow the writer's connection. A supplied connection without an active
+  transaction is rejected, leaving commit/rollback to its owner.
+* The old app.ingest CSV path was disabled: it overwrote stored data and
+  did not maintain the related series evidence. Consequently the legacy
+  web upload/fetch path cannot ingest files until it is deliberately
+  connected to the verified series-aware workflow. This is an intentional
+  temporary operational limitation, not a completed ingestion UI.
+* No WAL change was made to the operational DB; tests explicitly use WAL
+  only on disposable copies. DELETE-mode single-snapshot reads are also
+  exercised. User-visible model/provider calls were mocked in all tests.
+
+### Focused acceptance evidence
+
+Tests cover Daily and Weekly cached reports, stale detection, preserving
+previous rows, an unhashed legacy report, evidence versus prompt identity,
+a historical 2 Dec correction during 3 Dec provider execution, and a
+forced replay failure. The provider-time writer succeeds in rollback mode,
+confirming the read snapshot is closed before the external call. A
+coordinated writer thread updates a historical bar between the first
+metrics read and the later availability/replay reads in WAL mode; the
+complete captured result equals the pre-write state, while a fresh result
+matches the post-write state. A separate synthetic candidate/confirmation
+control changes the originating candle between reads and verifies that
+lifecycle event references do not mix. A connection counter verifies one
+connection for the story snapshot. Ingestion has a paused-writer test
+showing the source record and interruption stay invisible until commit,
+and injected refresh failure rolls back all relevant application tables.
+An unowned borrowed ingestion connection without a transaction is rejected.
+
+Existing adapter AST tests retain their no-arithmetic/no-threshold intent:
+the only permitted additional expression is explicit DB connection
+selection, verified exactly. Existing G2.8 historical-session test keeps
+all prior comparisons and adds the gated baseline boundaries. Fixture-only
+report schema preparation is explicit. No actual model, real DB, main
+branch or WAL-mode operational change was made.
+
+The previous cached_week_text helper was also retired with an explicit
+error because it returned cached prose without a freshness check. The
+application's Daily/Weekly readers use snapshot_inputs and report_status
+instead. No existing caller in the maintained code used the raw helper.
+
+New report created timestamps are recorded as UTC ISO-8601 with a Z
+suffix. Append-only here is the application write contract (new inserts;
+existing rows are not updated or deleted), not a claim that privileged
+operators cannot alter the SQLite file. Separate code-path calls to
+compute_equity or replay with only a database path do not themselves
+promise the story-wide snapshot; the application story path passes its
+owned connection explicitly. The last status is valid at the snapshot
+check time and cannot promise that no future correction will arrive.
+CURRENT here reports evidence freshness; it does not mean that the
+stored prompt_version matches the presently configured prompt. The
+stored prompt_hash and prompt_version provide generation identity, but
+a prompt-version refresh policy remains a separate owner decision.
+
+A Weekly request selects a date before entering the snapshot. If a new
+bar changes that selected week's latest date before the snapshot is
+acquired, snapshot_inputs now fails closed with a reload message instead
+of silently presenting the earlier cutoff as the selected week's latest.
+A controlled interleaving test covers this case.
+
+Final working-copy regression: 392 root test identities in groups
+73/73, 100/100, 137/139 (two optional SBIN tests skipped), 80/80;
+the two SBIN tests passed separately; isolated suite 29/29. Thus 421
+unique tests accounted for, including all 406 G2.8 identities and 15
+new publication-readiness tests; two total are credential tests. Full
+suite used the final implementation after the UTC timestamp and Weekly
+cutoff guard. A pre-existing ResourceWarning in test_milestone_7_contracts
+reports an unclosed source file; that test passed. Source SHA-256 remains
+8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba
+(DIACABS) and 12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f
+(SBIN scratch). No operational database touched.

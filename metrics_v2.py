@@ -20,6 +20,7 @@ Schema notes:
 Usage:
     python metrics_v2.py SBIN 2026-11-09
 """
+from contextlib import nullcontext
 import json
 import logging
 import math
@@ -165,6 +166,11 @@ PARTIAL_RENAME = {
 
 
 # ---------- helpers ----------
+
+def _db_conn(db):
+    """Borrow a caller-owned connection without committing or closing it."""
+    return nullcontext(db) if isinstance(db, sqlite3.Connection) else sqlite3.connect(db)
+
 def _none(x):
     """Return None for missing/invalid values; plain Python numbers otherwise."""
     if x is None:
@@ -231,7 +237,7 @@ def _calendar(db, dates):
     (effective_holidays, conflicts, table_row_count)."""
     table = set()
     try:
-        with sqlite3.connect(db) as c:
+        with _db_conn(db) as c:
             table = {r[0] for r in c.execute("SELECT date FROM holidays")}
     except sqlite3.OperationalError:
         pass
@@ -245,7 +251,7 @@ def _segment_start(db, symbol, day):
     """Start of the current primary segment: the latest EQ resumption known by `day` (first_eq_after on or before
     day). Earlier history is not part of the metric input, so no baseline crosses an observed interruption."""
     try:
-        with sqlite3.connect(db) as c:
+        with _db_conn(db) as c:
             # An empty, validated table is evidence of no recorded interruption.
             # A missing table/column is not. Validate the columns needed by
             # both segment selection and interruption eligibility.
@@ -278,7 +284,7 @@ def load_quality_observations(symbol, day, db=DB):
 
 
 def _load_classified_bars(symbol, day, db, scope):
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         c.row_factory = sqlite3.Row
         if scope == "EQ":
             seg = _segment_start(db, symbol, day)
@@ -324,7 +330,7 @@ def _load_classified_bars(symbol, day, db, scope):
     # Keep price/volume usability independent of Delivery. Existing optional
     # integrity tables apply on migrated databases; older research fixtures
     # without those tables still undergo numeric pair validation.
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         quarantined = ({r[0] for r in c.execute(
             "SELECT trade_date FROM quarantine WHERE field_group='delivery' AND status='active' AND trade_date<=?", (day,))}
@@ -480,7 +486,7 @@ def _pct_rank(x, series, min_n=60):
 def load_context(db, symbol, day, index_name=INDEX_NAME):
     """Optional reference tables. Each is used only if present; absence is reported."""
     ctx = {"series": "EQ", "stage": None, "all_events": [], "index": None, "tables": {}}
-    with sqlite3.connect(db) as c:
+    with _db_conn(db) as c:
         for tbl in CONTEXT_TABLES:
             ctx["tables"][tbl] = bool(c.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone())

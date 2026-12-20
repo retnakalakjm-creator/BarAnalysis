@@ -37,6 +37,8 @@ def expected_fields(layer):
         "delivery_pct":layer["delivery_observation_pct"],
         "delivery_pct_median_20":val(d,"dly_pct_median_20",a["delivery_baseline_reliable"]),
         "sessions_in_baseline":a["baseline_n"],
+        "baseline_start":val(d,"baseline_start",a["baseline_reliable"]),
+        "baseline_end":val(d,"baseline_end",a["baseline_reliable"]),
         "wk_status":a["week_status"],
         "wk_baseline_weeks_used":w.get("prior_weeks_used"),
         "wk_sessions":w.get(prefix+"sessions"),
@@ -54,6 +56,9 @@ class StoryEvidenceHTTP(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.db=str(Path(self.tmp.name)/'work.sqlite')
         shutil.copy2(PILOT,self.db)
+        with sqlite3.connect(self.db) as c:
+            c.execute("CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT, created TEXT, text TEXT)")
+        app.migrate_report_schema(self.db)
         self.source_hash=hashlib.sha256(PILOT.read_bytes()).hexdigest()
         self.addCleanup(lambda:self.assertEqual(hashlib.sha256(PILOT.read_bytes()).hexdigest(),self.source_hash))
         self.db_patch=patch.object(app,'DB',self.db)

@@ -24,6 +24,9 @@ class Helpers(unittest.TestCase):
         self.digest = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
         self.db = str(Path(self.tmp.name) / "working.sqlite")
         shutil.copy2(SOURCE,self.db)
+        with sqlite3.connect(self.db) as c:
+            c.execute("CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT, created TEXT, text TEXT)")
+        app.migrate_report_schema(self.db)
         self.addCleanup(lambda: self.assertEqual(hashlib.sha256(SOURCE.read_bytes()).hexdigest(), self.digest))
         patcher = patch.object(app,"DB",self.db)
         patcher.start()
@@ -137,8 +140,10 @@ class Helpers(unittest.TestCase):
         tree=ast.parse((ROOT/"app.py").read_text())
         for node in tree.body:
             if isinstance(node,ast.FunctionDef) and node.name in {"weekly_facts","week_table","daily_summary_text","previous_sessions_text","compute","week_status","previous_weeks_text","effort_label","result_label"}:
-                self.assertFalse(any(isinstance(x,(ast.BinOp,ast.If,ast.IfExp,ast.For,ast.While))
+                self.assertFalse(any(isinstance(x,(ast.BinOp,ast.If,ast.For,ast.While))
                                      for x in ast.walk(node)),node.name)
+                branches=[ast.unparse(x) for x in ast.walk(node) if isinstance(x,ast.IfExp)]
+                self.assertEqual(branches,["DB if db is None else db"] if node.name == "compute" else [])
 
     def test_flask_routed_story_smoke_without_provider(self):
         # Environment readiness, not Gate 2.8 evidence parity.

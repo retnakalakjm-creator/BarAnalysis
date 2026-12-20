@@ -18,6 +18,7 @@ import csv
 import datetime as dt
 import hashlib
 import math
+from contextlib import nullcontext
 import sqlite3
 
 import metrics_v2 as M
@@ -38,6 +39,9 @@ SERIES_FIELD = "series"
 
 
 def _conn(db_path):
+    if isinstance(db_path, sqlite3.Connection):
+        db_path.row_factory = sqlite3.Row
+        return nullcontext(db_path)
     c = sqlite3.connect(db_path)
     c.row_factory = sqlite3.Row
     return c
@@ -171,6 +175,8 @@ def ingest_file(db_path, csv_path, run_label, primary_scope=None):
     scope = primary_scope or DEFAULT_PRIMARY_SCOPE
     if scope not in PRIMARY_SCOPES:
         raise ValueError(scope)
+    if isinstance(db_path, sqlite3.Connection) and not db_path.in_transaction:
+        raise RuntimeError("borrowed ingestion connection requires an active transaction")
     counts = {"non_eq_observations": 0, "inserted": 0, "corroborated": 0, "enriched": 0, "enrichment_withheld": 0, "conflicts": 0,
               "placeholders": 0, "invalid_delivery": 0, "rows": 0}
     with open(csv_path, encoding="utf-8-sig", newline="") as f:
@@ -301,12 +307,13 @@ def ingest_file(db_path, csv_path, run_label, primary_scope=None):
                 counts["conflicts"] += 1
             if not differs and not dl_differs and matches:
                 counts["corroborated"] += 1
-        c.commit()
         touched = {row[ix["SYMBOL"]].strip() for row in rows}
-    for sym in sorted(touched):
-        derive_transitions(db_path, sym)
-        if scope == "EQ":
-            _refresh_interruptions(db_path, sym)
+        for sym in sorted(touched):
+            derive_transitions(c, sym)
+            if scope == "EQ":
+                _refresh_interruptions(c, sym)
+        if not isinstance(db_path, sqlite3.Connection):
+            c.commit()
     return counts
 
 # ---------- calendar ----------
@@ -401,7 +408,8 @@ def derive_transitions(db_path, symbol):
                       (t["symbol"], t["from_series"], t["to_series"], t["last_old_session"], t["first_new_session"],
                        t["missing_sessions_between"], t["unknown_sessions_between"], t["status"], t["basis"],
                        t["identity_basis"]))
-        c.commit()
+        if not isinstance(db_path, sqlite3.Connection):
+            c.commit()
     return out
 
 def _refresh_interruptions(db_path, symbol):
@@ -451,7 +459,8 @@ def _refresh_interruptions(db_path, symbol):
             c.execute("""INSERT INTO series_interruptions(symbol, observed_series, first_non_eq_session, last_eq_before,
                          first_eq_after, status, cause, source_run_id) VALUES (?,?,?,?,?,?,?,?)""",
                       (symbol, series_txt, g["start"], last_eq_before, first_eq_after, status, cause, g["run"]))
-        c.commit()
+        if not isinstance(db_path, sqlite3.Connection):
+            c.commit()
 
 
 def _stored_transitions(c, symbol):

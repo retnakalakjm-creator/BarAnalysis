@@ -1,4 +1,5 @@
-import os, sqlite3, io, zipfile, re, json
+import os, sqlite3, io, zipfile, re, json, hashlib
+from contextlib import contextmanager
 import pandas as pd
 import requests
 from datetime import date, datetime
@@ -55,6 +56,35 @@ def init_db():
             created TEXT, text TEXT);
         """)
 
+REPORT_COLUMNS = (("evidence_hash", "TEXT"), ("evidence_schema_version", "TEXT"),
+                  ("prompt_version", "TEXT"), ("prompt_hash", "TEXT"),
+                  ("generation_input_changed", "INTEGER"))
+
+
+def migrate_report_schema(db_path):
+    """Explicit migration for a reviewed working copy; never run by a page request."""
+    connection = sqlite3.connect(db_path, isolation_level=None)
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        existing = {r[1] for r in connection.execute("PRAGMA table_info(reports)")}
+        if not existing:
+            raise RuntimeError("reports table missing; initialize the working copy first")
+        for name, typ in REPORT_COLUMNS:
+            if name not in existing:
+                connection.execute(f"ALTER TABLE reports ADD COLUMN {name} {typ}")
+        connection.commit()
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def require_report_schema(connection):
+    existing = {r[1] for r in connection.execute("PRAGMA table_info(reports)")}
+    if not {name for name, _ in REPORT_COLUMNS}.issubset(existing):
+        raise RuntimeError("report schema migration required on a reviewed working copy")
+
 # ---------- ingest ----------
 def pick(df, key):
     for name in COLS[key]:
@@ -66,43 +96,8 @@ def num(s):
     return pd.to_numeric(s.astype(str).str.replace(",", "").str.strip(), errors="coerce")
 
 def ingest(file):
-    df = pd.read_csv(file, encoding="utf-8-sig", dtype=str)
-    df.columns = [c.strip() for c in df.columns]
-    df = df.apply(lambda s: s.str.strip())
-    m = {k: pick(df, k) for k in COLS}
-    required = ["symbol", "date", "prev_close", "open", "high", "low", "close", "volume"]
-    missing = [k for k in required if not m[k]]
-    if missing:
-        raise ValueError(f"missing columns {missing}")
-    if not m["series"]:
-        raise ValueError("no series column found, so non-equity rows cannot be filtered")
-    df = df[df[m["series"]].str.upper() == "EQ"]
-    out = pd.DataFrame({
-        "symbol": df[m["symbol"]],
-        "date": pd.to_datetime(df[m["date"]], dayfirst=False, errors="coerce").dt.strftime("%Y-%m-%d"),
-        "prev_close": num(df[m["prev_close"]]),
-        "open": num(df[m["open"]]),
-        "high": num(df[m["high"]]),
-        "low": num(df[m["low"]]),
-        "close": num(df[m["close"]]),
-        "volume": num(df[m["volume"]]),
-        "deliv_qty": num(df[m["deliv_qty"]]) if m["deliv_qty"] else None,
-        "deliv_pct": num(df[m["deliv_pct"]]) if m["deliv_pct"] else None,
-    })
-    out = out[out["symbol"].apply(is_equity)]
-    out = out.dropna(subset=["date", "close", "prev_close"])
-    out = out.astype(object).where(out.notna(), None)
-    rows = [tuple(r) for r in out.itertuples(index=False)]
-    with conn() as c:
-        c.executemany("""
-            INSERT INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(symbol, date) DO UPDATE SET
-                prev_close=excluded.prev_close, open=excluded.open, high=excluded.high,
-                low=excluded.low, close=excluded.close, volume=excluded.volume,
-                deliv_qty=COALESCE(excluded.deliv_qty, bars.deliv_qty),
-                deliv_pct=COALESCE(excluded.deliv_pct, bars.deliv_pct)
-        """, rows)
-    return len(rows)
+    """Disable the retired writer; it cannot atomically maintain series evidence."""
+    raise RuntimeError("Legacy app ingestion is disabled; use the series-aware ingestion workflow")
 
 def missing_days():
     with conn() as c:
@@ -222,10 +217,10 @@ def weekly_facts(symbol, day):
     return {k: v for k, v in compute(symbol, day).items() if k.startswith("wk_")}
 
 
-def compute(symbol, day):
+def compute(symbol, day, db=None):
     """Compatibility forwarder: translate canonical publication facts, never calculate them."""
     import metrics_v2 as M
-    facts = M.application_publication_facts(DB, symbol, day)
+    facts = M.application_publication_facts(DB if db is None else db, symbol, day)
     d, w = facts["daily"], facts["weekly"]
     return {
         "date": d["date"], "special_session": d["special_session"],
@@ -259,17 +254,18 @@ def compute(symbol, day):
     }
 
 
-def story_evidence(symbol, day, facts):
+def story_evidence(symbol, day, facts, db=None):
     """Gated story evidence and replay references for this effective cutoff."""
     import metrics_v2 as M
     import state_engine as S
-    layer = M.story_layer1(DB, symbol, day)
+    db = DB if db is None else db
+    layer = M.story_layer1(db, symbol, day)
     availability = layer["availability"]
     if availability["session_status"] != "AVAILABLE":
         raise ValueError(availability["gates"][0]["reason"])
-    frame = M.load_bars(symbol, day, DB, primary_scope="EQ")
+    frame = M.load_bars(symbol, day, db, primary_scope="EQ")
     dates = frame.loc[(frame["date"] < day) & (frame["session_type"] == "normal"), "date"].tail(3).tolist()[::-1]
-    _, events = S.replay(DB, symbol, day, primary_scope="EQ")
+    _, events = S.replay(db, symbol, day, primary_scope="EQ")
     refs = [{k: e[k] for k in ("candidate_id", "event_date", "status", "level")} for e in events]
     daily = layer["metrics"]["daily"]
     intraday = daily.get("open_to_close_pct") if availability["gap_and_intraday_available"] else None
@@ -281,7 +277,111 @@ def story_evidence(symbol, day, facts):
     return {"availability": availability, "daily_gate": layer["daily_gate"],
             "weekly_gate": layer["weekly_gate"], "lifecycle_events": refs,
             "historical_session_references": dates,
-            "metrics": {**{k: facts[k] for k in keys}, "open_to_close_pct": intraday}}
+            "metrics": {**{k: facts[k] for k in keys}, "open_to_close_pct": intraday,
+                        "baseline_start": daily.get("baseline_start") if availability["baseline_reliable"] else None,
+                        "baseline_end": daily.get("baseline_end") if availability["baseline_reliable"] else None}}
+
+
+@contextmanager
+def story_snapshot():
+    """Own one short read transaction; helpers borrow this same connection."""
+    connection = sqlite3.connect(DB, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN")
+        connection.execute("SELECT name FROM sqlite_master LIMIT 1").fetchone()
+        yield connection
+    finally:
+        if connection.in_transaction:
+            connection.rollback()
+        connection.close()
+
+
+def capture_story_on(connection, symbol, day):
+    facts = compute(symbol, day, db=connection)
+    facts["story_evidence"] = story_evidence(symbol, day, facts, db=connection)
+    return facts
+
+
+def capture_story(symbol, day):
+    """Freeze all facts and replay against the same acquired SQLite snapshot."""
+    with story_snapshot() as connection:
+        return capture_story_on(connection, symbol, day)
+
+
+EVIDENCE_SCHEMA_VERSION = "story-evidence-v1"
+PROMPT_VERSION = "story-prompt-v1"
+
+
+def payload_hash(payload):
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def evidence_hash(facts, view="daily"):
+    if view == "daily":
+        included = {key: facts[key] for key in PROMPT_KEYS if key in facts}
+    elif view == "weekly":
+        included = {key: value for key, value in facts.items() if key.startswith("wk_")}
+        included["story_evidence"] = facts["story_evidence"]
+    else:
+        raise ValueError("unsupported report view")
+    return payload_hash({"schema": EVIDENCE_SCHEMA_VERSION, "view": view, "facts": included})
+
+
+def prompt_hash(system, prompt):
+    return payload_hash({"version": PROMPT_VERSION, "system": system, "prompt": prompt})
+
+
+def report_status(row, current_hash):
+    if row is None:
+        return None
+    if not row["evidence_hash"] or not row["prompt_hash"] or not row["prompt_version"] or row["evidence_schema_version"] != EVIDENCE_SCHEMA_VERSION:
+        return "EVIDENCE_NOT_VERIFIED"
+    if row["generation_input_changed"]:
+        return "GENERATION_INPUT_CHANGED"
+    return "CURRENT" if row["evidence_hash"] == current_hash else "STALE — Evidence has changed; regenerate"
+
+
+def snapshot_inputs(symbol, day, report_key):
+    with story_snapshot() as c:
+        require_report_schema(c)
+        if report_key.startswith("WEEK:"):
+            week = report_key.removeprefix("WEEK:")
+            dates = [r[0] for r in c.execute("SELECT date FROM bars WHERE symbol=? ORDER BY date", (symbol,))]
+            week_dates = [d for d in dates if week_start_of(d) == week]
+            if not week_dates or week_dates[-1] != day:
+                raise RuntimeError("weekly cutoff changed during selection; reload")
+        facts = capture_story_on(c, symbol, day)
+        report = c.execute("SELECT * FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
+                           (symbol, report_key)).fetchone()
+        avoid = [" ".join(r["text"].split()[:6]) for r in
+                 c.execute("SELECT text FROM reports WHERE symbol=? AND date NOT LIKE 'WEEK:%' "
+                           "ORDER BY id DESC LIMIT 5", (symbol,))]
+        return facts, report, avoid
+
+
+def save_generated_report(symbol, day, report_key, text, facts, system, prompt):
+    view = "weekly" if report_key.startswith("WEEK:") else "daily"
+    generated_hash = evidence_hash(facts, view)
+    connection = sqlite3.connect(DB, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        current = capture_story_on(connection, symbol, day)
+        changed = evidence_hash(current, view) != generated_hash
+        connection.execute("INSERT INTO reports(symbol,date,created,text,evidence_hash,evidence_schema_version,"
+                           "prompt_version,prompt_hash,generation_input_changed) "
+                           "VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?)",
+                           (symbol, report_key, text, generated_hash, EVIDENCE_SCHEMA_VERSION,
+                            PROMPT_VERSION, prompt_hash(system, prompt), int(changed)))
+        connection.commit()
+        return "GENERATION_INPUT_CHANGED" if changed else "CURRENT"
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def daily_table(f):
@@ -499,52 +599,38 @@ def weeks_for(symbol):
     return sorted(last.items(), reverse=True)
 
 def cached_week_text(symbol, week):
-    with conn() as c:
-        row = c.execute("SELECT text FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
-                        (symbol, f"WEEK:{week}")).fetchone()
-    return row["text"] if row else None
+    """Retired unverified cache accessor: use the freshness-checked weekly view."""
+    raise RuntimeError("unverified cache lookup disabled; use the weekly report view")
+
 
 def make_week_conclusion(symbol, week, cutoff, regen):
-    """Generate the weekly conclusion on demand. Only for completed weeks."""
-    f = compute(symbol, cutoff)
-    wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
-    wk_f["wk_daily_summary"] = f.get("wk_daily_summary", "Unavailable")
-    wk_f["story_evidence"] = story_evidence(symbol, cutoff, f)
+    facts, cached, _ = snapshot_inputs(symbol, cutoff, f"WEEK:{week}")
+    wk_f = {k: v for k, v in facts.items() if k.startswith("wk_")}
+    wk_f["story_evidence"] = facts["story_evidence"]
     if wk_f.get("wk_status") != "complete":
         raise ValueError("this week is not complete yet, so its weekly conclusion cannot be written")
-    if not regen:
-        cached = cached_week_text(symbol, week)
-        if cached:
-            return cached
+    if not regen and cached and report_status(cached, evidence_hash(facts, "weekly")) == "CURRENT":
+        return cached["text"]
     keys = list(wk_f.keys())
+    prompt = build_prompt(symbol, wk_f, [], keys)
     text = write_narrative(symbol, wk_f, [], WEEKLY_SYSTEM, keys)
-    with conn() as c:
-        c.execute("INSERT INTO reports(symbol,date,created,text) VALUES(?,?,datetime('now','localtime'),?)",
-                  (symbol, f"WEEK:{week}", text))
+    save_generated_report(symbol, cutoff, f"WEEK:{week}", text, facts, WEEKLY_SYSTEM, prompt)
     return text
 
-# ---------- daily (independent of weekly) ----------
+
 def get_report(symbol, day, regen):
-    f = compute(symbol, day)
-    f["story_evidence"] = story_evidence(symbol, day, f)
-    if f["special_session"]:
+    facts, cached, avoid = snapshot_inputs(symbol, day, day)
+    if facts["special_session"]:
         return ("Special trading session (Muhurat or other non-standard hours). "
                 "Volume and spread are not comparable with normal sessions, "
-                "so no ProVSA reading is given for this date."), f
-    with conn() as c:
-        if not regen:
-            row = c.execute("SELECT text FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
-                            (symbol, day)).fetchone()
-            if row:
-                return row["text"], f
-        avoid = [" ".join(r["text"].split()[:6]) for r in
-                 c.execute("SELECT text FROM reports WHERE symbol=? AND date NOT LIKE 'WEEK:%' "
-                           "ORDER BY id DESC LIMIT 5", (symbol,))]
-    text = write_narrative(symbol, f, avoid, SYSTEM, PROMPT_KEYS)
-    with conn() as c:
-        c.execute("INSERT INTO reports(symbol,date,created,text) VALUES(?,?,datetime('now','localtime'),?)",
-                  (symbol, day, text))
-    return text, f
+                "so no ProVSA reading is given for this date."), facts
+    if cached and not regen:
+        facts["report_status"] = report_status(cached, evidence_hash(facts))
+        return cached["text"], facts
+    prompt = build_prompt(symbol, facts, avoid, PROMPT_KEYS)
+    text = write_narrative(symbol, dict(facts), avoid, SYSTEM, PROMPT_KEYS)
+    facts["report_status"] = save_generated_report(symbol, day, day, text, facts, SYSTEM, prompt)
+    return text, facts
 
 # ---------- NSE download ----------
 NSE_HOME = "https://www.nseindia.com"
@@ -668,6 +754,8 @@ def index():
         try:
             text, f = get_report(symbol, day, bool(request.args.get("regen")))
             evidence = f["story_evidence"]
+            if f.get("report_status"):
+                messages.append(f["report_status"])
             if f["sessions_in_baseline"] is None:
                 messages.append("Prior-session baseline unavailable.")
             elif f["sessions_in_baseline"] < BASELINE_N:
@@ -693,11 +781,14 @@ def weekly():
     messages = list(get_flashed_messages())
     if symbol and week:
         try:
-            f = compute(symbol, cutoff_map[week])
-            evidence = story_evidence(symbol, cutoff_map[week], f)
+            f, cached, _ = snapshot_inputs(symbol, cutoff_map[week], f"WEEK:{week}")
+            evidence = f["story_evidence"]
             wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
             can_generate = wk_f.get("wk_status") == "complete"
-            text = cached_week_text(symbol, week)
+            text = cached["text"] if cached else None
+            status = report_status(cached, evidence_hash(f, "weekly"))
+            if status:
+                messages.append(status)
             if not can_generate:
                 messages.append("This week is not complete yet. The weekly conclusion can be generated once the last session of the week is stored, or the remaining days are marked as holidays.")
             elif text is None:
