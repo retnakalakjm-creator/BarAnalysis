@@ -1595,6 +1595,8 @@ changed. This remains a review candidate, not production sign-off.
 
 ## Finding 3 — event retractions and journal scope (review only)
 
+**Superseded decision text:** The replay-authority decision and reconciliation policy below supersede the earlier statement that event authority is undecided. The historical probe remains as evidence.
+
 Review base: 50f1262ef535b6210c0bda217c277230deb8b374. The isolated
 knowledge journal is not consulted by the app story path. It reconstructs
 separate scratch databases. The current report evidence hash therefore
@@ -1638,3 +1640,21 @@ Two focused synthetic policy tests use unregistered daily-prompt-v3 /
 weekly-prompt-v3 against a current v5 and assert VERSION NOT VERIFIED,
 not inferred EARLIER VERSION, while the report and evidence status remain
 intact. The added cases are controls; no real prompt version is registered.
+
+
+## Replay authority and explicit reconciliation — review candidate
+
+Replay is the sole authority for lifecycle events. Persisted runs and revisions are audit records, not independent decisions. The disconnected knowledge journal is not represented in the active story evidence hash; journal integration and cross-file atomicity remain deferred.
+
+A reviewer may explicitly invoke **Resolve with fresh replay** on a conflicting Daily or Weekly story. A review reason, acknowledgement and the specific selected active run are required. A stale or mismatched cutoff, unsupported rules version or stale selected run is rejected. The operation holds a SQLite write transaction, runs fresh EQ replay, appends a new active run and its per-run replay evidence, records the prior run, timestamp, policy `RECONCILED_V1`, reason and acknowledgement, and verifies the resulting selected run before commit. Earlier run, membership, revision and event-log records remain in place, including damaged records. The action does not write the outcome ledger. Normal page reads do not reconcile. The web action shows the stored and freshly replayed event details; a review fingerprint prevents applying an acknowledgement to changed event evidence. The Daily redirect after resolution does not call a narrative provider.
+
+Existing runs are not tagged or migrated by this change. Their legacy/guarded policy classification remains follow-up work. Reconciliation is restricted to the selected active run at the same cutoff; missing or incompatible fundamental audit tables need separate review and are not automatically reconstructed. A real multi-symbol benchmark and lock-contention measurements remain a scale follow-up. No production database migration or production publication is implied. Gate 2 remains a review candidate pending verification and acceptance.
+
+
+### Durable reconciliation and run policies — review candidate
+
+A damaged source event remains unchanged and is recorded in `state_event_quarantine`. A reconciled run refers to its replay-validated per-run event records; later ordinary replay runs in that recovered lineage likewise reference their own records, so a damaged old key cannot be silently reused. The per-run key consists of the run identifier and event identity/fingerprint; it does not create a second lifecycle authority.
+
+Reconciliation records `RECONCILED_REMOVED`, `RECONCILED_CHANGED` and `RECONCILED_ADDED` differences, with previous/new run IDs, event identity, old/new fingerprint sets, reason, acknowledgement, UTC timestamp and the previous run's internal-integrity classification. The difference record distinguishes the fingerprint computed from observable old content from the fingerprint stored on the old row; an unparseable or missing old record has an unknown observable fingerprint. An unambiguous status-identity change is recorded as changed with both identities; ambiguous identity changes remain separate removal and addition records. These are not ordinary replay retractions. `INTEGRITY_VERIFIED` means the prior membership, stored event contents and recorded hashes were internally consistent; it does not establish source provenance or protection from a privileged database operator. Missing membership or failed content checks is `INTEGRITY_FAILED`.
+
+New runs carry separate `REPLAY_VALIDATED_V1` or `RECONCILED_V1` policy metadata. Missing metadata is read as `POLICY_UNKNOWN`, without rewriting old runs; `role` retains its existing active/historical meaning. A rules-version change is tested through the story route with a synthetic 3g-to-3h control. Larger-universe timing and lock contention remain unmeasured future scale work. Knowledge journal integration, cross-file activation, real DIACABS lifecycle and real 20-week Weekly control remain outside this candidate. No operational database migration or production release is authorized. Gate 2 remains pending review and acceptance.

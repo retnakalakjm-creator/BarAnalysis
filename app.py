@@ -1,9 +1,9 @@
-import os, sqlite3, io, zipfile, re, json, hashlib
+import os, sqlite3, io, zipfile, re, json, hashlib, secrets, hmac
 from contextlib import contextmanager
 import pandas as pd
 import requests
 from datetime import date, datetime
-from flask import Flask, request, render_template_string, redirect, url_for, flash, get_flashed_messages
+from flask import Flask, request, render_template_string, redirect, url_for, flash, get_flashed_messages, session, abort
 
 DB = "vsa.db"
 BASELINE_N = 20          # prior comparable sessions (daily) or weeks (weekly)
@@ -729,6 +729,17 @@ PAGE = """
 <h2>NSE VSA Daily</h2>
 <nav><a href="/">Daily</a><a href="/weekly?symbol={{symbol}}&week={{week}}">Weekly</a></nav>
 {% for m in messages %}<p class="err">{{m}}</p>{% endfor %}
+{% if reconcile_info %}
+<form method="post" action="/reconcile">
+<p>Replay conflicts with event audit run {{ reconcile_info.run_seq }} for {{symbol}} on {{reconcile_info.cutoff}}. The run records {{ reconcile_info.declared }} events and {{ reconcile_info.members }} membership rows. Snapshot: {{ reconcile_info.snapshot }}. Review the discrepancy before resolving.</p>
+<input type="hidden" name="symbol" value="{{symbol}}"><input type="hidden" name="date" value="{{reconcile_info.cutoff}}">
+<input type="hidden" name="run_seq" value="{{reconcile_info.run_seq}}"><input type="hidden" name="rules_version" value="{{reconcile_info.rules_version}}">
+<input type="hidden" name="csrf_token" value="{{reconcile_info.csrf}}"><input type="hidden" name="review_hash" value="{{reconcile_info.review_hash}}"><input type="hidden" name="view" value="{{reconcile_info.view}}"><input type="hidden" name="week" value="{{week}}">
+<p>Stored audit events: {{ reconcile_info.stored | tojson }}</p>
+<p>Fresh replay events: {{ reconcile_info.replayed | tojson }}</p>
+<label>Review reason <input name="reason" required></label>
+<label><input type="checkbox" name="acknowledged" value="yes" required> I reviewed and acknowledge the discrepancy.</label>
+<button>Resolve with fresh replay</button></form>{% endif %}
 <form method="get" action="/">
 Stock: <select name="symbol" onchange="this.form.submit()">
 {% for s in symbols %}<option {% if s==symbol %}selected{% endif %}>{{s}}</option>{% endfor %}
@@ -759,6 +770,17 @@ WEEKLY_PAGE = """
 <h2>NSE VSA Weekly</h2>
 <nav><a href="/?symbol={{symbol}}">Daily</a><a href="/weekly">Weekly</a></nav>
 {% for m in messages %}<p class="err">{{m}}</p>{% endfor %}
+{% if reconcile_info %}
+<form method="post" action="/reconcile">
+<p>Replay conflicts with event audit run {{ reconcile_info.run_seq }} for {{symbol}} on {{reconcile_info.cutoff}}. The run records {{ reconcile_info.declared }} events and {{ reconcile_info.members }} membership rows. Snapshot: {{ reconcile_info.snapshot }}. Review the discrepancy before resolving.</p>
+<input type="hidden" name="symbol" value="{{symbol}}"><input type="hidden" name="date" value="{{reconcile_info.cutoff}}">
+<input type="hidden" name="run_seq" value="{{reconcile_info.run_seq}}"><input type="hidden" name="rules_version" value="{{reconcile_info.rules_version}}">
+<input type="hidden" name="csrf_token" value="{{reconcile_info.csrf}}"><input type="hidden" name="review_hash" value="{{reconcile_info.review_hash}}"><input type="hidden" name="view" value="{{reconcile_info.view}}"><input type="hidden" name="week" value="{{week}}">
+<p>Stored audit events: {{ reconcile_info.stored | tojson }}</p>
+<p>Fresh replay events: {{ reconcile_info.replayed | tojson }}</p>
+<label>Review reason <input name="reason" required></label>
+<label><input type="checkbox" name="acknowledged" value="yes" required> I reviewed and acknowledge the discrepancy.</label>
+<button>Resolve with fresh replay</button></form>{% endif %}
 <form method="get" action="/weekly">
 Stock: <select name="symbol" onchange="this.form.submit()">
 {% for s in symbols %}<option {% if s==symbol %}selected{% endif %}>{{s}}</option>{% endfor %}
@@ -784,6 +806,62 @@ def symbol_list():
     with conn() as c:
         return [r[0] for r in c.execute("SELECT DISTINCT symbol FROM bars ORDER BY symbol") if is_equity(r[0])]
 
+def _reconcile_info(symbol, cutoff, view):
+    """Show comparable audit and replay details from one read snapshot."""
+    import state_engine as S
+    try:
+        with conn() as c:
+            c.execute("BEGIN")
+            row=c.execute("SELECT run_seq, as_of, n_events, snapshot_hash FROM state_event_runs WHERE symbol=? AND role='active' "
+                          "ORDER BY as_of DESC,run_seq DESC LIMIT 1", (symbol,)).fetchone()
+            if not row or row[1] != cutoff:
+                return None
+            members=c.execute("SELECT count(*) FROM state_event_membership WHERE run_seq=?",(row[0],)).fetchone()[0]
+            names={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            is_reconciled=S._uses_run_snapshot(c,row[0])
+            source="state_reconcile_events" if is_reconciled else "state_event_log"
+            run_join=" AND l.run_seq=m.run_seq" if is_reconciled else ""
+            stored=c.execute("SELECT m.candidate_id,m.event_date,m.status,m.values_hash,l.level,l.evidence,l.payload "
+                             "FROM state_event_membership m LEFT JOIN "+source+" l ON l.symbol=m.symbol "
+                             "AND l.candidate_id=m.candidate_id AND l.event_date=m.event_date AND l.status=m.status "
+                             "AND l.rules_version=m.rules_version AND l.values_hash=m.values_hash "+run_join+
+                             " WHERE m.run_seq=? ORDER BY m.event_date,m.candidate_id,m.status",(row[0],)).fetchall()
+            _,events=S.replay(c,symbol,cutoff,primary_scope="EQ")
+            review_hash=S.reconciliation_review_hash(c,symbol,cutoff,row[0],events)
+            recorded=[dict(r) for r in stored]
+            replayed=[{k:e[k] for k in ("candidate_id","event_date","status","level","evidence","payload")} for e in events]
+    except (sqlite3.Error, RuntimeError, ValueError, KeyError):
+        return None
+    token=session.setdefault("reconcile_csrf",secrets.token_urlsafe(32))
+    return {"run_seq":row[0],"cutoff":cutoff,"declared":row[2],"members":members,"snapshot":row[3],
+            "stored":recorded,"replayed":replayed,"review_hash":review_hash,"rules_version":S.RULES["version"],"csrf":token,"view":view}
+
+
+@app.route("/reconcile", methods=["POST"])
+def reconcile_route():
+    import state_engine as S
+    token=session.get("reconcile_csrf","")
+    supplied=request.form.get("csrf_token","")
+    if not token or not hmac.compare_digest(token,supplied):
+        abort(400)
+    symbol=request.form.get("symbol","")
+    cutoff=request.form.get("date","")
+    view=request.form.get("view", "daily")
+    week=request.form.get("week", "")
+    target=url_for("weekly",symbol=symbol,week=week) if view == "weekly" else url_for("index",symbol=symbol,date=cutoff,no_generate="1")
+    try:
+        seq=int(request.form.get("run_seq", ""))
+        review_hash=request.form.get("review_hash","")
+        if not re.fullmatch(r"[0-9a-f]{64}",review_hash):
+            raise ValueError("review the displayed discrepancy before resolving")
+        S.reconcile(DB,symbol,cutoff,request.form.get("rules_version",""),
+                    request.form.get("reason",""),acknowledged=request.form.get("acknowledged")=="yes",expected_run_seq=seq,review_hash=review_hash)
+        flash("Reconciliation completed; the previous audit records were retained.")
+    except (ValueError, RuntimeError, sqlite3.Error) as e:
+        flash(f"Reconciliation was not completed: {e}")
+    return redirect(target)
+
+
 @app.route("/")
 def index():
     init_db()
@@ -796,10 +874,21 @@ def index():
         day = dates[0] if dates else ""
     week = week_start_of(day) if day else ""
     text, table, evidence = None, None, None
+    reconcile_info = None
     messages = list(get_flashed_messages())
     if symbol and day:
         try:
-            text, f = get_report(symbol, day, bool(request.args.get("regen")))
+            if request.args.get("no_generate") == "1":
+                f, cached, _ = snapshot_inputs(symbol, day, day)
+                if cached:
+                    f["report_status"] = report_status(cached, evidence_hash(f))
+                    f["narrative_status"] = narrative_status(cached, "daily")
+                    f["prompt_audit_status"] = prompt_audit_status(cached)
+                    text = None if f["narrative_status"] == "REVOKED" else cached["text"]
+                else:
+                    messages.append("No saved Daily narrative. Use the story controls to generate one.")
+            else:
+                text, f = get_report(symbol, day, bool(request.args.get("regen")))
             evidence = f["story_evidence"]
             if f.get("report_status"):
                 messages.append("Evidence: " + f["report_status"])
@@ -817,9 +906,12 @@ def index():
                 messages.append(f"Only {f['sessions_in_baseline']} comparable prior sessions are available; ordinary ratios are withheld.")
             table = daily_table(f)
         except Exception as e:
+            import state_engine as S
+            if isinstance(e, S.ReplayAuditConflict):
+                reconcile_info = _reconcile_info(symbol, day, "daily")
             messages.append(f"Could not build report: {e}")
     return render_template_string(PAGE, symbols=symbols, symbol=symbol, dates=dates, day=day, week=week,
-                                  text=text, table=table, messages=messages, missing=missing_days(), evidence=evidence)
+                                  text=text, table=table, messages=messages, missing=missing_days(), evidence=evidence, reconcile_info=reconcile_info)
 
 @app.route("/weekly")
 def weekly():
@@ -833,6 +925,7 @@ def weekly():
     if week not in cutoff_map:
         week = week_list[0] if week_list else ""
     facts, text, can_generate, evidence = None, None, False, None
+    reconcile_info = None
     messages = list(get_flashed_messages())
     if symbol and week:
         try:
@@ -864,9 +957,12 @@ def weekly():
                 messages.append(f"Only {wk_f['wk_baseline_weeks_used']} prior comparable weeks are available; weekly ratios are withheld.")
             facts = [(LABELS.get(k, k), fmt(v)) for k, v in wk_f.items()]
         except Exception as e:
+            import state_engine as S
+            if isinstance(e, S.ReplayAuditConflict):
+                reconcile_info = _reconcile_info(symbol, cutoff_map[week], "weekly")
             messages.append(f"Could not build weekly view: {e}")
     return render_template_string(WEEKLY_PAGE, symbols=symbols, symbol=symbol, weeks=week_list, week=week,
-                                  facts=facts, text=text, can_generate=can_generate, messages=messages, evidence=evidence)
+                                  facts=facts, text=text, can_generate=can_generate, messages=messages, evidence=evidence, reconcile_info=reconcile_info)
 
 @app.route("/weekly/generate", methods=["POST"])
 def weekly_generate():
