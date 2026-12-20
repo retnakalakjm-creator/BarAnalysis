@@ -551,7 +551,7 @@ def build_prompt(symbol, f, avoid, keys):
     return p
 
 def call_gemini(system, prompt):
-    key = "AQ.Ab8RN6IWxvz6qA2wins7GMNdrWO5V_N1WtyC45p3jmgd9sYgpg"
+    key = "****************************"
     if not key:
         raise RuntimeError("no key set")
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -564,7 +564,7 @@ def call_gemini(system, prompt):
     return r.json()["candidates"][0]["content"]["parts"][0]["text"]
 
 def call_groq(system, prompt):
-    key = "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"
+    key = "****************************"
     if not key:
         raise RuntimeError("no key set")
     r = requests.post("https://api.groq.com/openai/v1/chat/completions",
