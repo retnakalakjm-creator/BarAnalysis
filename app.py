@@ -352,13 +352,20 @@ def narrative_status(row, view):
     version = row["prompt_version"]
     if version in policy["revoked"]:
         return "REVOKED"
-    if not version or not row["prompt_hash"]:
+    if not version:
         return "VERSION NOT VERIFIED"
     if version == policy["current"]:
         return "CURRENT VERSION"
     if version in policy["earlier"]:
         return "EARLIER VERSION"
     return "VERSION NOT VERIFIED"
+
+
+def prompt_audit_status(row):
+    """Report presence only; this does not verify correctness or authenticity."""
+    if row is None:
+        return None
+    return "HASH RECORDED" if row["prompt_hash"] else "HASH NOT RECORDED"
 
 
 def report_status(row, current_hash):
@@ -659,6 +666,7 @@ def get_report(symbol, day, regen):
     if cached and not regen:
         facts["report_status"] = report_status(cached, evidence_hash(facts))
         facts["narrative_status"] = narrative_status(cached, "daily")
+        facts["prompt_audit_status"] = prompt_audit_status(cached)
         return None if facts["narrative_status"] == "REVOKED" else cached["text"], facts
     version, system, keys = active_prompt_version("daily"), SYSTEM, list(PROMPT_KEYS)
     prompt = build_prompt(symbol, facts, avoid, keys)
@@ -666,8 +674,8 @@ def get_report(symbol, day, regen):
     generated_prompt_hash = prompt_hash(system, prompt)
     text = write_narrative(symbol, dict(facts), avoid, system, keys)
     facts["report_status"] = save_generated_report(symbol, day, day, text, generated_hash, version, generated_prompt_hash)
-    facts["narrative_status"] = narrative_status({"prompt_version":version,
-                                                  "prompt_hash":generated_prompt_hash}, "daily")
+    facts["narrative_status"] = narrative_status({"prompt_version":version}, "daily")
+    facts["prompt_audit_status"] = prompt_audit_status({"prompt_hash":generated_prompt_hash})
     return None if facts["narrative_status"] == "REVOKED" else text, facts
 
 # ---------- NSE download ----------
@@ -800,6 +808,8 @@ def index():
                     messages.append("This report remains available. Regenerate to apply the current narrative instructions.")
                 elif f["narrative_status"] == "REVOKED":
                     messages.append("This report is withheld because its narrative instructions were revoked.")
+            if f.get("prompt_audit_status"):
+                messages.append("Prompt audit: " + f["prompt_audit_status"])
             if f["sessions_in_baseline"] is None:
                 messages.append("Prior-session baseline unavailable.")
             elif f["sessions_in_baseline"] < BASELINE_N:
@@ -830,6 +840,7 @@ def weekly():
             wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
             can_generate = wk_f.get("wk_status") == "complete"
             narrative = narrative_status(cached, "weekly")
+            audit = prompt_audit_status(cached)
             text = cached["text"] if cached and narrative != "REVOKED" else None
             status = report_status(cached, evidence_hash(f, "weekly"))
             if status:
@@ -840,6 +851,8 @@ def weekly():
                     messages.append("This report remains available. Regenerate to apply the current narrative instructions.")
                 elif narrative == "REVOKED":
                     messages.append("This report is withheld because its narrative instructions were revoked.")
+            if audit:
+                messages.append("Prompt audit: " + audit)
             if not can_generate:
                 messages.append("This week is not complete yet. The weekly conclusion can be generated once the last session of the week is stored, or the remaining days are marked as holidays.")
             elif text is None:

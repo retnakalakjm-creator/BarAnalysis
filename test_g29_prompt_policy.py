@@ -57,7 +57,7 @@ class PromptPolicy(unittest.TestCase):
     def test_missing_prompt_identity_does_not_erase_valid_evidence(self):
         with patch.object(app,'call_groq',return_value='still available'):
             self.daily(True)
-        for fields in ({'prompt_version':None},{'prompt_version':'unknown-future'},{'prompt_version':'story-prompt-v1'},{'prompt_version':'daily-prompt-v1','prompt_hash':None}):
+        for fields in ({'prompt_version':None},{'prompt_version':'unknown-future'},{'prompt_version':'story-prompt-v1'}):
             with self.subTest(fields=fields):
                 self.update('2026-12-03',prompt_version='daily-prompt-v1',prompt_hash='1'*64)
                 self.update('2026-12-03',**fields)
@@ -65,11 +65,73 @@ class PromptPolicy(unittest.TestCase):
                 self.assertIn('still available',html)
         self.update('2026-12-03',evidence_hash=None,prompt_version='daily-prompt-v1',prompt_hash='1'*64)
         html=self.daily();self.assertIn('Evidence: EVIDENCE_NOT_VERIFIED',html);self.assertIn('Narrative instructions: CURRENT VERSION',html)
+    def test_missing_hash_has_separate_daily_and_weekly_statuses(self):
+        self.assertEqual(app.narrative_status({'prompt_version':'daily-prompt-v1'},'daily'),'CURRENT VERSION')
+        self.assertEqual(app.prompt_audit_status({'prompt_hash':None}),'HASH NOT RECORDED')
+        self.assertEqual(app.prompt_audit_status({'prompt_hash':''}),'HASH NOT RECORDED')
+        self.assertEqual(app.prompt_audit_status({'prompt_hash':'recorded'}),'HASH RECORDED')
+        with patch.object(app,'call_groq',side_effect=['daily cached','weekly cached']) as provider:
+            self.daily(True)
+            self.client.post('/weekly/generate',data={'symbol':'DIACABS','week':'2026-11-23','mode':'regenerate'},follow_redirects=True)
+        before_daily=self.row('2026-12-03')
+        before_weekly=self.row('WEEK:2026-11-23')
+        self.update('2026-12-03',prompt_hash=None)
+        self.update('WEEK:2026-11-23',prompt_hash=None)
+        for html,text in ((self.daily(),'daily cached'),(self.weekly(),'weekly cached')):
+            self.assertIn('Evidence: CURRENT',html)
+            self.assertIn('Narrative instructions: CURRENT VERSION',html)
+            self.assertIn('Prompt audit: HASH NOT RECORDED',html)
+            self.assertIn(text,html)
+        self.assertEqual(provider.call_count,2)
+        policies={'daily':{'current':'daily-prompt-v2','earlier':frozenset({'daily-prompt-v1'}),'revoked':frozenset()},
+                  'weekly':{'current':'weekly-prompt-v2','earlier':frozenset({'weekly-prompt-v1'}),'revoked':frozenset()}}
+        with patch.dict(app.PROMPT_POLICIES,policies):
+            for html,text in ((self.daily(),'daily cached'),(self.weekly(),'weekly cached')):
+                self.assertIn('Evidence: CURRENT',html)
+                self.assertIn('Narrative instructions: EARLIER VERSION',html)
+                self.assertIn('Prompt audit: HASH NOT RECORDED',html)
+                self.assertIn(text,html)
+        policies['daily']['revoked']=frozenset({'daily-prompt-v1'})
+        policies['weekly']['revoked']=frozenset({'weekly-prompt-v1'})
+        with patch.dict(app.PROMPT_POLICIES,policies):
+            for html,text in ((self.daily(),'daily cached'),(self.weekly(),'weekly cached')):
+                self.assertIn('Evidence: CURRENT',html)
+                self.assertIn('Narrative instructions: REVOKED',html)
+                self.assertIn('Prompt audit: HASH NOT RECORDED',html)
+                self.assertNotIn(text,html)
+        # Reading status never modifies historical reports or repairs hashes.
+        for old,date in ((before_daily,'2026-12-03'),(before_weekly,'WEEK:2026-11-23')):
+            expected=dict(old,prompt_hash=None)
+            self.assertEqual(self.row(date),expected)
+
+    def test_stale_evidence_current_version_and_missing_hash_coexist(self):
+        with patch.object(app,'call_groq',return_value='earlier evidence'):
+            self.daily(True)
+        self.update('2026-12-03',prompt_hash=None)
+        with sqlite3.connect(self.db) as c:
+            c.execute("UPDATE bars SET close=345.70 WHERE symbol='DIACABS' AND date='2026-12-02'")
+        html=self.daily()
+        self.assertIn('Evidence: STALE',html)
+        self.assertIn('Narrative instructions: CURRENT VERSION',html)
+        self.assertIn('Prompt audit: HASH NOT RECORDED',html)
+        self.assertIn('earlier evidence',html)
+
+    def test_missing_version_and_hash_are_independently_reported(self):
+        with patch.object(app,'call_groq',return_value='unverified version'):
+            self.daily(True)
+        self.update('2026-12-03',prompt_version=None,prompt_hash=None)
+        html=self.daily()
+        self.assertIn('Evidence: CURRENT',html)
+        self.assertIn('Narrative instructions: VERSION NOT VERIFIED',html)
+        self.assertIn('Prompt audit: HASH NOT RECORDED',html)
+        self.assertIn('unverified version',html)
+
     def test_hash_is_not_recomputed_to_determine_compatibility(self):
         with patch.object(app,'call_groq',return_value='stable version'):
             self.daily(True)
         self.update('2026-12-03',prompt_hash='different-audit-fingerprint')
         html=self.daily();self.assertIn('Evidence: CURRENT',html);self.assertIn('Narrative instructions: CURRENT VERSION',html)
+        self.assertIn('Prompt audit: HASH RECORDED',html)  # presence only, not validation
     def test_revoked_daily_and_weekly_are_not_displayed_or_reused(self):
         with patch.object(app,'call_groq',side_effect=['revoked daily text','revoked weekly text']) as provider:
             self.daily(True)

@@ -1552,3 +1552,43 @@ files but pass. DIACABS and SBIN scratch SHA-256 remain unchanged at
 12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f.
 No real database migration, WAL change, live provider or production
 publication occurred.
+
+## G2.9 prompt-hash availability correction — working-copy candidate
+
+Base: 68f46b038f5410ef02bf5ef5b9123453393312fe. This section
+supersedes the preceding statement that a missing prompt hash makes the
+narrative version unverified. The owner-approved contract assigns version
+compatibility solely to prompt_version and the explicit Daily/Weekly
+current, earlier and revoked registries. A missing/unknown version still
+yields VERSION NOT VERIFIED; REVOKED still wins regardless of hash.
+Evidence freshness remains independently determined by the evidence hash
+and schema. The prompt audit displays HASH RECORDED or HASH NOT RECORDED
+separately in Daily and Weekly views. HASH RECORDED means presence only;
+it does not verify correctness or authenticity, compare against a newly
+built prompt, or establish historical knowledge time.
+
+Before the fix, two targeted tests were run against the prior code and
+both failed on the reported missing-hash/version coupling. The old
+missing-hash subcase is superseded by stronger independent checks; its
+unknown-version and legacy-version assertions remain. New tests cover
+current, explicitly earlier and revoked Daily and Weekly versions with
+missing hashes, unknown version and missing hash, stale evidence with a
+current version and missing hash, preserved old report rows, and a
+recorded noncanonical fingerprint that does not alter compatibility.
+The view never edits the stored hash. No schema migration, source data,
+Layer 1, State Engine, prompt instructions or production configuration
+was changed. The old registry remains empty for actual earlier/revoked
+versions pending explicit policy decisions. Existing cross-file journal
+activation, legacy web ingestion and real-data validation limitations
+remain open; this candidate is not Gate 2 final acceptance.
+
+Final working-copy verification: 407 root test identities in groups
+81/81, 71/71, 130/130 and 123/125 (two optional SBIN checks skipped);
+the two SBIN checks passed separately. Isolated suite 29/29. Thus 436
+unique tests are accounted for: the 433-test baseline and three added
+independence checks. No prior test identity was removed. The focused
+prompt-policy suite passed 15/15. DIACABS and SBIN scratch hashes stayed
+8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba and
+12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f.
+No operational database, journal mode, real provider or main branch was
+changed. This remains a review candidate, not production sign-off.
