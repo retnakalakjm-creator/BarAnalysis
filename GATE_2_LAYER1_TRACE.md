@@ -1592,3 +1592,49 @@ prompt-policy suite passed 15/15. DIACABS and SBIN scratch hashes stayed
 12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f.
 No operational database, journal mode, real provider or main branch was
 changed. This remains a review candidate, not production sign-off.
+
+## Finding 3 — event retractions and journal scope (review only)
+
+Review base: 50f1262ef535b6210c0bda217c277230deb8b374. The isolated
+knowledge journal is not consulted by the app story path. It reconstructs
+separate scratch databases. The current report evidence hash therefore
+cannot detect journal-only revision, retraction or knowledge-time changes;
+CURRENT is limited to captured application evidence and does not mean
+journal-verified or historically point-in-time.
+
+state_engine.persist_event_run records membership differences between
+successive active event snapshots: absent keys become retracted, and
+changed content with the same key becomes superseded. Existing regression
+test_event_absent_from_a_corrected_replay_is_retracted_not_deleted
+corrects a bar then calls run(); it supports that particular case, not
+an invariant that all retractions are bar-coupled. The standard run()
+passes its own replay output to persistence, but persist_event_run is a
+callable API accepting a supplied event list with no provenance check
+binding it to a replay or to bar changes. Revisions do not establish why
+an event disappeared. A rule, calendar or other input change can also
+alter replay without an OHLCV correction.
+
+A controlled synthetic scratch-DB probe ran replay for T, persisted its
+one candidate, then called persist_event_run with an empty supplied event
+list at the same as-of date without changing bars. The active valid view
+went from one event to zero and recorded one retracted revision. A fresh
+app.capture_story still replayed and included that candidate, and its
+report evidence hash was unchanged. This demonstrates a reachable API
+inconsistency, not evidence that a real owner retracted an event, that
+manually adjudicated retractions are an implemented policy, or that the
+normal run() independently adjudicates them. No source or real DB changed.
+
+Decision remains open: either explicitly adopt and enforce replay-only
+runs as authoritative with persisted revisions as audit metadata, including
+how to handle contradictory stored runs, or define persisted independent
+retractions as authoritative and make the story path honour them. Do not
+silently assume either. Until resolved, do not claim consistency between
+active persisted membership and the current report, or final Gate 2 closure.
+Journal integration and journal-state identity remain deferred unless the
+owner chooses to pull them into this gate. Simply hashing a disconnected
+journal is not evidence that its revisions governed the displayed bars.
+
+Two focused synthetic policy tests use unregistered daily-prompt-v3 /
+weekly-prompt-v3 against a current v5 and assert VERSION NOT VERIFIED,
+not inferred EARLIER VERSION, while the report and evidence status remain
+intact. The added cases are controls; no real prompt version is registered.

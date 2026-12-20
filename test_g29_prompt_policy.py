@@ -126,6 +126,32 @@ class PromptPolicy(unittest.TestCase):
         self.assertIn('Prompt audit: HASH NOT RECORDED',html)
         self.assertIn('unverified version',html)
 
+    def test_unregistered_daily_v3_is_not_assumed_earlier_than_v5(self):
+        with patch.object(app,'call_groq',return_value='retained daily'):
+            self.daily(True)
+        self.update('2026-12-03',prompt_version='daily-prompt-v3')
+        before=self.row('2026-12-03')
+        with patch.dict(app.PROMPT_POLICIES,{'daily':{'current':'daily-prompt-v5','earlier':frozenset(),'revoked':frozenset()}}):
+            html=self.daily()
+        self.assertIn('Evidence: CURRENT',html)
+        self.assertIn('Narrative instructions: VERSION NOT VERIFIED',html)
+        self.assertIn('Prompt audit: HASH RECORDED',html)
+        self.assertIn('retained daily',html)
+        self.assertEqual(self.row('2026-12-03'),before)
+
+    def test_unregistered_weekly_v3_is_not_assumed_earlier_than_v5(self):
+        with patch.object(app,'call_groq',return_value='retained weekly'):
+            self.client.post('/weekly/generate',data={'symbol':'DIACABS','week':'2026-11-23','mode':'regenerate'},follow_redirects=True)
+        self.update('WEEK:2026-11-23',prompt_version='weekly-prompt-v3')
+        before=self.row('WEEK:2026-11-23')
+        with patch.dict(app.PROMPT_POLICIES,{'weekly':{'current':'weekly-prompt-v5','earlier':frozenset(),'revoked':frozenset()}}):
+            html=self.weekly()
+        self.assertIn('Evidence: CURRENT',html)
+        self.assertIn('Narrative instructions: VERSION NOT VERIFIED',html)
+        self.assertIn('Prompt audit: HASH RECORDED',html)
+        self.assertIn('retained weekly',html)
+        self.assertEqual(self.row('WEEK:2026-11-23'),before)
+
     def test_hash_is_not_recomputed_to_determine_compatibility(self):
         with patch.object(app,'call_groq',return_value='stable version'):
             self.daily(True)
