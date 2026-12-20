@@ -1485,3 +1485,70 @@ reports an unclosed source file; that test passed. Source SHA-256 remains
 8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba
 (DIACABS) and 12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f
 (SBIN scratch). No operational database touched.
+
+## G2.9 prompt-version policy — working-copy candidate
+
+Base: 80a76f3d7d3836ecbd7607e6d1da52b01a9077c2. Owner approved
+independent evidence and instruction-version statuses. This candidate
+implements the Daily and Weekly display checks without changing any
+Layer 1 formula, State Engine rule, schema, live database, or operating
+journal mode. Production publication and final Gate 2 acceptance remain
+outside this work.
+
+* New generated rows identify their prompt contracts separately as
+  daily-prompt-v1 and weekly-prompt-v1. Their evidence status is calculated
+  independently of prompt_version and prompt_hash. A matching evidence hash
+  stays CURRENT even if the narrative version is earlier or unknown.
+* An explicit view-specific registry identifies the current, approved
+  earlier and revoked versions. There are no earlier or revoked entries
+  asserted by default; future entries require an approved policy change.
+  Unknown identifiers, missing version or missing prompt hash display
+  VERSION NOT VERIFIED. In particular, the previously shared legacy label
+  story-prompt-v1 is not silently assumed to be a specifically approved
+  Daily or Weekly version. Its reports remain evidence-current if the
+  evidence verifies and remain available with the version-unverified label.
+* A registered earlier version displays EARLIER VERSION independently of
+  CURRENT/STALE/GENERATION_INPUT_CHANGED/EVIDENCE_NOT_VERIFIED, and its text
+  remains available. A registered revoked version displays REVOKED and its
+  text is withheld from Daily and Weekly output and from forbidden-opening
+  context; the stored historical row is preserved. Revocation is also
+  rechecked after the provider returns, so a report whose version is revoked
+  mid-generation is saved for audit but not presented as usable.
+* Evidence hash, prompt hash, version, system instruction, keys and formatted
+  prompt are frozen before the provider call. New prompt hashes are SHA-256
+  of canonical JSON containing the actual system and user prompt strings;
+  the version is a separate stored identifier, and model/provider settings
+  are not included. Existing story-prompt-v1 hashes were created under the
+  former version-containing hash format and are retained unchanged. Prompt
+  hashes are audit fingerprints, never compared with reconstructed prompts
+  to determine version compatibility.
+* Version increments and registration/revocation are manual, reviewed
+  source-configuration decisions, not automatic detection of prompt edits.
+  This candidate provides no operational prompt-governance UI. A version
+  that is not explicitly revoked is not automatically certified against
+  unknown historical defects.
+
+Focused HTTP tests cover Daily and Weekly version labels and exact prompt
+hashes; current evidence with earlier/unknown/legacy/missing prompt identity;
+stale evidence with earlier version; missing evidence with a current or
+revoked version; unknown hash values not affecting compatibility; retained
+rows after regeneration; no revoked text in display or regeneration context;
+active and mid-generation revocation; and frozen generation inputs despite
+an intervening configuration change. Regeneration and mutable DB operations
+are confined to disposable copies and the provider is mocked. Historic
+knowledge-time, journal activation, the disabled legacy web importer,
+real DIACABS candidate validation and real 20-week Weekly controls retain
+their previously recorded limitations.
+
+Final working-copy verification: 404 root test identities in groups
+81/81, 71/71, 130/130 and 120/122 (two optional SBIN tests skipped);
+the two SBIN checks passed separately; isolated suite 29/29. Thus 433
+unique tests accounted for: the 421-test baseline plus 12 prompt-policy
+tests. All prior root and isolated identities remain. The full suite ran
+against the final exact-input hashing implementation. A 27-test focused
+run also passed. Existing tests emit ResourceWarnings for unclosed test
+files but pass. DIACABS and SBIN scratch SHA-256 remain unchanged at
+8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba and
+12e5e1d51e85f2712d48d43b00954afeb38bb92df8cba4fa2ce7f152dce4877f.
+No real database migration, WAL change, live provider or production
+publication occurred.

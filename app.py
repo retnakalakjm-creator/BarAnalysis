@@ -310,7 +310,11 @@ def capture_story(symbol, day):
 
 
 EVIDENCE_SCHEMA_VERSION = "story-evidence-v1"
-PROMPT_VERSION = "story-prompt-v1"
+# Approved versions are explicit: an unknown identifier is not assumed old.
+PROMPT_POLICIES = {
+    "daily": {"current": "daily-prompt-v1", "earlier": frozenset(), "revoked": frozenset()},
+    "weekly": {"current": "weekly-prompt-v1", "earlier": frozenset(), "revoked": frozenset()},
+}
 
 
 def payload_hash(payload):
@@ -329,14 +333,38 @@ def evidence_hash(facts, view="daily"):
     return payload_hash({"schema": EVIDENCE_SCHEMA_VERSION, "view": view, "facts": included})
 
 
+def active_prompt_version(view):
+    policy = PROMPT_POLICIES[view]
+    if policy["current"] in policy["revoked"]:
+        raise RuntimeError("current narrative instructions are revoked")
+    return policy["current"]
+
+
 def prompt_hash(system, prompt):
-    return payload_hash({"version": PROMPT_VERSION, "system": system, "prompt": prompt})
+    """Fingerprint the exact provider instruction and user text, not the version label."""
+    return payload_hash({"system": system, "prompt": prompt})
+
+
+def narrative_status(row, view):
+    if row is None:
+        return None
+    policy = PROMPT_POLICIES[view]
+    version = row["prompt_version"]
+    if version in policy["revoked"]:
+        return "REVOKED"
+    if not version or not row["prompt_hash"]:
+        return "VERSION NOT VERIFIED"
+    if version == policy["current"]:
+        return "CURRENT VERSION"
+    if version in policy["earlier"]:
+        return "EARLIER VERSION"
+    return "VERSION NOT VERIFIED"
 
 
 def report_status(row, current_hash):
     if row is None:
         return None
-    if not row["evidence_hash"] or not row["prompt_hash"] or not row["prompt_version"] or row["evidence_schema_version"] != EVIDENCE_SCHEMA_VERSION:
+    if not row["evidence_hash"] or row["evidence_schema_version"] != EVIDENCE_SCHEMA_VERSION:
         return "EVIDENCE_NOT_VERIFIED"
     if row["generation_input_changed"]:
         return "GENERATION_INPUT_CHANGED"
@@ -356,14 +384,13 @@ def snapshot_inputs(symbol, day, report_key):
         report = c.execute("SELECT * FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
                            (symbol, report_key)).fetchone()
         avoid = [" ".join(r["text"].split()[:6]) for r in
-                 c.execute("SELECT text FROM reports WHERE symbol=? AND date NOT LIKE 'WEEK:%' "
-                           "ORDER BY id DESC LIMIT 5", (symbol,))]
+                 c.execute("SELECT text,prompt_version,prompt_hash FROM reports WHERE symbol=? AND date NOT LIKE 'WEEK:%' "
+                           "ORDER BY id DESC LIMIT 5", (symbol,)) if narrative_status(r, "daily") != "REVOKED"]
         return facts, report, avoid
 
 
-def save_generated_report(symbol, day, report_key, text, facts, system, prompt):
+def save_generated_report(symbol, day, report_key, text, generated_hash, version, generated_prompt_hash):
     view = "weekly" if report_key.startswith("WEEK:") else "daily"
-    generated_hash = evidence_hash(facts, view)
     connection = sqlite3.connect(DB, isolation_level=None)
     connection.row_factory = sqlite3.Row
     try:
@@ -374,7 +401,7 @@ def save_generated_report(symbol, day, report_key, text, facts, system, prompt):
                            "prompt_version,prompt_hash,generation_input_changed) "
                            "VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?)",
                            (symbol, report_key, text, generated_hash, EVIDENCE_SCHEMA_VERSION,
-                            PROMPT_VERSION, prompt_hash(system, prompt), int(changed)))
+                            version, generated_prompt_hash, int(changed)))
         connection.commit()
         return "GENERATION_INPUT_CHANGED" if changed else "CURRENT"
     except BaseException:
@@ -609,12 +636,17 @@ def make_week_conclusion(symbol, week, cutoff, regen):
     wk_f["story_evidence"] = facts["story_evidence"]
     if wk_f.get("wk_status") != "complete":
         raise ValueError("this week is not complete yet, so its weekly conclusion cannot be written")
-    if not regen and cached and report_status(cached, evidence_hash(facts, "weekly")) == "CURRENT":
+    if not regen and cached and report_status(cached, evidence_hash(facts, "weekly")) == "CURRENT" and narrative_status(cached, "weekly") != "REVOKED":
         return cached["text"]
     keys = list(wk_f.keys())
+    version, system = active_prompt_version("weekly"), WEEKLY_SYSTEM
     prompt = build_prompt(symbol, wk_f, [], keys)
-    text = write_narrative(symbol, wk_f, [], WEEKLY_SYSTEM, keys)
-    save_generated_report(symbol, cutoff, f"WEEK:{week}", text, facts, WEEKLY_SYSTEM, prompt)
+    generated_hash = evidence_hash(facts, "weekly")
+    generated_prompt_hash = prompt_hash(system, prompt)
+    text = write_narrative(symbol, wk_f, [], system, keys)
+    save_generated_report(symbol, cutoff, f"WEEK:{week}", text, generated_hash, version, generated_prompt_hash)
+    if narrative_status({"prompt_version": version, "prompt_hash": generated_prompt_hash}, "weekly") == "REVOKED":
+        raise RuntimeError("the generated report is withheld because its narrative instructions were revoked")
     return text
 
 
@@ -626,11 +658,17 @@ def get_report(symbol, day, regen):
                 "so no ProVSA reading is given for this date."), facts
     if cached and not regen:
         facts["report_status"] = report_status(cached, evidence_hash(facts))
-        return cached["text"], facts
-    prompt = build_prompt(symbol, facts, avoid, PROMPT_KEYS)
-    text = write_narrative(symbol, dict(facts), avoid, SYSTEM, PROMPT_KEYS)
-    facts["report_status"] = save_generated_report(symbol, day, day, text, facts, SYSTEM, prompt)
-    return text, facts
+        facts["narrative_status"] = narrative_status(cached, "daily")
+        return None if facts["narrative_status"] == "REVOKED" else cached["text"], facts
+    version, system, keys = active_prompt_version("daily"), SYSTEM, list(PROMPT_KEYS)
+    prompt = build_prompt(symbol, facts, avoid, keys)
+    generated_hash = evidence_hash(facts)
+    generated_prompt_hash = prompt_hash(system, prompt)
+    text = write_narrative(symbol, dict(facts), avoid, system, keys)
+    facts["report_status"] = save_generated_report(symbol, day, day, text, generated_hash, version, generated_prompt_hash)
+    facts["narrative_status"] = narrative_status({"prompt_version":version,
+                                                  "prompt_hash":generated_prompt_hash}, "daily")
+    return None if facts["narrative_status"] == "REVOKED" else text, facts
 
 # ---------- NSE download ----------
 NSE_HOME = "https://www.nseindia.com"
@@ -755,7 +793,13 @@ def index():
             text, f = get_report(symbol, day, bool(request.args.get("regen")))
             evidence = f["story_evidence"]
             if f.get("report_status"):
-                messages.append(f["report_status"])
+                messages.append("Evidence: " + f["report_status"])
+            if f.get("narrative_status"):
+                messages.append("Narrative instructions: " + f["narrative_status"])
+                if f["narrative_status"] == "EARLIER VERSION":
+                    messages.append("This report remains available. Regenerate to apply the current narrative instructions.")
+                elif f["narrative_status"] == "REVOKED":
+                    messages.append("This report is withheld because its narrative instructions were revoked.")
             if f["sessions_in_baseline"] is None:
                 messages.append("Prior-session baseline unavailable.")
             elif f["sessions_in_baseline"] < BASELINE_N:
@@ -785,10 +829,17 @@ def weekly():
             evidence = f["story_evidence"]
             wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
             can_generate = wk_f.get("wk_status") == "complete"
-            text = cached["text"] if cached else None
+            narrative = narrative_status(cached, "weekly")
+            text = cached["text"] if cached and narrative != "REVOKED" else None
             status = report_status(cached, evidence_hash(f, "weekly"))
             if status:
-                messages.append(status)
+                messages.append("Evidence: " + status)
+            if narrative:
+                messages.append("Narrative instructions: " + narrative)
+                if narrative == "EARLIER VERSION":
+                    messages.append("This report remains available. Regenerate to apply the current narrative instructions.")
+                elif narrative == "REVOKED":
+                    messages.append("This report is withheld because its narrative instructions were revoked.")
             if not can_generate:
                 messages.append("This week is not complete yet. The weekly conclusion can be generated once the last session of the week is stored, or the remaining days are marked as holidays.")
             elif text is None:
