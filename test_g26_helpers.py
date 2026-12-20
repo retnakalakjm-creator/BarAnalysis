@@ -149,7 +149,9 @@ class Helpers(unittest.TestCase):
             self.assertIn(b"MOCK REPORT",r.data)
             self.assertIn(b"0.76",r.data)
             facts=mocked.call_args.args[1]
-            self.assertEqual(facts,app.compute("DIACABS","2026-12-03"))
+            evidence = facts["story_evidence"]
+            self.assertEqual({k:v for k,v in facts.items() if k != "story_evidence"}, app.compute("DIACABS","2026-12-03"))
+            self.assertEqual(evidence["metrics"]["close"], facts["close"])
             r=client.get("/weekly?symbol=DIACABS&week=2026-11-30")
             self.assertEqual(r.status_code,200)
             self.assertIn(b"Week to date",r.data)

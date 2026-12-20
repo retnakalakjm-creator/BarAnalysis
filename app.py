@@ -1,4 +1,4 @@
-import os, sqlite3, io, zipfile, re
+import os, sqlite3, io, zipfile, re, json
 import pandas as pd
 import requests
 from datetime import date, datetime
@@ -259,6 +259,31 @@ def compute(symbol, day):
     }
 
 
+def story_evidence(symbol, day, facts):
+    """Gated story evidence and replay references for this effective cutoff."""
+    import metrics_v2 as M
+    import state_engine as S
+    layer = M.story_layer1(DB, symbol, day)
+    availability = layer["availability"]
+    if availability["session_status"] != "AVAILABLE":
+        raise ValueError(availability["gates"][0]["reason"])
+    frame = M.load_bars(symbol, day, DB, primary_scope="EQ")
+    dates = frame.loc[(frame["date"] < day) & (frame["session_type"] == "normal"), "date"].tail(3).tolist()[::-1]
+    _, events = S.replay(DB, symbol, day, primary_scope="EQ")
+    refs = [{k: e[k] for k in ("candidate_id", "event_date", "status", "level")} for e in events]
+    daily = layer["metrics"]["daily"]
+    intraday = daily.get("open_to_close_pct") if availability["gap_and_intraday_available"] else None
+    keys = ("date", "special_session", "open", "high", "low", "close", "prev_close", "result_pct", "gap_pct",
+            "close_loc_pct", "spread_ratio", "volume_ratio", "delivery_qty_ratio", "delivery_pct",
+            "delivery_pct_median_20", "sessions_in_baseline", "wk_status", "wk_sessions", "wk_close",
+            "wk_high", "wk_low", "wk_range_ratio", "wk_volume_ratio", "wk_delivery_qty_ratio",
+            "wk_baseline_weeks_used")
+    return {"availability": availability, "daily_gate": layer["daily_gate"],
+            "weekly_gate": layer["weekly_gate"], "lifecycle_events": refs,
+            "historical_session_references": dates,
+            "metrics": {**{k: facts[k] for k in keys}, "open_to_close_pct": intraday}}
+
+
 def daily_table(f):
     p = f.get("delivery_pct")
     m = f.get("delivery_pct_median_20")
@@ -288,7 +313,7 @@ PROMPT_KEYS = ["date", "prev_close", "open", "high", "low", "close", "result_pct
                "wk_volume_ratio", "wk_delivery_qty_ratio", "wk_delivery_pct",
                "wk_delivery_pct_median_20", "wk_effort_result", "wk_high_vs_prior_week",
                "wk_low_vs_prior_week", "wk_recent_high_20w", "wk_recent_low_20w",
-               "wk_previous_weeks"]
+               "wk_previous_weeks", "story_evidence"]
 
 SYSTEM = """You are a ProVSA analyst writing a detailed daily account for one NSE stock, anchored to the weekly frame.
 Use only the facts provided. Never invent or infer any price, level, date, cause or future outcome. Never use information from after the session date.
@@ -399,7 +424,7 @@ def build_prompt(symbol, f, avoid, keys):
     for k in keys:
         if k not in f:
             continue
-        lines.append(f"{k}: {fmt(f[k])}")
+        lines.append(f"{k}: " + (json.dumps(f[k], ensure_ascii=False, sort_keys=True, allow_nan=False) if k == "story_evidence" else fmt(f[k])))
     p = f"Stock: {symbol}\nFacts (the only numbers you may use):\n" + "\n".join(lines)
     if avoid:
         p += "\nForbidden openings: " + " | ".join(avoid)
@@ -484,6 +509,7 @@ def make_week_conclusion(symbol, week, cutoff, regen):
     f = compute(symbol, cutoff)
     wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
     wk_f["wk_daily_summary"] = f.get("wk_daily_summary", "Unavailable")
+    wk_f["story_evidence"] = story_evidence(symbol, cutoff, f)
     if wk_f.get("wk_status") != "complete":
         raise ValueError("this week is not complete yet, so its weekly conclusion cannot be written")
     if not regen:
@@ -500,6 +526,7 @@ def make_week_conclusion(symbol, week, cutoff, regen):
 # ---------- daily (independent of weekly) ----------
 def get_report(symbol, day, regen):
     f = compute(symbol, day)
+    f["story_evidence"] = story_evidence(symbol, day, f)
     if f["special_session"]:
         return ("Special trading session (Muhurat or other non-standard hours). "
                 "Volume and spread are not comparable with normal sessions, "
@@ -583,6 +610,7 @@ Date: <select name="date">
 {% if missing %}<form method="post" action="/fetch_missing"><button>Fetch missing days from NSE</button></form>{% endif %}
 {% if table %}<table>{% for k,v in table %}<tr><td>{{k}}</td><td>{{v}}</td></tr>{% endfor %}</table>{% endif %}
 {% if text %}<div class="report">{{text}}</div>{% endif %}
+{% if evidence is not none %}<script type="application/json" id="story-evidence">{{ evidence|tojson }}</script>{% endif %}
 <hr>
 <h3>Upload bhavcopy files</h3>
 <form method="post" action="/upload" enctype="multipart/form-data">
@@ -615,6 +643,7 @@ Week starting: <select name="week" onchange="this.form.submit()">
 <button name="mode" value="regenerate" {% if not can_generate %}disabled{% endif %}>Regenerate</button>
 </form>
 {% if text %}<h3>Weekly conclusion</h3><div class="report">{{text}}</div>{% endif %}
+{% if evidence is not none %}<script type="application/json" id="story-evidence">{{ evidence|tojson }}</script>{% endif %}
 </body></html>
 """
 
@@ -633,11 +662,12 @@ def index():
     if day not in dates:
         day = dates[0] if dates else ""
     week = week_start_of(day) if day else ""
-    text, table = None, None
+    text, table, evidence = None, None, None
     messages = list(get_flashed_messages())
     if symbol and day:
         try:
             text, f = get_report(symbol, day, bool(request.args.get("regen")))
+            evidence = f["story_evidence"]
             if f["sessions_in_baseline"] is None:
                 messages.append("Prior-session baseline unavailable.")
             elif f["sessions_in_baseline"] < BASELINE_N:
@@ -646,7 +676,7 @@ def index():
         except Exception as e:
             messages.append(f"Could not build report: {e}")
     return render_template_string(PAGE, symbols=symbols, symbol=symbol, dates=dates, day=day, week=week,
-                                  text=text, table=table, messages=messages, missing=missing_days())
+                                  text=text, table=table, messages=messages, missing=missing_days(), evidence=evidence)
 
 @app.route("/weekly")
 def weekly():
@@ -659,11 +689,12 @@ def weekly():
     week = request.args.get("week")
     if week not in cutoff_map:
         week = week_list[0] if week_list else ""
-    facts, text, can_generate = None, None, False
+    facts, text, can_generate, evidence = None, None, False, None
     messages = list(get_flashed_messages())
     if symbol and week:
         try:
             f = compute(symbol, cutoff_map[week])
+            evidence = story_evidence(symbol, cutoff_map[week], f)
             wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
             can_generate = wk_f.get("wk_status") == "complete"
             text = cached_week_text(symbol, week)
@@ -679,7 +710,7 @@ def weekly():
         except Exception as e:
             messages.append(f"Could not build weekly view: {e}")
     return render_template_string(WEEKLY_PAGE, symbols=symbols, symbol=symbol, weeks=week_list, week=week,
-                                  facts=facts, text=text, can_generate=can_generate, messages=messages)
+                                  facts=facts, text=text, can_generate=can_generate, messages=messages, evidence=evidence)
 
 @app.route("/weekly/generate", methods=["POST"])
 def weekly_generate():
