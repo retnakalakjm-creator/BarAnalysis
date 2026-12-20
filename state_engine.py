@@ -497,6 +497,67 @@ def _create_event_views(c):
                                     ORDER BY r.as_of DESC, r.run_seq DESC LIMIT 1)""")
 
 
+def _event_versions(symbol, events):
+    """Comparable replay identities; reject malformed or duplicate membership."""
+    versions = []
+    for event in events:
+        if event.get("symbol") != symbol or event.get("rules_version") != RULES["version"]:
+            raise RuntimeError("event does not match authoritative replay symbol or rules")
+        try:
+            versions.append((event["candidate_id"], event["event_date"], event["status"],
+                             event["rules_version"], _event_hash(event)))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError("invalid event supplied for replay") from exc
+    if len(set(versions)) != len(versions):
+        raise RuntimeError("duplicate events disagree with authoritative replay")
+    return set(versions)
+
+
+def verify_active_replay(db, symbol, as_of, events):
+    """Fail closed on a contradictory comparable active audit run; replay stays authoritative.
+
+    A missing run, another cutoff, or another rules version is not a comparable snapshot.
+    No audit rows are changed by this check.
+    """
+    with _db_conn(db) as c:
+        names = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        required = {"state_event_runs", "state_event_membership", "state_event_log"}
+        if not (names & required):
+            return
+        if not required <= names:
+            raise RuntimeError("persisted event audit tables are incomplete; replay cannot be verified")
+        try:
+            active = c.execute("SELECT run_seq, as_of, rules_version, n_events, snapshot_hash FROM state_event_runs "
+                               "WHERE symbol=? AND role='active' ORDER BY as_of DESC, run_seq DESC LIMIT 1",
+                               (symbol,)).fetchone()
+            if not active or active[1] != as_of or active[2] != RULES["version"]:
+                return
+            members = c.execute("SELECT m.candidate_id,m.event_date,m.status,m.rules_version,m.values_hash, "
+                                "l.level,l.evidence,l.payload,l.values_hash "
+                                "FROM state_event_membership m LEFT JOIN state_event_log l "
+                                "ON l.symbol=m.symbol AND l.candidate_id=m.candidate_id "
+                                "AND l.event_date=m.event_date AND l.status=m.status "
+                                "AND l.rules_version=m.rules_version AND l.values_hash=m.values_hash "
+                                "WHERE m.run_seq=? AND m.symbol=?", (active[0], symbol)).fetchall()
+            stored = set()
+            for row in members:
+                if row[8] is None:
+                    raise ValueError("missing event log record")
+                event = {"candidate_id": row[0], "event_date": row[1], "status": row[2],
+                         "rules_version": row[3], "level": row[5], "evidence": row[6],
+                         "payload": json.loads(row[7])}
+                if _event_hash(event) != row[4]:
+                    raise ValueError("event content mismatch")
+                stored.add(tuple(row[:5]))
+            total = c.execute("SELECT count(*) FROM state_event_membership WHERE run_seq=?", (active[0],)).fetchone()[0]
+            snapshot = hashlib.sha256((symbol + as_of + "|" + "|".join(sorted(row[4] for row in members))).encode()).hexdigest()
+            if (total != len(members) or len(members) != active[3] or len(stored) != len(members)
+                    or snapshot != active[4] or stored != _event_versions(symbol, events)):
+                raise ValueError("membership differs from replay")
+        except (sqlite3.Error, ValueError, TypeError, KeyError, RuntimeError) as exc:
+            raise RuntimeError("persisted active event run disagrees with authoritative replay; review or replay it again") from exc
+
+
 def persist_event_run(db, symbol, as_of, events):
     """Record one replay as a run. Append-only.
 
@@ -515,7 +576,15 @@ def persist_event_run(db, symbol, as_of, events):
     keys4 = {(r[1], r[2], r[3], r[4]) for r in rows}            # an event, whatever its content
     versions = {(r[1], r[2], r[3], r[4], r[5]) for r in rows}   # an event version
     snapshot = hashlib.sha256((symbol + as_of + "|" + "|".join(sorted(r[5] for r in rows))).encode()).hexdigest()
+    owned = not isinstance(db, sqlite3.Connection)
+    if not owned and not db.in_transaction:
+        raise RuntimeError("a borrowed connection requires an explicit transaction")
     with _db_conn(db) as c:
+        if owned:
+            c.execute("BEGIN IMMEDIATE")
+        _, authoritative = replay(c, symbol, as_of, primary_scope="EQ")
+        if _event_versions(symbol, events) != _event_versions(symbol, authoritative):
+            raise RuntimeError("supplied events disagree with authoritative replay")
         c.execute("""CREATE TABLE IF NOT EXISTS state_event_log (
                          symbol TEXT, candidate_id TEXT, event_date TEXT, status TEXT, rules_version TEXT,
                          values_hash TEXT, level REAL, evidence TEXT, payload TEXT,
@@ -535,10 +604,13 @@ def persist_event_run(db, symbol, as_of, events):
                          PRIMARY KEY (run_seq, symbol, candidate_id, event_date, status, rules_version, values_hash, action))""")
         same = c.execute("SELECT run_seq, role FROM state_event_runs WHERE symbol=? AND snapshot_hash=? "
                          "ORDER BY run_seq DESC LIMIT 1", (symbol, snapshot)).fetchone()
-        if same:
-            return {"event_run": "unchanged", "run_seq": same[0], "added": 0, "superseded": 0, "retracted": 0}
         latest = c.execute("SELECT run_seq, as_of FROM state_event_runs WHERE symbol=? AND role='active' "
                            "ORDER BY as_of DESC, run_seq DESC LIMIT 1", (symbol,)).fetchone()
+        # A -> B -> A must publish a new active membership, not reuse the old A run.
+        if same and (not latest or as_of < latest[1] or same[0] == latest[0]):
+            if same[1] == "active" and latest and same[0] == latest[0]:
+                verify_active_replay(c, symbol, as_of, authoritative)
+            return {"event_run": "unchanged", "run_seq": same[0], "added": 0, "superseded": 0, "retracted": 0}
         historical = bool(latest and as_of < latest[1])
         before = c.total_changes
         c.executemany("INSERT OR IGNORE INTO state_event_log VALUES (?,?,?,?,?,?,?,?,?)", rows)
@@ -566,7 +638,8 @@ def persist_event_run(db, symbol, as_of, events):
                     continue
                 c.execute("INSERT INTO state_event_revisions VALUES (?,?,?,?,?,?,?,?)",
                           (run_seq, symbol, p[0], p[1], p[2], p[3], p[4], action))
-        c.commit()
+        if owned:
+            c.commit()
     return {"event_run": role, "run_seq": run_seq, "added": added,
             "superseded": superseded, "retracted": retracted}
 
@@ -715,7 +788,7 @@ def persist_ledger(db, rows):
 
 
 def run(db, symbol, as_of):
-    state, events = replay(db, symbol, as_of)          # the only replay
+    state, events = replay(db, symbol, as_of)          # persistence validates against a fresh replay
     result = persist_event_run(db, symbol, as_of, events)
     state["event_run"] = result["event_run"]
     state["events_logged_this_run"] = result["added"]

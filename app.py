@@ -266,6 +266,7 @@ def story_evidence(symbol, day, facts, db=None):
     frame = M.load_bars(symbol, day, db, primary_scope="EQ")
     dates = frame.loc[(frame["date"] < day) & (frame["session_type"] == "normal"), "date"].tail(3).tolist()[::-1]
     _, events = S.replay(db, symbol, day, primary_scope="EQ")
+    S.verify_active_replay(db, symbol, day, events)
     refs = [{k: e[k] for k in ("candidate_id", "event_date", "status", "level")} for e in events]
     daily = layer["metrics"]["daily"]
     intraday = daily.get("open_to_close_pct") if availability["gap_and_intraday_available"] else None
