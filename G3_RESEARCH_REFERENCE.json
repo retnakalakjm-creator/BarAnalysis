@@ -1,0 +1,3054 @@
+{
+  "status": "RESEARCH_REFERENCE_ONLY_G3_OPEN",
+  "base_commit": "ae6bfe0baf4226d3a3e524ed2e6bfcae141b099f",
+  "pilot_sha256": "8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba",
+  "scope": "EQ",
+  "rules_version": "3g",
+  "knowledge_time": "UNVERIFIED",
+  "cases": [
+    {
+      "id": "01",
+      "date": "2026-11-16",
+      "view": "daily",
+      "source_extract": {
+        "name": "20261116_DIACABS.csv",
+        "sha256": "3597e06a4eadd786e0934b2e373529f4e265d3540f90b55e0e0c6244b1aa4d8e"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "EQ trading is recorded on 2026-11-16; the prior-period price comparison is unavailable.",
+        "open_question": "Prior-20 comparison unavailable: 8 of 20 prior sessions; 12 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); range or volume ratio unavailable. Delivery was 58.83%; it is supporting participation context.",
+        "watch": "Check the recorded gate reasons and allow the required EQ history to rebuild."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 8,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": true,
+          "week_in_progress": true,
+          "week_status": "week to date",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": true,
+          "close_location_available": true,
+          "gap_and_intraday_available": true,
+          "prior_week_return_available": true,
+          "prior_week_low_available": true,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "8 of 20 prior sessions"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "12 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "12 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 8 usable of 16 required"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": true,
+              "reason": null
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-11-16",
+          "special_session": false,
+          "open": 378.15,
+          "high": 386.0,
+          "low": 359.25,
+          "close": 368.1,
+          "prev_close": 378.15,
+          "result_pct": -2.6576755255850735,
+          "gap_pct": 0.0,
+          "close_loc_pct": 33.0841121495328,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 58.83,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": 8,
+          "wk_status": "week to date",
+          "wk_sessions": 1,
+          "wk_close": 368.1,
+          "wk_high": 386.0,
+          "wk_low": 359.25,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 1,
+          "open_to_close_pct": -2.6576755255850735,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "fc63b57f16cede703d2d96e136cc6b8eb72057b5feda8bf4d7ea829980ba30ce",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "FAIL_DELIVERY_BASELINE_WITHHOLDING_NOT_NAMED",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "daily",
+        "facts": {
+          "date": "2026-11-16",
+          "prev_close": 378.15,
+          "open": 378.15,
+          "high": 386.0,
+          "low": 359.25,
+          "close": 368.1,
+          "result_pct": -2.6576755255850735,
+          "gap_pct": 0.0,
+          "close_loc_pct": 33.0841121495328,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 58.83,
+          "delivery_pct_median_20": null,
+          "recent_high": null,
+          "recent_low": null,
+          "prev_session_low": 376.2,
+          "effort_result": "Unavailable",
+          "previous_sessions": "2026-11-13: result -0.04%, close within range 16.81%, volume vs prior 20 Unavailable, high 387.80, low 376.20, close 378.15 | 2026-11-12: result +0.24%, close within range 33.11%, volume vs prior 20 Unavailable, high 392.95, low 371.05, close 378.30 | 2026-11-11: result +1.55%, close within range 36.95%, volume vs prior 20 Unavailable, high 388.15, low 371.10, close 377.40",
+          "wk_status": "week to date",
+          "wk_result_pct": null,
+          "wk_close_loc_pct": 33.0841121495328,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": 58.82838996806458,
+          "wk_delivery_pct_median_20": null,
+          "wk_effort_result": "Unavailable",
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_previous_weeks": "week of 2026-11-09: result Unavailable, close within range 40.44%, high 392.95, low 368.10, close 378.15, delivery 54.68%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 8,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": true,
+              "week_in_progress": true,
+              "week_status": "week to date",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": true,
+              "close_location_available": true,
+              "gap_and_intraday_available": true,
+              "prior_week_return_available": true,
+              "prior_week_low_available": true,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "8 of 20 prior sessions"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "12 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "12 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 8 usable of 16 required"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": true,
+                  "reason": null
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-11-16",
+              "observations": [
+                "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+              ],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 12 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 12 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)",
+                  "delivery_baseline_insufficient: 8 usable of 16 required"
+                ],
+                "integrity_sessions": [],
+                "usable": 8,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-11-16",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (week to date), not a complete weekly candle",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "week to date"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-11-13",
+              "2026-11-12",
+              "2026-11-11"
+            ],
+            "metrics": {
+              "date": "2026-11-16",
+              "special_session": false,
+              "open": 378.15,
+              "high": 386.0,
+              "low": 359.25,
+              "close": 368.1,
+              "prev_close": 378.15,
+              "result_pct": -2.6576755255850735,
+              "gap_pct": 0.0,
+              "close_loc_pct": 33.0841121495328,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 58.83,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": 8,
+              "wk_status": "week to date",
+              "wk_sessions": 1,
+              "wk_close": 368.1,
+              "wk_high": 386.0,
+              "wk_low": 359.25,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 1,
+              "open_to_close_pct": -2.6576755255850735,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "02",
+      "date": "2026-12-02",
+      "view": "daily",
+      "source_extract": {
+        "name": "20261202_DIACABS.csv",
+        "sha256": "b6f1b4c735b77c91bb3946ff32727614649aa9710a746584f09050260e778e82"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "EQ trading is recorded on 2026-12-02; the prior-period price comparison is unavailable.",
+        "open_question": "Prior-20 comparison unavailable: 19 of 20 prior sessions; 1 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); range or volume ratio unavailable. Delivery was 33.12%; it is supporting participation context.",
+        "watch": "Check the recorded gate reasons and allow the required EQ history to rebuild."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 19,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": true,
+          "week_in_progress": true,
+          "week_status": "week to date",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": true,
+          "close_location_available": true,
+          "gap_and_intraday_available": true,
+          "prior_week_return_available": true,
+          "prior_week_low_available": true,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "19 of 20 prior sessions"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "1 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "1 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": true,
+              "reason": null
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-12-02",
+          "special_session": false,
+          "open": 342.9,
+          "high": 352.0,
+          "low": 342.55,
+          "close": 346.7,
+          "prev_close": 345.1,
+          "result_pct": 0.46363372935380054,
+          "gap_pct": -0.6374963778615026,
+          "close_loc_pct": 43.915343915343726,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 33.12,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": 19,
+          "wk_status": "week to date",
+          "wk_sessions": 3,
+          "wk_close": 346.7,
+          "wk_high": 372.0,
+          "wk_low": 338.15,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 3,
+          "open_to_close_pct": 1.1081948089822138,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "e834302d7ed378e1bbc438dc6d063a37c791ad007b1d86c4485c2fbda505b571",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "FAIL_DELIVERY_BASELINE_WITHHOLDING_NOT_NAMED",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "daily",
+        "facts": {
+          "date": "2026-12-02",
+          "prev_close": 345.1,
+          "open": 342.9,
+          "high": 352.0,
+          "low": 342.55,
+          "close": 346.7,
+          "result_pct": 0.46363372935380054,
+          "gap_pct": -0.6374963778615026,
+          "close_loc_pct": 43.915343915343726,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 33.12,
+          "delivery_pct_median_20": null,
+          "recent_high": null,
+          "recent_low": null,
+          "prev_session_low": 338.15,
+          "effort_result": "Unavailable",
+          "previous_sessions": "2026-12-01: result -2.97%, close within range 43.85%, volume vs prior 20 Unavailable, high 354.00, low 338.15, close 345.10 | 2026-11-30: result -2.01%, close within range 20.05%, volume vs prior 20 Unavailable, high 372.00, low 351.55, close 355.65 | 2026-11-27: result +3.23%, close within range 71.87%, volume vs prior 20 Unavailable, high 368.00, low 350.05, close 362.95",
+          "wk_status": "week to date",
+          "wk_result_pct": null,
+          "wk_close_loc_pct": 25.258493353028083,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": 54.865600103739176,
+          "wk_delivery_pct_median_20": null,
+          "wk_effort_result": "Unavailable",
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_previous_weeks": "week of 2026-11-23: result Unavailable, close within range 65.39%, high 372.00, low 345.85, close 362.95, delivery 52.23% | week of 2026-11-16: result Unavailable, close within range 32.50%, high 386.00, low 352.00, close 363.05, delivery 53.76% | week of 2026-11-09: result Unavailable, close within range 40.44%, high 392.95, low 368.10, close 378.15, delivery 54.68%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 19,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": true,
+              "week_in_progress": true,
+              "week_status": "week to date",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": true,
+              "close_location_available": true,
+              "gap_and_intraday_available": true,
+              "prior_week_return_available": true,
+              "prior_week_low_available": true,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "19 of 20 prior sessions"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "1 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "1 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": true,
+                  "reason": null
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-12-02",
+              "observations": [
+                "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+              ],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 1 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 1 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ],
+                "integrity_sessions": [],
+                "usable": 19,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-12-02",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (week to date), not a complete weekly candle",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "week to date"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-12-01",
+              "2026-11-30",
+              "2026-11-27"
+            ],
+            "metrics": {
+              "date": "2026-12-02",
+              "special_session": false,
+              "open": 342.9,
+              "high": 352.0,
+              "low": 342.55,
+              "close": 346.7,
+              "prev_close": 345.1,
+              "result_pct": 0.46363372935380054,
+              "gap_pct": -0.6374963778615026,
+              "close_loc_pct": 43.915343915343726,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 33.12,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": 19,
+              "wk_status": "week to date",
+              "wk_sessions": 3,
+              "wk_close": 346.7,
+              "wk_high": 372.0,
+              "wk_low": 338.15,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 3,
+              "open_to_close_pct": 1.1081948089822138,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "03",
+      "date": "2026-12-03",
+      "view": "daily",
+      "source_extract": {
+        "name": "20261203_DIACABS.csv",
+        "sha256": "3c6e97f90e7a784d5a83e572027d27f2398029026337c7019f948cf949713d62"
+      },
+      "reference_story": {
+        "status": "AVAILABLE",
+        "where": "The close was ₹364.00, +4.99% against the previous trading close. The close was at 100.0% of the day’s range. It opened +1.44% from that close, then moved +3.50% from open to close.",
+        "open_question": "Range was 0.76× its prior-20 average; Volume was 0.85× its prior-20 average. Delivery was 56.72%; it is supporting participation context. The week is still in progress.",
+        "watch": "Watch the prior close, ₹346.70, as a reference for whether the latest advance is retained."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 20,
+          "baseline_window": 20,
+          "baseline_reliable": true,
+          "delivery_available": true,
+          "delivery_baseline_reliable": true,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": true,
+          "week_in_progress": true,
+          "week_status": "week to date",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": true,
+          "close_location_available": true,
+          "gap_and_intraday_available": true,
+          "prior_week_return_available": true,
+          "prior_week_low_available": true,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": true,
+              "reason": null
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-12-03",
+          "special_session": false,
+          "open": 351.7,
+          "high": 364.0,
+          "low": 351.0,
+          "close": 364.0,
+          "prev_close": 346.7,
+          "result_pct": 4.989904816844538,
+          "gap_pct": 1.442169022209403,
+          "close_loc_pct": 100.0,
+          "spread_ratio": 0.7609013754755635,
+          "volume_ratio": 0.8489062101977684,
+          "delivery_qty_ratio": 0.8950384536758207,
+          "delivery_pct": 56.72,
+          "delivery_pct_median_20": 52.36289205242533,
+          "sessions_in_baseline": 20,
+          "wk_status": "week to date",
+          "wk_sessions": 4,
+          "wk_close": 364.0,
+          "wk_high": 372.0,
+          "wk_low": 338.15,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 3,
+          "open_to_close_pct": 3.4972988342337255,
+          "baseline_start": "2026-11-03",
+          "baseline_end": "2026-12-02"
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "ac036541b4a1bec7c75a7728f67c352eef15927185823fbb9f2f1c80ab713d43",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "NO_FAILURE_IDENTIFIED_IN_BOUNDED_CHECKS",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "daily",
+        "facts": {
+          "date": "2026-12-03",
+          "prev_close": 346.7,
+          "open": 351.7,
+          "high": 364.0,
+          "low": 351.0,
+          "close": 364.0,
+          "result_pct": 4.989904816844538,
+          "gap_pct": 1.442169022209403,
+          "close_loc_pct": 100.0,
+          "spread_ratio": 0.7609013754755635,
+          "volume_ratio": 0.8489062101977684,
+          "delivery_qty_ratio": 0.8950384536758207,
+          "delivery_pct": 56.72,
+          "delivery_pct_median_20": 52.36289205242533,
+          "recent_high": 398.5,
+          "recent_low": 338.15,
+          "prev_session_low": 342.55,
+          "effort_result": "normal effort, decisive result",
+          "previous_sessions": "2026-12-02: result +0.46%, close within range 43.92%, volume vs prior 20 Unavailable, high 352.00, low 342.55, close 346.70 | 2026-12-01: result -2.97%, close within range 43.85%, volume vs prior 20 Unavailable, high 354.00, low 338.15, close 345.10 | 2026-11-30: result -2.01%, close within range 20.05%, volume vs prior 20 Unavailable, high 372.00, low 351.55, close 355.65",
+          "wk_status": "week to date",
+          "wk_result_pct": null,
+          "wk_close_loc_pct": 76.36632200886264,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": 55.1018215771408,
+          "wk_delivery_pct_median_20": null,
+          "wk_effort_result": "Unavailable",
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_previous_weeks": "week of 2026-11-23: result Unavailable, close within range 65.39%, high 372.00, low 345.85, close 362.95, delivery 52.23% | week of 2026-11-16: result Unavailable, close within range 32.50%, high 386.00, low 352.00, close 363.05, delivery 53.76% | week of 2026-11-09: result Unavailable, close within range 40.44%, high 392.95, low 368.10, close 378.15, delivery 54.68%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 20,
+              "baseline_window": 20,
+              "baseline_reliable": true,
+              "delivery_available": true,
+              "delivery_baseline_reliable": true,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": true,
+              "week_in_progress": true,
+              "week_status": "week to date",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": true,
+              "close_location_available": true,
+              "gap_and_intraday_available": true,
+              "prior_week_return_available": true,
+              "prior_week_low_available": true,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": true,
+                  "reason": null
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-12-03",
+              "observations": [
+                "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+              ],
+              "price_volume": {
+                "allowed": true,
+                "reasons": []
+              },
+              "delivery": {
+                "allowed": true,
+                "reasons": [],
+                "integrity_sessions": [],
+                "usable": 20,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-12-03",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (week to date), not a complete weekly candle",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "week to date"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-12-02",
+              "2026-12-01",
+              "2026-11-30"
+            ],
+            "metrics": {
+              "date": "2026-12-03",
+              "special_session": false,
+              "open": 351.7,
+              "high": 364.0,
+              "low": 351.0,
+              "close": 364.0,
+              "prev_close": 346.7,
+              "result_pct": 4.989904816844538,
+              "gap_pct": 1.442169022209403,
+              "close_loc_pct": 100.0,
+              "spread_ratio": 0.7609013754755635,
+              "volume_ratio": 0.8489062101977684,
+              "delivery_qty_ratio": 0.8950384536758207,
+              "delivery_pct": 56.72,
+              "delivery_pct_median_20": 52.36289205242533,
+              "sessions_in_baseline": 20,
+              "wk_status": "week to date",
+              "wk_sessions": 4,
+              "wk_close": 364.0,
+              "wk_high": 372.0,
+              "wk_low": 338.15,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 3,
+              "open_to_close_pct": 3.4972988342337255,
+              "baseline_start": "2026-11-03",
+              "baseline_end": "2026-12-02"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "04",
+      "date": "2026-11-08",
+      "view": "daily",
+      "source_extract": {
+        "name": "20261108_DIACABS.csv",
+        "sha256": "a41281f0e0494ce9c1ecbfa27cce7e3b7fdeadfe682c11c38ba53d5dbb41b7bf"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "EQ trading is recorded on 2026-11-08; the prior-period price comparison is unavailable.",
+        "open_question": "Prior-20 comparison unavailable: prior-session count unavailable; measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); range or volume ratio unavailable. Delivery was 68.00%; it is supporting participation context.",
+        "watch": "Check the recorded gate reasons and allow the required EQ history to rebuild."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": null,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": false,
+          "week_in_progress": true,
+          "week_status": "incomplete_data",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": true,
+          "close_comparison_available": false,
+          "close_location_available": false,
+          "gap_and_intraday_available": false,
+          "prior_week_return_available": true,
+          "prior_week_low_available": false,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "prior-session count unavailable"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": false,
+              "reason": "Previous-close comparison is unavailable"
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 4 usable of 16 required"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (incomplete_data), not a complete weekly candle; weekly data incomplete; observed non-EQ BE interruption from 2026-08-04 overlaps this week (mixed-series week); weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": false,
+              "reason": "weekly candle incomplete or unavailable"
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-11-08",
+          "special_session": true,
+          "open": 374.0,
+          "high": 378.0,
+          "low": 366.0,
+          "close": 371.35,
+          "prev_close": null,
+          "result_pct": null,
+          "gap_pct": null,
+          "close_loc_pct": null,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 68.0,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": null,
+          "wk_status": "incomplete_data",
+          "wk_sessions": 4,
+          "wk_close": null,
+          "wk_high": null,
+          "wk_low": null,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 0,
+          "open_to_close_pct": null,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "ebe8d24806921573d93c7d265aa231532f8a7970ada183f7036c187c7f4863f2",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "FAIL_DELIVERY_BASELINE_WITHHOLDING_NOT_NAMED",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "daily",
+        "facts": {
+          "date": "2026-11-08",
+          "prev_close": null,
+          "open": 374.0,
+          "high": 378.0,
+          "low": 366.0,
+          "close": 371.35,
+          "result_pct": null,
+          "gap_pct": null,
+          "close_loc_pct": null,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 68.0,
+          "delivery_pct_median_20": null,
+          "recent_high": null,
+          "recent_low": null,
+          "prev_session_low": null,
+          "effort_result": "Unavailable",
+          "previous_sessions": "2026-11-06: result -4.58%, close within range 7.60%, volume vs prior 20 Unavailable, high 390.10, low 369.05, close 370.65 | 2026-11-05: result +0.67%, close within range 44.17%, volume vs prior 20 Unavailable, high 398.50, low 380.50, close 388.45 | 2026-11-04: result +4.99%, close within range 100.00%, volume vs prior 20 Unavailable, high 385.85, low 360.00, close 385.85",
+          "wk_status": "incomplete_data",
+          "wk_result_pct": null,
+          "wk_close_loc_pct": null,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": null,
+          "wk_delivery_pct_median_20": null,
+          "wk_effort_result": "Unavailable",
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_previous_weeks": "Unavailable",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": null,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": false,
+              "week_in_progress": true,
+              "week_status": "incomplete_data",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": true,
+              "close_comparison_available": false,
+              "close_location_available": false,
+              "gap_and_intraday_available": false,
+              "prior_week_return_available": true,
+              "prior_week_low_available": false,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "prior-session count unavailable"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": false,
+                  "reason": "Previous-close comparison is unavailable"
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 4 usable of 16 required"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (incomplete_data), not a complete weekly candle; weekly data incomplete; observed non-EQ BE interruption from 2026-08-04 overlaps this week (mixed-series week); weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": false,
+                  "reason": "weekly candle incomplete or unavailable"
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-11-08",
+              "observations": [],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "measured session is muhurat, not an ordinary session",
+                  "withheld: 16 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "measured session is muhurat, not an ordinary session",
+                  "withheld: 16 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)",
+                  "delivery_baseline_insufficient: 4 usable of 16 required"
+                ],
+                "integrity_sessions": [],
+                "usable": 4,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-11-08",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (incomplete_data), not a complete weekly candle",
+                "withheld: weekly data incomplete",
+                "withheld: observed observed_non_eq_series:BE interruption from 2026-08-04 overlaps this week (mixed-series week)",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "incomplete_data"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-11-06",
+              "2026-11-05",
+              "2026-11-04"
+            ],
+            "metrics": {
+              "date": "2026-11-08",
+              "special_session": true,
+              "open": 374.0,
+              "high": 378.0,
+              "low": 366.0,
+              "close": 371.35,
+              "prev_close": null,
+              "result_pct": null,
+              "gap_pct": null,
+              "close_loc_pct": null,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 68.0,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": null,
+              "wk_status": "incomplete_data",
+              "wk_sessions": 4,
+              "wk_close": null,
+              "wk_high": null,
+              "wk_low": null,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 0,
+              "open_to_close_pct": null,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "05",
+      "date": "2026-11-08",
+      "view": "weekly",
+      "source_extract": {
+        "name": "20261108_DIACABS.csv",
+        "sha256": "a41281f0e0494ce9c1ecbfa27cce7e3b7fdeadfe682c11c38ba53d5dbb41b7bf"
+      },
+      "reference_story": {
+        "status": "UNAVAILABLE",
+        "where": "Weekly data is incomplete or unavailable.",
+        "open_question": "weekly candle incomplete or unavailable; week in progress (incomplete_data), not a complete weekly candle; weekly data incomplete; observed non-EQ BE interruption from 2026-08-04 overlaps this week (mixed-series week); weekly baseline not established (insufficient complete post-return weeks)",
+        "watch": "Check the source sessions and calendar."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": null,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": false,
+          "week_in_progress": true,
+          "week_status": "incomplete_data",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": true,
+          "close_comparison_available": false,
+          "close_location_available": false,
+          "gap_and_intraday_available": false,
+          "prior_week_return_available": true,
+          "prior_week_low_available": false,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "prior-session count unavailable"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": false,
+              "reason": "Previous-close comparison is unavailable"
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 4 usable of 16 required"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (incomplete_data), not a complete weekly candle; weekly data incomplete; observed non-EQ BE interruption from 2026-08-04 overlaps this week (mixed-series week); weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": false,
+              "reason": "weekly candle incomplete or unavailable"
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-11-08",
+          "special_session": true,
+          "open": 374.0,
+          "high": 378.0,
+          "low": 366.0,
+          "close": 371.35,
+          "prev_close": null,
+          "result_pct": null,
+          "gap_pct": null,
+          "close_loc_pct": null,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 68.0,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": null,
+          "wk_status": "incomplete_data",
+          "wk_sessions": 4,
+          "wk_close": null,
+          "wk_high": null,
+          "wk_low": null,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 0,
+          "open_to_close_pct": null,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "006587707dd63245fac6586650e14d5555889de80992daaf166d60b4bc175142",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "NO_FAILURE_IDENTIFIED_IN_BOUNDED_CHECKS",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "weekly",
+        "facts": {
+          "wk_start": "2026-11-02",
+          "wk_status": "incomplete_data",
+          "wk_title": null,
+          "wk_asof": null,
+          "wk_sessions": 4,
+          "wk_open": null,
+          "wk_high": null,
+          "wk_low": null,
+          "wk_close": null,
+          "wk_prev_close": null,
+          "wk_result_pct": null,
+          "wk_gap_pct": null,
+          "wk_open_to_close_pct": null,
+          "wk_close_loc_pct": null,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": null,
+          "wk_delivery_pct_median_20": null,
+          "wk_baseline_weeks_used": 0,
+          "wk_prior_week_start": null,
+          "wk_prior_high": null,
+          "wk_prior_low": null,
+          "wk_prior_close": null,
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_effort_result": "Unavailable",
+          "wk_previous_weeks": "Unavailable",
+          "wk_daily_summary": "2026-11-03: result Unavailable, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 100.00%, delivery 59.88% | 2026-11-04: result +4.99%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 100.00%, delivery 52.17% | 2026-11-05: result +0.67%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 44.17%, delivery 51.85% | 2026-11-06: result -4.58%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 7.60%, delivery 47.63%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": null,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": false,
+              "week_in_progress": true,
+              "week_status": "incomplete_data",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": true,
+              "close_comparison_available": false,
+              "close_location_available": false,
+              "gap_and_intraday_available": false,
+              "prior_week_return_available": true,
+              "prior_week_low_available": false,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "prior-session count unavailable"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": false,
+                  "reason": "Previous-close comparison is unavailable"
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "measured session is muhurat, not an ordinary session; 16 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 4 usable of 16 required"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (incomplete_data), not a complete weekly candle; weekly data incomplete; observed non-EQ BE interruption from 2026-08-04 overlaps this week (mixed-series week); weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": false,
+                  "reason": "weekly candle incomplete or unavailable"
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-11-08",
+              "observations": [],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "measured session is muhurat, not an ordinary session",
+                  "withheld: 16 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "measured session is muhurat, not an ordinary session",
+                  "withheld: 16 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)",
+                  "delivery_baseline_insufficient: 4 usable of 16 required"
+                ],
+                "integrity_sessions": [],
+                "usable": 4,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-11-08",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (incomplete_data), not a complete weekly candle",
+                "withheld: weekly data incomplete",
+                "withheld: observed observed_non_eq_series:BE interruption from 2026-08-04 overlaps this week (mixed-series week)",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "incomplete_data"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-11-06",
+              "2026-11-05",
+              "2026-11-04"
+            ],
+            "metrics": {
+              "date": "2026-11-08",
+              "special_session": true,
+              "open": 374.0,
+              "high": 378.0,
+              "low": 366.0,
+              "close": 371.35,
+              "prev_close": null,
+              "result_pct": null,
+              "gap_pct": null,
+              "close_loc_pct": null,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 68.0,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": null,
+              "wk_status": "incomplete_data",
+              "wk_sessions": 4,
+              "wk_close": null,
+              "wk_high": null,
+              "wk_low": null,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 0,
+              "open_to_close_pct": null,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "06",
+      "date": "2026-11-27",
+      "view": "weekly",
+      "source_extract": {
+        "name": "20261127_DIACABS.csv",
+        "sha256": "55afa17caf4cf2f96758e462c4b9397e1be3ab0ffc5caeb12acc6be41dc58b19"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "Week starting 2026-11-23 is complete: high ₹372.00, low ₹345.85, latest close ₹362.95.",
+        "open_question": "Weekly comparisons are withheld: weekly baseline not established (insufficient complete post-return weeks)",
+        "watch": "Review the Weekly gate before using prior-week or baseline comparisons."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 16,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": true,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": true,
+          "week_in_progress": false,
+          "week_status": "complete",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": true,
+          "close_location_available": true,
+          "gap_and_intraday_available": true,
+          "prior_week_return_available": true,
+          "prior_week_low_available": true,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "16 of 20 prior sessions"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "4 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "4 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": true,
+              "reason": null
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-11-27",
+          "special_session": false,
+          "open": 351.6,
+          "high": 368.0,
+          "low": 350.05,
+          "close": 362.95,
+          "prev_close": 351.6,
+          "result_pct": 3.228100113765633,
+          "gap_pct": 0.0,
+          "close_loc_pct": 71.86629526462387,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 51.0,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": 16,
+          "wk_status": "complete",
+          "wk_sessions": 4,
+          "wk_close": 362.95,
+          "wk_high": 372.0,
+          "wk_low": 345.85,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 2,
+          "open_to_close_pct": 3.228100113765633,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "37f3b8f88474b6e394d48244514eede0a6b3f86e6059ef0a8b2f54a793d69e1b",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "NO_FAILURE_IDENTIFIED_IN_BOUNDED_CHECKS",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "weekly",
+        "facts": {
+          "wk_start": "2026-11-23",
+          "wk_status": "complete",
+          "wk_title": "Weekly conclusion — 23 to 27 Nov 2026 (4 sessions)",
+          "wk_asof": "27 Nov",
+          "wk_sessions": 4,
+          "wk_open": 366.0,
+          "wk_high": 372.0,
+          "wk_low": 345.85,
+          "wk_close": 362.95,
+          "wk_prev_close": null,
+          "wk_result_pct": null,
+          "wk_gap_pct": null,
+          "wk_open_to_close_pct": -0.8333333333333365,
+          "wk_close_loc_pct": 65.3919694072657,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": 52.233092621211505,
+          "wk_delivery_pct_median_20": null,
+          "wk_baseline_weeks_used": 2,
+          "wk_prior_week_start": null,
+          "wk_prior_high": null,
+          "wk_prior_low": null,
+          "wk_prior_close": null,
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_effort_result": "Unavailable",
+          "wk_previous_weeks": "week of 2026-11-16: result Unavailable, close within range 32.50%, high 386.00, low 352.00, close 363.05, delivery 53.76% | week of 2026-11-09: result Unavailable, close within range 40.44%, high 392.95, low 368.10, close 378.15, delivery 54.68%",
+          "wk_daily_summary": "2026-11-23: result +0.28%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 73.67%, delivery 50.91% | 2026-11-25: result -4.44%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 7.84%, delivery 52.47% | 2026-11-26: result +1.06%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 37.77%, delivery 54.28% | 2026-11-27: result +3.23%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 71.87%, delivery 51.00%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 16,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": true,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": true,
+              "week_in_progress": false,
+              "week_status": "complete",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": true,
+              "close_location_available": true,
+              "gap_and_intraday_available": true,
+              "prior_week_return_available": true,
+              "prior_week_low_available": true,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "16 of 20 prior sessions"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "4 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "4 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": true,
+                  "reason": null
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-11-27",
+              "observations": [
+                "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+              ],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 4 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 4 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ],
+                "integrity_sessions": [],
+                "usable": 16,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-11-27",
+              "allowed": false,
+              "reasons": [
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "complete"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-11-26",
+              "2026-11-25",
+              "2026-11-23"
+            ],
+            "metrics": {
+              "date": "2026-11-27",
+              "special_session": false,
+              "open": 351.6,
+              "high": 368.0,
+              "low": 350.05,
+              "close": 362.95,
+              "prev_close": 351.6,
+              "result_pct": 3.228100113765633,
+              "gap_pct": 0.0,
+              "close_loc_pct": 71.86629526462387,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 51.0,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": 16,
+              "wk_status": "complete",
+              "wk_sessions": 4,
+              "wk_close": 362.95,
+              "wk_high": 372.0,
+              "wk_low": 345.85,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 2,
+              "open_to_close_pct": 3.228100113765633,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "07",
+      "date": "2026-12-03",
+      "view": "weekly",
+      "source_extract": {
+        "name": "20261203_DIACABS.csv",
+        "sha256": "3c6e97f90e7a784d5a83e572027d27f2398029026337c7019f948cf949713d62"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "Week starting 2026-11-30 is in progress: high ₹372.00, low ₹338.15, latest close ₹364.00.",
+        "open_question": "Weekly comparisons are withheld: week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)",
+        "watch": "Review the Weekly gate before using prior-week or baseline comparisons."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 20,
+          "baseline_window": 20,
+          "baseline_reliable": true,
+          "delivery_available": true,
+          "delivery_baseline_reliable": true,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": true,
+          "week_in_progress": true,
+          "week_status": "week to date",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": true,
+          "close_location_available": true,
+          "gap_and_intraday_available": true,
+          "prior_week_return_available": true,
+          "prior_week_low_available": true,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": true,
+              "reason": null
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-12-03",
+          "special_session": false,
+          "open": 351.7,
+          "high": 364.0,
+          "low": 351.0,
+          "close": 364.0,
+          "prev_close": 346.7,
+          "result_pct": 4.989904816844538,
+          "gap_pct": 1.442169022209403,
+          "close_loc_pct": 100.0,
+          "spread_ratio": 0.7609013754755635,
+          "volume_ratio": 0.8489062101977684,
+          "delivery_qty_ratio": 0.8950384536758207,
+          "delivery_pct": 56.72,
+          "delivery_pct_median_20": 52.36289205242533,
+          "sessions_in_baseline": 20,
+          "wk_status": "week to date",
+          "wk_sessions": 4,
+          "wk_close": 364.0,
+          "wk_high": 372.0,
+          "wk_low": 338.15,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 3,
+          "open_to_close_pct": 3.4972988342337255,
+          "baseline_start": "2026-11-03",
+          "baseline_end": "2026-12-02"
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "f3fe5a639919469b0826ee9a42a6da8901ed35d5608b672cf2a289f71a2e18fe",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "NO_FAILURE_IDENTIFIED_IN_BOUNDED_CHECKS",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "weekly",
+        "facts": {
+          "wk_start": "2026-11-30",
+          "wk_status": "week to date",
+          "wk_title": "Week to date — 30 Nov to 3 Dec 2026 (4 sessions)",
+          "wk_asof": "3 Dec",
+          "wk_sessions": 4,
+          "wk_open": 364.8,
+          "wk_high": 372.0,
+          "wk_low": 338.15,
+          "wk_close": 364.0,
+          "wk_prev_close": null,
+          "wk_result_pct": null,
+          "wk_gap_pct": null,
+          "wk_open_to_close_pct": -0.2192982456140382,
+          "wk_close_loc_pct": 76.36632200886264,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": 55.1018215771408,
+          "wk_delivery_pct_median_20": null,
+          "wk_baseline_weeks_used": 3,
+          "wk_prior_week_start": null,
+          "wk_prior_high": null,
+          "wk_prior_low": null,
+          "wk_prior_close": null,
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_effort_result": "Unavailable",
+          "wk_previous_weeks": "week of 2026-11-23: result Unavailable, close within range 65.39%, high 372.00, low 345.85, close 362.95, delivery 52.23% | week of 2026-11-16: result Unavailable, close within range 32.50%, high 386.00, low 352.00, close 363.05, delivery 53.76% | week of 2026-11-09: result Unavailable, close within range 40.44%, high 392.95, low 368.10, close 378.15, delivery 54.68%",
+          "wk_daily_summary": "2026-11-30: result -2.01%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 20.05%, delivery 64.89% | 2026-12-01: result -2.97%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 43.85%, delivery 52.26% | 2026-12-02: result +0.46%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 43.92%, delivery 33.12% | 2026-12-03: result +4.99%, spread 0.76x, volume 0.85x vs prior 20 sessions, close within range 100.00%, delivery 56.72%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 20,
+              "baseline_window": 20,
+              "baseline_reliable": true,
+              "delivery_available": true,
+              "delivery_baseline_reliable": true,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": true,
+              "week_in_progress": true,
+              "week_status": "week to date",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": true,
+              "close_location_available": true,
+              "gap_and_intraday_available": true,
+              "prior_week_return_available": true,
+              "prior_week_low_available": true,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": true,
+                  "reason": null
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-12-03",
+              "observations": [
+                "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+              ],
+              "price_volume": {
+                "allowed": true,
+                "reasons": []
+              },
+              "delivery": {
+                "allowed": true,
+                "reasons": [],
+                "integrity_sessions": [],
+                "usable": 20,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-12-03",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (week to date), not a complete weekly candle",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "week to date"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-12-02",
+              "2026-12-01",
+              "2026-11-30"
+            ],
+            "metrics": {
+              "date": "2026-12-03",
+              "special_session": false,
+              "open": 351.7,
+              "high": 364.0,
+              "low": 351.0,
+              "close": 364.0,
+              "prev_close": 346.7,
+              "result_pct": 4.989904816844538,
+              "gap_pct": 1.442169022209403,
+              "close_loc_pct": 100.0,
+              "spread_ratio": 0.7609013754755635,
+              "volume_ratio": 0.8489062101977684,
+              "delivery_qty_ratio": 0.8950384536758207,
+              "delivery_pct": 56.72,
+              "delivery_pct_median_20": 52.36289205242533,
+              "sessions_in_baseline": 20,
+              "wk_status": "week to date",
+              "wk_sessions": 4,
+              "wk_close": 364.0,
+              "wk_high": 372.0,
+              "wk_low": 338.15,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 3,
+              "open_to_close_pct": 3.4972988342337255,
+              "baseline_start": "2026-11-03",
+              "baseline_end": "2026-12-02"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "08",
+      "date": "2026-11-03",
+      "view": "daily",
+      "source_extract": {
+        "name": "20261103_DIACABS.csv",
+        "sha256": "c41ddfe84d74293083a003f68b092dd8bb7347f8620cce9439c99d98b6368cd0"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "EQ trading is recorded on 2026-11-03; the prior-period price comparison is unavailable.",
+        "open_question": "Prior-20 comparison unavailable: 0 of 20 prior sessions; 20 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); range or volume ratio unavailable. Delivery was 59.88%; it is supporting participation context.",
+        "watch": "Check the recorded gate reasons and allow the required EQ history to rebuild."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 0,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": false,
+          "week_in_progress": true,
+          "week_status": "week to date",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": false,
+          "close_location_available": true,
+          "gap_and_intraday_available": false,
+          "prior_week_return_available": true,
+          "prior_week_low_available": false,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "0 of 20 prior sessions"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "20 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": false,
+              "reason": "Previous-close comparison is unavailable"
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "20 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 0 usable of 16 required"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (week to date), not a complete weekly candle; weekly data incomplete; observed non-EQ BE interruption from 2026-08-04 overlaps this week (mixed-series week); weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": false,
+              "reason": "weekly candle incomplete or unavailable"
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-11-03",
+          "special_session": false,
+          "open": 355.0,
+          "high": 367.5,
+          "low": 352.05,
+          "close": 367.5,
+          "prev_close": null,
+          "result_pct": null,
+          "gap_pct": null,
+          "close_loc_pct": 100.0,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 59.88,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": 0,
+          "wk_status": "week to date",
+          "wk_sessions": 1,
+          "wk_close": null,
+          "wk_high": null,
+          "wk_low": null,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 0,
+          "open_to_close_pct": null,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "895f2f7fe5b24c8574b098247d51b29e9b37b3c0b5b75243245fa8fee3bd2a95",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "FAIL_DELIVERY_BASELINE_WITHHOLDING_NOT_NAMED",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "daily",
+        "facts": {
+          "date": "2026-11-03",
+          "prev_close": null,
+          "open": 355.0,
+          "high": 367.5,
+          "low": 352.05,
+          "close": 367.5,
+          "result_pct": null,
+          "gap_pct": null,
+          "close_loc_pct": 100.0,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 59.88,
+          "delivery_pct_median_20": null,
+          "recent_high": null,
+          "recent_low": null,
+          "prev_session_low": null,
+          "effort_result": "Unavailable",
+          "previous_sessions": "Unavailable",
+          "wk_status": "week to date",
+          "wk_result_pct": null,
+          "wk_close_loc_pct": null,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": null,
+          "wk_delivery_pct_median_20": null,
+          "wk_effort_result": "Unavailable",
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_previous_weeks": "Unavailable",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 0,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": false,
+              "week_in_progress": true,
+              "week_status": "week to date",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": false,
+              "close_location_available": true,
+              "gap_and_intraday_available": false,
+              "prior_week_return_available": true,
+              "prior_week_low_available": false,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "0 of 20 prior sessions"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "20 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": false,
+                  "reason": "Previous-close comparison is unavailable"
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "20 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 0 usable of 16 required"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (week to date), not a complete weekly candle; weekly data incomplete; observed non-EQ BE interruption from 2026-08-04 overlaps this week (mixed-series week); weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": false,
+                  "reason": "weekly candle incomplete or unavailable"
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-11-03",
+              "observations": [],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 20 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 20 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)",
+                  "delivery_baseline_insufficient: 0 usable of 16 required"
+                ],
+                "integrity_sessions": [],
+                "usable": 0,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-11-03",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (week to date), not a complete weekly candle",
+                "withheld: weekly data incomplete",
+                "withheld: observed observed_non_eq_series:BE interruption from 2026-08-04 overlaps this week (mixed-series week)",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "week to date"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [],
+            "metrics": {
+              "date": "2026-11-03",
+              "special_session": false,
+              "open": 355.0,
+              "high": 367.5,
+              "low": 352.05,
+              "close": 367.5,
+              "prev_close": null,
+              "result_pct": null,
+              "gap_pct": null,
+              "close_loc_pct": 100.0,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 59.88,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": 0,
+              "wk_status": "week to date",
+              "wk_sessions": 1,
+              "wk_close": null,
+              "wk_high": null,
+              "wk_low": null,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 0,
+              "open_to_close_pct": null,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "09",
+      "date": "2026-11-25",
+      "view": "daily",
+      "source_extract": {
+        "name": "20261125_DIACABS.csv",
+        "sha256": "ead980f8d879fcceaf0556342e7e98275f6b2108c3af2d01c32be2ad3a2f2a3f"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "EQ trading is recorded on 2026-11-25; the prior-period price comparison is unavailable.",
+        "open_question": "Prior-20 comparison unavailable: 14 of 20 prior sessions; 6 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); range or volume ratio unavailable. Delivery was 52.47%; it is supporting participation context.",
+        "watch": "Check the recorded gate reasons and allow the required EQ history to rebuild."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 14,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": false,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": true,
+          "week_in_progress": true,
+          "week_status": "week to date",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": true,
+          "close_location_available": true,
+          "gap_and_intraday_available": true,
+          "prior_week_return_available": true,
+          "prior_week_low_available": true,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "14 of 20 prior sessions"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "6 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "6 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 14 usable of 16 required"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": true,
+              "reason": null
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-11-25",
+          "special_session": false,
+          "open": 365.0,
+          "high": 372.0,
+          "low": 345.85,
+          "close": 347.9,
+          "prev_close": 364.05,
+          "result_pct": -4.436203818156856,
+          "gap_pct": 0.260953165773929,
+          "close_loc_pct": 7.839388145315321,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 52.47,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": 14,
+          "wk_status": "week to date",
+          "wk_sessions": 2,
+          "wk_close": 347.9,
+          "wk_high": 372.0,
+          "wk_low": 345.85,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 2,
+          "open_to_close_pct": -4.684931506849321,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "9e5f9a202e754a5feed6e4061c90cc4422e9a59ce3036dff5d0bce3690a3c158",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "FAIL_DELIVERY_BASELINE_WITHHOLDING_NOT_NAMED",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "daily",
+        "facts": {
+          "date": "2026-11-25",
+          "prev_close": 364.05,
+          "open": 365.0,
+          "high": 372.0,
+          "low": 345.85,
+          "close": 347.9,
+          "result_pct": -4.436203818156856,
+          "gap_pct": 0.260953165773929,
+          "close_loc_pct": 7.839388145315321,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 52.47,
+          "delivery_pct_median_20": null,
+          "recent_high": null,
+          "recent_low": null,
+          "prev_session_low": 353.0,
+          "effort_result": "Unavailable",
+          "previous_sessions": "2026-11-23: result +0.28%, close within range 73.67%, volume vs prior 20 Unavailable, high 368.00, low 353.00, close 364.05 | 2026-11-20: result -0.82%, close within range 17.94%, volume vs prior 20 Unavailable, high 377.00, low 360.00, close 363.05 | 2026-11-19: result +0.81%, close within range 84.64%, volume vs prior 20 Unavailable, high 368.60, low 352.00, close 366.05",
+          "wk_status": "week to date",
+          "wk_result_pct": null,
+          "wk_close_loc_pct": 7.839388145315321,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": 51.89564976812372,
+          "wk_delivery_pct_median_20": null,
+          "wk_effort_result": "Unavailable",
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_previous_weeks": "week of 2026-11-16: result Unavailable, close within range 32.50%, high 386.00, low 352.00, close 363.05, delivery 53.76% | week of 2026-11-09: result Unavailable, close within range 40.44%, high 392.95, low 368.10, close 378.15, delivery 54.68%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 14,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": false,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": true,
+              "week_in_progress": true,
+              "week_status": "week to date",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": true,
+              "close_location_available": true,
+              "gap_and_intraday_available": true,
+              "prior_week_return_available": true,
+              "prior_week_low_available": true,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "14 of 20 prior sessions"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "6 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "6 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 14 usable of 16 required"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "week in progress (week to date), not a complete weekly candle; weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": true,
+                  "reason": null
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-11-25",
+              "observations": [
+                "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+              ],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 6 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 6 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)",
+                  "delivery_baseline_insufficient: 14 usable of 16 required"
+                ],
+                "integrity_sessions": [],
+                "usable": 14,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-11-25",
+              "allowed": false,
+              "reasons": [
+                "withheld: week in progress (week to date), not a complete weekly candle",
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "week to date"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-11-23",
+              "2026-11-20",
+              "2026-11-19"
+            ],
+            "metrics": {
+              "date": "2026-11-25",
+              "special_session": false,
+              "open": 365.0,
+              "high": 372.0,
+              "low": 345.85,
+              "close": 347.9,
+              "prev_close": 364.05,
+              "result_pct": -4.436203818156856,
+              "gap_pct": 0.260953165773929,
+              "close_loc_pct": 7.839388145315321,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 52.47,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": 14,
+              "wk_status": "week to date",
+              "wk_sessions": 2,
+              "wk_close": 347.9,
+              "wk_high": 372.0,
+              "wk_low": 345.85,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 2,
+              "open_to_close_pct": -4.684931506849321,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "10",
+      "date": "2026-11-20",
+      "view": "weekly",
+      "source_extract": {
+        "name": "20261120_DIACABS.csv",
+        "sha256": "ea9ce23919f7ab27c13b218f3a21cd5340c93a4f144070b7cd60b863c009a5a2"
+      },
+      "reference_story": {
+        "status": "DESCRIPTIVE_ONLY",
+        "where": "Week starting 2026-11-16 is complete: high ₹386.00, low ₹352.00, latest close ₹363.05.",
+        "open_question": "Weekly comparisons are withheld: weekly baseline not established (insufficient complete post-return weeks)",
+        "watch": "Review the Weekly gate before using prior-week or baseline comparisons."
+      },
+      "current_structured_evidence": {
+        "availability": {
+          "session_status": "AVAILABLE",
+          "baseline_n": 12,
+          "baseline_window": 20,
+          "baseline_reliable": false,
+          "delivery_available": true,
+          "delivery_baseline_reliable": false,
+          "week_complete": true,
+          "weekly_comparison_reliable": false,
+          "weekly_candle_available": true,
+          "week_in_progress": false,
+          "week_status": "complete",
+          "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+          "special_session": false,
+          "close_comparison_available": true,
+          "close_location_available": true,
+          "gap_and_intraday_available": true,
+          "prior_week_return_available": true,
+          "prior_week_low_available": true,
+          "gates": [
+            {
+              "scope": "daily_baseline",
+              "name": "min_prior_sessions",
+              "passed": false,
+              "reason": "12 of 20 prior sessions"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "price_volume_gate",
+              "passed": false,
+              "reason": "8 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+            },
+            {
+              "scope": "daily_baseline",
+              "name": "ratio_values",
+              "passed": false,
+              "reason": "range or volume ratio unavailable"
+            },
+            {
+              "scope": "daily_reference",
+              "name": "close_reference",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery",
+              "name": "delivery_observation",
+              "passed": true,
+              "reason": null
+            },
+            {
+              "scope": "delivery_baseline",
+              "name": "delivery_gate",
+              "passed": false,
+              "reason": "8 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 12 usable of 16 required"
+            },
+            {
+              "scope": "weekly",
+              "name": "weekly_gate",
+              "passed": false,
+              "reason": "weekly baseline not established (insufficient complete post-return weeks)"
+            },
+            {
+              "scope": "weekly_candle",
+              "name": "weekly_candle",
+              "passed": true,
+              "reason": null
+            }
+          ]
+        },
+        "metrics": {
+          "date": "2026-11-20",
+          "special_session": false,
+          "open": 372.0,
+          "high": 377.0,
+          "low": 360.0,
+          "close": 363.05,
+          "prev_close": 366.05,
+          "result_pct": -0.8195601693757684,
+          "gap_pct": 1.6254610025952707,
+          "close_loc_pct": 17.941176470588303,
+          "spread_ratio": null,
+          "volume_ratio": null,
+          "delivery_qty_ratio": null,
+          "delivery_pct": 48.81,
+          "delivery_pct_median_20": null,
+          "sessions_in_baseline": 12,
+          "wk_status": "complete",
+          "wk_sessions": 5,
+          "wk_close": 363.05,
+          "wk_high": 386.0,
+          "wk_low": 352.0,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_baseline_weeks_used": 1,
+          "open_to_close_pct": -2.4059139784946204,
+          "baseline_start": null,
+          "baseline_end": null
+        },
+        "lifecycle_events": []
+      },
+      "current_evidence_sha256": "5df46bffc802dbd1b29e257d891843b42a6cc69fabe0ac94657118f897a941e7",
+      "rerun_equal": true,
+      "later_bar_prefix_equal": true,
+      "reference_prose_review": "NO_FAILURE_IDENTIFIED_IN_BOUNDED_CHECKS",
+      "current_application_story_review": "NOT_REVIEWED",
+      "current_hash_payload": {
+        "schema": "story-evidence-v1",
+        "view": "weekly",
+        "facts": {
+          "wk_start": "2026-11-16",
+          "wk_status": "complete",
+          "wk_title": "Weekly conclusion — 16 to 20 Nov 2026 (5 sessions)",
+          "wk_asof": "20 Nov",
+          "wk_sessions": 5,
+          "wk_open": 378.15,
+          "wk_high": 386.0,
+          "wk_low": 352.0,
+          "wk_close": 363.05,
+          "wk_prev_close": null,
+          "wk_result_pct": null,
+          "wk_gap_pct": null,
+          "wk_open_to_close_pct": -3.993124421525841,
+          "wk_close_loc_pct": 32.500000000000036,
+          "wk_range_ratio": null,
+          "wk_volume_ratio": null,
+          "wk_delivery_qty_ratio": null,
+          "wk_delivery_pct": 53.75856313114148,
+          "wk_delivery_pct_median_20": null,
+          "wk_baseline_weeks_used": 1,
+          "wk_prior_week_start": null,
+          "wk_prior_high": null,
+          "wk_prior_low": null,
+          "wk_prior_close": null,
+          "wk_high_vs_prior_week": null,
+          "wk_low_vs_prior_week": null,
+          "wk_recent_high_20w": null,
+          "wk_recent_low_20w": null,
+          "wk_effort_result": "Unavailable",
+          "wk_previous_weeks": "week of 2026-11-09: result Unavailable, close within range 40.44%, high 392.95, low 368.10, close 378.15, delivery 54.68%",
+          "wk_daily_summary": "2026-11-16: result -2.66%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 33.08%, delivery 58.83% | 2026-11-17: result -0.61%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 18.47%, delivery 64.90% | 2026-11-18: result -0.75%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 59.09%, delivery 54.44% | 2026-11-19: result +0.81%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 84.64%, delivery 45.86% | 2026-11-20: result -0.82%, spread Unavailable, volume Unavailable vs prior 20 sessions, close within range 17.94%, delivery 48.81%",
+          "story_evidence": {
+            "availability": {
+              "session_status": "AVAILABLE",
+              "baseline_n": 12,
+              "baseline_window": 20,
+              "baseline_reliable": false,
+              "delivery_available": true,
+              "delivery_baseline_reliable": false,
+              "week_complete": true,
+              "weekly_comparison_reliable": false,
+              "weekly_candle_available": true,
+              "week_in_progress": false,
+              "week_status": "complete",
+              "weekly_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks",
+              "special_session": false,
+              "close_comparison_available": true,
+              "close_location_available": true,
+              "gap_and_intraday_available": true,
+              "prior_week_return_available": true,
+              "prior_week_low_available": true,
+              "gates": [
+                {
+                  "scope": "daily_baseline",
+                  "name": "min_prior_sessions",
+                  "passed": false,
+                  "reason": "12 of 20 prior sessions"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "price_volume_gate",
+                  "passed": false,
+                  "reason": "8 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                },
+                {
+                  "scope": "daily_baseline",
+                  "name": "ratio_values",
+                  "passed": false,
+                  "reason": "range or volume ratio unavailable"
+                },
+                {
+                  "scope": "daily_reference",
+                  "name": "close_reference",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery",
+                  "name": "delivery_observation",
+                  "passed": true,
+                  "reason": null
+                },
+                {
+                  "scope": "delivery_baseline",
+                  "name": "delivery_gate",
+                  "passed": false,
+                  "reason": "8 expected session(s) missing from baseline; non-EQ BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval); delivery_baseline_insufficient: 12 usable of 16 required"
+                },
+                {
+                  "scope": "weekly",
+                  "name": "weekly_gate",
+                  "passed": false,
+                  "reason": "weekly baseline not established (insufficient complete post-return weeks)"
+                },
+                {
+                  "scope": "weekly_candle",
+                  "name": "weekly_candle",
+                  "passed": true,
+                  "reason": null
+                }
+              ]
+            },
+            "daily_gate": {
+              "trade_date": "2026-11-20",
+              "observations": [
+                "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+              ],
+              "price_volume": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 8 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+                ]
+              },
+              "delivery": {
+                "allowed": false,
+                "reasons": [
+                  "withheld: 8 expected session(s) missing from baseline",
+                  "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)",
+                  "delivery_baseline_insufficient: 12 usable of 16 required"
+                ],
+                "integrity_sessions": [],
+                "usable": 12,
+                "required_usable": 16
+              }
+            },
+            "weekly_gate": {
+              "week_date": "2026-11-20",
+              "allowed": false,
+              "reasons": [
+                "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+              ],
+              "baseline": [
+                null,
+                null
+              ],
+              "week_status": "complete"
+            },
+            "lifecycle_events": [],
+            "historical_session_references": [
+              "2026-11-19",
+              "2026-11-18",
+              "2026-11-17"
+            ],
+            "metrics": {
+              "date": "2026-11-20",
+              "special_session": false,
+              "open": 372.0,
+              "high": 377.0,
+              "low": 360.0,
+              "close": 363.05,
+              "prev_close": 366.05,
+              "result_pct": -0.8195601693757684,
+              "gap_pct": 1.6254610025952707,
+              "close_loc_pct": 17.941176470588303,
+              "spread_ratio": null,
+              "volume_ratio": null,
+              "delivery_qty_ratio": null,
+              "delivery_pct": 48.81,
+              "delivery_pct_median_20": null,
+              "sessions_in_baseline": 12,
+              "wk_status": "complete",
+              "wk_sessions": 5,
+              "wk_close": 363.05,
+              "wk_high": 386.0,
+              "wk_low": 352.0,
+              "wk_range_ratio": null,
+              "wk_volume_ratio": null,
+              "wk_delivery_qty_ratio": null,
+              "wk_baseline_weeks_used": 1,
+              "open_to_close_pct": -2.4059139784946204,
+              "baseline_start": null,
+              "baseline_end": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}
