@@ -1,8 +1,0 @@
-test_04_muhurat_static (test_g3_v2_non_generation.NonGeneration.test_04_muhurat_static) ... ok
-test_05_and_07_incomplete_week_refuse_generation (test_g3_v2_non_generation.NonGeneration.test_05_and_07_incomplete_week_refuse_generation) ... ok
-
-----------------------------------------------------------------------
-Ran 2 tests in 4.853s
-
-OK
-SV_RESULT={"run": 2, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

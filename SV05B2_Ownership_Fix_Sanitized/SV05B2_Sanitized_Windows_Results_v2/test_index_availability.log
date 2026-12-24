@@ -1,9 +1,0 @@
-test_index_return_is_reported_when_the_baseline_spans_a_corporate_action (test_index_availability.IndexReturnAvailability.test_index_return_is_reported_when_the_baseline_spans_a_corporate_action) ... ok
-test_index_return_is_reported_when_the_stock_bar_is_invalid (test_index_availability.IndexReturnAvailability.test_index_return_is_reported_when_the_stock_bar_is_invalid) ... ok
-test_invalid_index_close_withholds_the_index_return (test_index_availability.IndexReturnAvailability.test_invalid_index_close_withholds_the_index_return) ... ok
-
-----------------------------------------------------------------------
-Ran 3 tests in 0.184s
-
-OK
-SV_RESULT={"run": 3, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

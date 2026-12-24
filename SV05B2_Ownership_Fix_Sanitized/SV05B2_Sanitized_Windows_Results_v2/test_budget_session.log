@@ -1,8 +1,0 @@
-test_reading_after_the_budget_uses_1_feb_and_is_not_provisional (test_budget_session.BudgetSessionReference.test_reading_after_the_budget_uses_1_feb_and_is_not_provisional) ... ok
-test_the_same_reading_is_provisional_when_the_source_is_inferred (test_budget_session.BudgetSessionReference.test_the_same_reading_is_provisional_when_the_source_is_inferred) ... ok
-
-----------------------------------------------------------------------
-Ran 2 tests in 0.078s
-
-OK
-SV_RESULT={"run": 2, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

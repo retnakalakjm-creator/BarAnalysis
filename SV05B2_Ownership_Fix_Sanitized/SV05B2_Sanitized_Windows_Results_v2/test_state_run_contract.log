@@ -1,9 +1,0 @@
-test_active_membership_carries_the_current_rules_version_after_every_run_type (test_state_run_contract.RunTypesContract.test_active_membership_carries_the_current_rules_version_after_every_run_type) ... ok
-test_historical_run_membership_is_recorded_but_not_active (test_state_run_contract.RunTypesContract.test_historical_run_membership_is_recorded_but_not_active) ... ok
-test_new_unchanged_and_historical_runs_have_the_declared_status (test_state_run_contract.RunTypesContract.test_new_unchanged_and_historical_runs_have_the_declared_status) ... ok
-
-----------------------------------------------------------------------
-Ran 3 tests in 15.961s
-
-OK
-SV_RESULT={"run": 3, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}
