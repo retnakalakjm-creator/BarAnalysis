@@ -80,6 +80,7 @@ Usage:
 """
 from db_connections import managed_connection
 import hashlib
+import re
 import json
 import sqlite3
 import sys
@@ -840,6 +841,8 @@ def reconcile(db, symbol, cutoff, rules_version, reason, *, acknowledged=False, 
         raise RuntimeError("review acknowledgement is required")
     if not isinstance(expected_run_seq, int) or isinstance(expected_run_seq, bool):
         raise ValueError("the reviewed previous run is required")
+    if not isinstance(review_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", review_hash):
+        raise ValueError("a valid review hash is required")
     with managed_connection(db) as c:
         c.execute("BEGIN IMMEDIATE")
         previous = c.execute("SELECT run_seq, as_of FROM state_event_runs WHERE symbol=? AND role='active' "
@@ -848,7 +851,7 @@ def reconcile(db, symbol, cutoff, rules_version, reason, *, acknowledged=False, 
             raise RuntimeError("reviewed active run changed or does not match cutoff")
         _, events = replay(c, symbol, cutoff, primary_scope="EQ")
         _event_versions(symbol, events)
-        if review_hash is not None and review_hash != reconciliation_review_hash(c,symbol,cutoff,previous[0],events):
+        if review_hash != reconciliation_review_hash(c,symbol,cutoff,previous[0],events):
             raise RuntimeError("reviewed evidence changed; review the discrepancy again")
         old_rows, failures, previous_integrity = _inspect_previous_run(c, previous[0], symbol)
         rows = [(symbol,e["candidate_id"],e["event_date"],e["status"],e["rules_version"],

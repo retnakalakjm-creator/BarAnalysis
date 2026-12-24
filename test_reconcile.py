@@ -7,6 +7,11 @@ import state_engine as S
 import test_replay_authority as prior
 
 class Reconciliation(prior.ReplayAuthority):
+    def review_token(self, old):
+        with closing(sqlite3.connect(self.db)) as c, c:
+            c.execute('BEGIN')
+            _, events = S.replay(c, 'T', self.day, primary_scope='EQ')
+            return S.reconciliation_review_hash(c, 'T', self.day, old, events)
     def damage(self, kind='membership'):
         events=self.replay(); result=S.persist_event_run(self.db,'T',self.day,events)
         with closing(sqlite3.connect(self.db)) as c, c:
@@ -19,7 +24,7 @@ class Reconciliation(prior.ReplayAuthority):
         events, old=self.damage(); before=self.inspect()
         with self.assertRaisesRegex(RuntimeError,'acknowledg'):
             S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',expected_run_seq=old)
-        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',acknowledged=True,expected_run_seq=old)
+        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         self.assertNotEqual(new['run_seq'],old)
         after=self.inspect()
         for key, rows in before.items(): self.assertTrue(all(row in after[key] for row in rows),key)
@@ -31,7 +36,7 @@ class Reconciliation(prior.ReplayAuthority):
     def test_damaged_log_is_preserved_and_recovered(self):
         events,old=self.damage('log')
         with closing(sqlite3.connect(self.db)) as c, c: before=c.execute('SELECT * FROM state_event_log').fetchall()
-        S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed tampering',acknowledged=True,expected_run_seq=old)
+        S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed tampering',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with closing(sqlite3.connect(self.db)) as c, c:
             self.assertTrue(all(row in c.execute('SELECT * FROM state_event_log').fetchall() for row in before))
             self.assertEqual(c.execute("SELECT count(*) FROM state_events_valid WHERE symbol='T'").fetchone()[0],len(events))
@@ -39,7 +44,7 @@ class Reconciliation(prior.ReplayAuthority):
     def test_corrupt_log_recovery_survives_later_ordinary_persistence(self):
         events,old=self.damage('log')
         with closing(sqlite3.connect(self.db)) as c, c: damaged=c.execute("SELECT * FROM state_event_log WHERE payload=?", ('{"tampered": true}',)).fetchone()
-        repaired=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed damage',acknowledged=True,expected_run_seq=old)
+        repaired=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed damage',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with closing(sqlite3.connect(self.db)) as c, c:
             quarantine=c.execute("SELECT issue,original_payload,values_hash FROM state_event_quarantine WHERE previous_run_seq=?",(old,)).fetchall()
             self.assertEqual(len(quarantine),1)
@@ -65,14 +70,14 @@ class Reconciliation(prior.ReplayAuthority):
         oldevents=self.replay();old=S.persist_event_run(self.db,'T',self.day,oldevents)['run_seq']
         with closing(sqlite3.connect(self.db)) as c, c: c.execute("UPDATE bars SET close=100 WHERE symbol='T' AND date=?",(self.days[24],))
         self.assertEqual(self.replay(),[])
-        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed correction',acknowledged=True,expected_run_seq=old)
+        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed correction',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with closing(sqlite3.connect(self.db)) as c, c:
             diffs=c.execute('SELECT action,previous_run_seq,run_seq,previous_integrity,reason,acknowledged,created_utc,old_hashes,new_hashes FROM state_reconciliation_differences WHERE run_seq=?',(new['run_seq'],)).fetchall()
             self.assertEqual(len(diffs),2)
             self.assertTrue(all(x[0]=='RECONCILED_REMOVED' and x[1]==old and x[2]==new['run_seq'] and x[4]=='reviewed correction' and x[5]==1 and x[6] and x[7]!='[]' and x[8]=='[]' for x in diffs))
             self.assertEqual(c.execute('SELECT count(*) FROM state_event_revisions WHERE run_seq=?',(new['run_seq'],)).fetchone()[0],0)
     def test_damaged_membership_differences_are_flagged_untrustworthy(self):
-        events,old=self.damage(); new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed damage',acknowledged=True,expected_run_seq=old)
+        events,old=self.damage(); new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed damage',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         self.assertEqual(new['previous_integrity'],'INTEGRITY_FAILED')
         with closing(sqlite3.connect(self.db)) as c, c:
             self.assertEqual(c.execute('SELECT previous_integrity FROM state_event_reconciliations WHERE run_seq=?',(new['run_seq'],)).fetchone()[0],'INTEGRITY_FAILED')
@@ -84,7 +89,7 @@ class Reconciliation(prior.ReplayAuthority):
         with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("UPDATE bars SET close=100 WHERE symbol='T' AND date=?",(self.days[24],))
         self.assertEqual(self.replay(),[])
-        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed damage',acknowledged=True,expected_run_seq=old)
+        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed damage',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with closing(sqlite3.connect(self.db)) as c, c:
             differences=c.execute('SELECT action,previous_integrity FROM state_reconciliation_differences WHERE run_seq=?',(new['run_seq'],)).fetchall()
             self.assertEqual(differences,[('RECONCILED_REMOVED','INTEGRITY_FAILED')])
@@ -93,7 +98,7 @@ class Reconciliation(prior.ReplayAuthority):
         events=self.replay();old=S.persist_event_run(self.db,'T',self.day,events)['run_seq']
         with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("UPDATE bars SET close=96 WHERE symbol='T' AND date=?",(self.day,))
-        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed change',acknowledged=True,expected_run_seq=old)
+        new=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed change',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with closing(sqlite3.connect(self.db)) as c, c:
             actions={r[0] for r in c.execute('SELECT action FROM state_reconciliation_differences WHERE run_seq=?',(new['run_seq'],))}
         self.assertIn('RECONCILED_CHANGED',actions)
@@ -102,7 +107,7 @@ class Reconciliation(prior.ReplayAuthority):
         events=self.replay();old=S.persist_event_run(self.db,'T',self.day,events)['run_seq']
         changed=copy.deepcopy(events);changed[1]['status']='CHALLENGED'
         with patch.object(S,'replay',return_value=({},changed)):
-            result=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed identity',acknowledged=True,expected_run_seq=old)
+            result=S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed identity',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with closing(sqlite3.connect(self.db)) as c, c:
             diffs=c.execute('SELECT action,old_identity,new_identity FROM state_reconciliation_differences WHERE run_seq=?',(result['run_seq'],)).fetchall()
         self.assertEqual(len(diffs),1)
@@ -121,7 +126,7 @@ class Reconciliation(prior.ReplayAuthority):
             c.execute('CREATE TABLE IF NOT EXISTS outcome_ledger_v2 (marker TEXT)')
             c.execute("INSERT INTO outcome_ledger_v2 VALUES ('sentinel')")
             before=c.execute('SELECT * FROM outcome_ledger_v2').fetchall(), c.execute('SELECT * FROM reports').fetchall()
-        S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',acknowledged=True,expected_run_seq=old)
+        S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with closing(sqlite3.connect(self.db)) as c, c:
             after=c.execute('SELECT * FROM outcome_ledger_v2').fetchall(), c.execute('SELECT * FROM reports').fetchall()
         self.assertEqual(before,after)
@@ -129,13 +134,13 @@ class Reconciliation(prior.ReplayAuthority):
         _,old=self.damage();before=self.inspect()
         for version,reason,seq in [('bad','reason',old),(S.RULES['version'],' ',old),(S.RULES['version'],'reason',old+1)]:
             with self.assertRaises((RuntimeError,ValueError)):
-                S.reconcile(self.db,'T',self.day,version,reason,acknowledged=True,expected_run_seq=seq)
+                S.reconcile(self.db,'T',self.day,version,reason,acknowledged=True,expected_run_seq=seq,review_hash=self.review_token(old))
             self.assertEqual(before,self.inspect())
     def test_atomic_failure_rolls_back(self):
         _,old=self.damage();before=self.inspect()
         with patch.object(S,'verify_active_replay',side_effect=RuntimeError('injected')):
             with self.assertRaisesRegex(RuntimeError,'injected'):
-                S.reconcile(self.db,'T',self.day,S.RULES['version'],'reason',acknowledged=True,expected_run_seq=old)
+                S.reconcile(self.db,'T',self.day,S.RULES['version'],'reason',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         self.assertEqual(before,self.inspect())
         with closing(sqlite3.connect(self.db)) as c, c:
             names={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -168,9 +173,9 @@ class Reconciliation(prior.ReplayAuthority):
         _,old=self.damage()
         before=self.inspect()
         with self.assertRaisesRegex(RuntimeError,'cutoff'):
-            S.reconcile(self.db,'T',self.days[24],S.RULES['version'],'reviewed',acknowledged=True,expected_run_seq=old)
+            S.reconcile(self.db,'T',self.days[24],S.RULES['version'],'reviewed',acknowledged=True,expected_run_seq=old,review_hash=self.review_token(old))
         with self.assertRaisesRegex(RuntimeError,'acknowledg'):
-            S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',acknowledged=False,expected_run_seq=old)
+            S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',acknowledged=False,expected_run_seq=old,review_hash=self.review_token(old))
         self.assertEqual(before,self.inspect())
     def test_changed_replay_invalidates_review_token(self):
         _,old=self.damage()
@@ -184,6 +189,20 @@ class Reconciliation(prior.ReplayAuthority):
         with self.assertRaisesRegex(RuntimeError,'reviewed evidence changed'):
             S.reconcile(self.db,'T',self.day,S.RULES['version'],'reviewed',acknowledged=True,expected_run_seq=old,review_hash=token)
         self.assertEqual(before,self.inspect())
+    def test_missing_or_malformed_review_hash_rejected_without_writes(self):
+        _, old = self.damage()
+        def snapshot():
+            with closing(sqlite3.connect(self.db)) as c:
+                return tuple(c.iterdump())
+        before = snapshot()
+        for kwargs in ({}, {'review_hash': None}, {'review_hash': ''},
+                       {'review_hash': 'g'*64}, {'review_hash': 123},
+                       {'review_hash': 'a'*63}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, 'review hash'):
+                    S.reconcile(self.db, 'T', self.day, S.RULES['version'],
+                                'reviewed', acknowledged=True, expected_run_seq=old, **kwargs)
+                self.assertEqual(before, snapshot())
     def test_weekly_story_exposes_the_same_explicit_action(self):
         _,old=self.damage();client=app.app.test_client()
         week=app.week_start_of(self.day)

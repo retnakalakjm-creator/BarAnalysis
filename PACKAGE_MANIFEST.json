@@ -1,7 +1,7 @@
 {
-  "candidate": "isolated ownership fix based on retained G3 v2 candidate",
-  "reference_commit": "2854e25d368370be97ba50f3f91e9a5bba7b23da",
-  "scope": "ownership candidate; public G2.4/G2.7 tests are synthetic; optional private pilot input is environment-configured; exact revised full suite pending Windows rerun",
+  "candidate": "SV05C.6 mandatory reconciliation review hash",
+  "reference_commit": "7b9af641b6c44399c0240a35a734fcc20de01fcd",
+  "scope": "local correction candidate; Windows regression pending",
   "files": {
     "DIACABS_EQ_Pilot_20261203/diacabs_eq_pilot.sqlite": {
       "sha256": "8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba",
@@ -184,8 +184,8 @@
       "matches_pinned_repo": null
     },
     "state_engine.py": {
-      "sha256": "95a0af191d4b38b36a49ff86146f9ce30d5afdf63b8d97d5f25e1adad6ad99a2",
-      "git_blob": "aca35ea484241a0f9c8089e3f1fe97d412ccb1f4",
+      "sha256": "acadbd013a322df14277efd93f8c50c6aa7512659924bb2eb3d120e17dbb44f3",
+      "git_blob": "27aaa4940cbd0db58c05f1cb7f77f03be1a4ec66",
       "matches_pinned_repo": false
     },
     "test_budget_session.py": {
@@ -429,8 +429,8 @@
       "matches_pinned_repo": true
     },
     "test_reconcile.py": {
-      "sha256": "09607a0e4855919cb988e8bb13412a9b96f1c1c26a9650ec57f9c0acb6dd62a6",
-      "git_blob": "ef2b68fcc33c833378a1fe72379a3acf44226da7",
+      "sha256": "1618dab20cc374f54ead98fb6bc49e2951af5401f7a314f7b79e759769c0889b",
+      "git_blob": "2f11b76c955ecb9c88b506852bba5c15ddf63057",
       "matches_pinned_repo": false
     },
     "test_ref_metadata.py": {
