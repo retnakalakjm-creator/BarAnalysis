@@ -20,7 +20,7 @@ Schema notes:
 Usage:
     python metrics_v2.py SBIN 2026-11-09
 """
-from contextlib import nullcontext
+from db_connections import managed_connection
 import json
 import logging
 import math
@@ -169,7 +169,7 @@ PARTIAL_RENAME = {
 
 def _db_conn(db):
     """Borrow a caller-owned connection without committing or closing it."""
-    return nullcontext(db) if isinstance(db, sqlite3.Connection) else sqlite3.connect(db)
+    return managed_connection(db)
 
 def _none(x):
     """Return None for missing/invalid values; plain Python numbers otherwise."""

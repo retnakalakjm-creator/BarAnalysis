@@ -18,7 +18,7 @@ import csv
 import datetime as dt
 import hashlib
 import math
-from contextlib import nullcontext
+from db_connections import managed_connection
 import sqlite3
 
 import metrics_v2 as M
@@ -39,12 +39,7 @@ SERIES_FIELD = "series"
 
 
 def _conn(db_path):
-    if isinstance(db_path, sqlite3.Connection):
-        db_path.row_factory = sqlite3.Row
-        return nullcontext(db_path)
-    c = sqlite3.connect(db_path)
-    c.row_factory = sqlite3.Row
-    return c
+    return managed_connection(db_path, row_factory=sqlite3.Row)
 
 
 def _has_col(c, table, col):
@@ -705,7 +700,7 @@ def _gate_daily(db_path, symbol, trade_date, window_sessions, require_series, *,
         pct_dates = {d for d in span if d in rows and _pct_mismatch(
         rows[d]["deliv_qty"], rows[d]["deliv_pct"], engine[d]["volume"] if d in engine else None)
         or (d in rows and rows[d].get("delivery_status") == "pct_mismatch")}
-    q_dates = {r["trade_date"] for r in c.execute(
+        q_dates = {r["trade_date"] for r in c.execute(
             "SELECT trade_date FROM quarantine WHERE field_group='delivery' AND status='active' "
             "AND trade_date BETWEEN ? AND ?", (lo, trade_date))}
 

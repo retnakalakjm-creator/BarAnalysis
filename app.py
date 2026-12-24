@@ -1,5 +1,6 @@
 import os, sqlite3, io, zipfile, re, json, hashlib, secrets, hmac
 from contextlib import contextmanager
+from db_connections import managed_connection
 import pandas as pd
 import requests
 from datetime import date, datetime
@@ -44,7 +45,7 @@ def conn():
     return c
 
 def init_db():
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS bars (
             symbol TEXT, date TEXT, prev_close REAL, open REAL, high REAL,
@@ -58,7 +59,8 @@ def init_db():
 
 REPORT_COLUMNS = (("evidence_hash", "TEXT"), ("evidence_schema_version", "TEXT"),
                   ("prompt_version", "TEXT"), ("prompt_hash", "TEXT"),
-                  ("generation_input_changed", "INTEGER"))
+                  ("generation_input_changed", "INTEGER"), ("finish_reason", "TEXT"),
+                  ("provider_attempt_id", "INTEGER"))
 
 
 def migrate_report_schema(db_path):
@@ -72,6 +74,15 @@ def migrate_report_schema(db_path):
         for name, typ in REPORT_COLUMNS:
             if name not in existing:
                 connection.execute(f"ALTER TABLE reports ADD COLUMN {name} {typ}")
+        connection.execute("""CREATE TABLE IF NOT EXISTS narrative_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL,
+            provider TEXT NOT NULL, prompt_hash TEXT NOT NULL, finish_reason TEXT,
+            usage_json TEXT, raw_response TEXT, status TEXT NOT NULL,
+            http_status INTEGER, retry_after TEXT)""")
+        attempt_columns = {r[1] for r in connection.execute("PRAGMA table_info(narrative_attempts)")}
+        for name, typ in (("http_status", "INTEGER"), ("retry_after", "TEXT")):
+            if name not in attempt_columns:
+                connection.execute(f"ALTER TABLE narrative_attempts ADD COLUMN {name} {typ}")
         connection.commit()
     except BaseException:
         connection.rollback()
@@ -82,7 +93,9 @@ def migrate_report_schema(db_path):
 
 def require_report_schema(connection):
     existing = {r[1] for r in connection.execute("PRAGMA table_info(reports)")}
-    if not {name for name, _ in REPORT_COLUMNS}.issubset(existing):
+    attempt_columns = {r[1] for r in connection.execute("PRAGMA table_info(narrative_attempts)")}
+    if (not {name for name, _ in REPORT_COLUMNS}.issubset(existing)
+            or not {"id", "created", "provider", "prompt_hash", "finish_reason", "usage_json", "raw_response", "status", "http_status", "retry_after"}.issubset(attempt_columns)):
         raise RuntimeError("report schema migration required on a reviewed working copy")
 
 # ---------- ingest ----------
@@ -100,7 +113,7 @@ def ingest(file):
     raise RuntimeError("Legacy app ingestion is disabled; use the series-aware ingestion workflow")
 
 def missing_days():
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         have = {r[0] for r in c.execute("SELECT DISTINCT date FROM bars")}
         hol = {r[0] for r in c.execute("SELECT date FROM holidays")}
     if not have:
@@ -310,11 +323,12 @@ def capture_story(symbol, day):
         return capture_story_on(connection, symbol, day)
 
 
-EVIDENCE_SCHEMA_VERSION = "story-evidence-v1"
+LEGACY_EVIDENCE_SCHEMA = "story-evidence-v1"
+EVIDENCE_SCHEMA_VERSION = "story-evidence-v2"
 # Approved versions are explicit: an unknown identifier is not assumed old.
 PROMPT_POLICIES = {
-    "daily": {"current": "daily-prompt-v1", "earlier": frozenset(), "revoked": frozenset()},
-    "weekly": {"current": "weekly-prompt-v1", "earlier": frozenset(), "revoked": frozenset()},
+    "daily": {"current": "daily-prompt-v2", "earlier": frozenset({"daily-prompt-v1"}), "revoked": frozenset()},
+    "weekly": {"current": "weekly-prompt-v2", "earlier": frozenset({"weekly-prompt-v1"}), "revoked": frozenset()},
 }
 
 
@@ -323,7 +337,22 @@ def payload_hash(payload):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def evidence_hash(facts, view="daily"):
+def narrative_input(facts):
+    """Project the same gated facts for prompt construction and evidence hashing."""
+    weekly_gate = facts.get("story_evidence", {}).get("weekly_gate", {})
+    result = dict(facts)
+    if weekly_gate.get("allowed") is not True:
+        for key in ("wk_previous_weeks", "wk_prior_week_start", "wk_prev_close", "wk_prior_close", "wk_prior_high", "wk_prior_low", "wk_high_vs_prior_week", "wk_low_vs_prior_week", "wk_recent_high_20w", "wk_recent_low_20w", "wk_result_pct", "wk_gap_pct"):
+            if key in result:
+                result[key] = None
+    return result
+
+
+def evidence_hash(facts, view="daily", schema=EVIDENCE_SCHEMA_VERSION):
+    if schema == EVIDENCE_SCHEMA_VERSION:
+        facts = narrative_input(facts)
+    elif schema != LEGACY_EVIDENCE_SCHEMA:
+        raise ValueError("unknown evidence schema")
     if view == "daily":
         included = {key: facts[key] for key in PROMPT_KEYS if key in facts}
     elif view == "weekly":
@@ -331,7 +360,7 @@ def evidence_hash(facts, view="daily"):
         included["story_evidence"] = facts["story_evidence"]
     else:
         raise ValueError("unsupported report view")
-    return payload_hash({"schema": EVIDENCE_SCHEMA_VERSION, "view": view, "facts": included})
+    return payload_hash({"schema": schema, "view": view, "facts": included})
 
 
 def active_prompt_version(view):
@@ -372,11 +401,17 @@ def prompt_audit_status(row):
 def report_status(row, current_hash):
     if row is None:
         return None
-    if not row["evidence_hash"] or row["evidence_schema_version"] != EVIDENCE_SCHEMA_VERSION:
+    if not row["evidence_hash"] or row["evidence_schema_version"] not in (LEGACY_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION):
         return "EVIDENCE_NOT_VERIFIED"
     if row["generation_input_changed"]:
         return "GENERATION_INPUT_CHANGED"
     return "CURRENT" if row["evidence_hash"] == current_hash else "STALE — Evidence has changed; regenerate"
+
+
+def report_evidence_hash(facts, view, row):
+    if row is None or row["evidence_schema_version"] not in (LEGACY_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION):
+        return None
+    return evidence_hash(facts, view, schema=row["evidence_schema_version"])
 
 
 def snapshot_inputs(symbol, day, report_key):
@@ -392,24 +427,29 @@ def snapshot_inputs(symbol, day, report_key):
         report = c.execute("SELECT * FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
                            (symbol, report_key)).fetchone()
         avoid = [" ".join(r["text"].split()[:6]) for r in
-                 c.execute("SELECT text,prompt_version,prompt_hash FROM reports WHERE symbol=? AND date NOT LIKE 'WEEK:%' "
-                           "ORDER BY id DESC LIMIT 5", (symbol,)) if narrative_status(r, "daily") != "REVOKED"]
+                 c.execute("SELECT text,prompt_version,prompt_hash FROM reports WHERE symbol=? AND date<=? AND date NOT LIKE 'WEEK:%' "
+                           "ORDER BY id DESC LIMIT 5", (symbol, day)) if narrative_status(r, "daily") != "REVOKED"]
         return facts, report, avoid
 
 
 def save_generated_report(symbol, day, report_key, text, generated_hash, version, generated_prompt_hash):
+    if not isinstance(text, AcceptedNarrative):
+        raise RuntimeError("Only an accepted provider response may be saved")
     view = "weekly" if report_key.startswith("WEEK:") else "daily"
     connection = sqlite3.connect(DB, isolation_level=None)
     connection.row_factory = sqlite3.Row
     try:
         connection.execute("BEGIN IMMEDIATE")
+        attempt = connection.execute("SELECT status,prompt_hash,finish_reason FROM narrative_attempts WHERE id=?", (text.attempt_id,)).fetchone()
+        if attempt is None or tuple(attempt) != ("accepted", generated_prompt_hash, text.finish_reason):
+            raise RuntimeError("Narrative attempt does not match its prompt or completion")
         current = capture_story_on(connection, symbol, day)
         changed = evidence_hash(current, view) != generated_hash
         connection.execute("INSERT INTO reports(symbol,date,created,text,evidence_hash,evidence_schema_version,"
-                           "prompt_version,prompt_hash,generation_input_changed) "
-                           "VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?)",
+                           "prompt_version,prompt_hash,generation_input_changed,finish_reason,provider_attempt_id) "
+                           "VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?,?,?)",
                            (symbol, report_key, text, generated_hash, EVIDENCE_SCHEMA_VERSION,
-                            version, generated_prompt_hash, int(changed)))
+                            version, generated_prompt_hash, int(changed), text.finish_reason, text.attempt_id))
         connection.commit()
         return "GENERATION_INPUT_CHANGED" if changed else "CURRENT"
     except BaseException:
@@ -555,6 +595,9 @@ Would challenge: a price level, a volume threshold and a close position, using o
 Keep the whole account under 350 words."""
 
 def build_prompt(symbol, f, avoid, keys):
+    # The gate governs the narrative input, including historical context that
+    # could otherwise reconstruct a withheld weekly comparison.
+    f = narrative_input(f)
     lines = []
     for k in keys:
         if k not in f:
@@ -564,6 +607,17 @@ def build_prompt(symbol, f, avoid, keys):
     if avoid:
         p += "\nForbidden openings: " + " | ".join(avoid)
     return p
+
+SYSTEM = """Write a concise daily market account using only supplied facts. Name each applicable withheld range, volume and Delivery comparison as unavailable; never reconstruct a withheld value. A valid individual observation may be described separately. A price bar reached its stated high and low: never claim otherwise. Direction is relative to previous close; if that comparison is unavailable, do not infer direction. Do not infer a lifecycle event or regime when unsupported; say unavailable. An incomplete week is week to date. When the weekly gate is closed, do not infer prior-week comparisons. Use no data after the cutoff. Use plain language and complete sentences, with sections Where the story stands, What remains open, and What to watch. Conditions about the future must be explicitly conditional."""
+WEEKLY_SYSTEM = """Write a concise account of the supplied completed week using only supplied facts. If the weekly gate is closed, name the unavailable prior-20 comparisons and do not reconstruct or infer any prior-week comparison. A current-week candle may be described independently. Name the unavailable Delivery comparison when describing Delivery. Do not characterize effort without its comparable evidence. Do not infer a lifecycle event or market regime unsupported by the supplied facts; say unavailable. A bar reached its reported high and low. Use no data after the cutoff. Write complete sentences under Where the story stands, What remains open, and What to watch. Future conditions must be explicitly conditional."""
+
+
+def parse_provider_body(response):
+    try:
+        return response.json()
+    except ValueError:
+        return {"_malformed_response": True}
+
 
 def call_gemini(system, prompt):
     key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -576,7 +630,7 @@ def call_gemini(system, prompt):
             "generationConfig": {"temperature": 0.7, "maxOutputTokens": 2500}}
     r = requests.post(url, json=body, timeout=60)
     r.raise_for_status()
-    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    return ("gemini", parse_provider_body(r), r.text)
 
 def call_groq(system, prompt):
     key = os.getenv("GROQ_API_KEY", "").strip()
@@ -589,7 +643,7 @@ def call_groq(system, prompt):
                                          {"role": "user", "content": prompt}]},
                       timeout=60)
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    return ("groq", parse_provider_body(r), r.text)
 
 def call_ollama(system, prompt):
     r = requests.post("http://localhost:11434/api/chat",
@@ -598,7 +652,7 @@ def call_ollama(system, prompt):
                                          {"role": "user", "content": prompt}]},
                       timeout=300)
     r.raise_for_status()
-    return r.json()["message"]["content"]
+    return ("ollama", parse_provider_body(r), r.text)
 
 WORD_FIXES = [("confirmation", "follow-through"), ("confirming", "supporting"),
               ("confirmed", "established"), ("confirms", "supports"),
@@ -611,22 +665,111 @@ def scrub(text):
         text = re.sub(r"\b" + bad + r"\b", good, text, flags=re.I)
     return text.replace("@@REVLABEL@@", "Reversal Confirmation Status:")
 
+class AcceptedNarrative(str):
+    def __new__(cls, text, finish_reason, attempt_id):
+        value = super().__new__(cls, text)
+        value.finish_reason = finish_reason
+        value.attempt_id = attempt_id
+        return value
+
+
+def provider_response(provider, raw):
+    if provider == "groq":
+        choice = raw["choices"][0]
+        return choice.get("message", {}).get("content"), choice.get("finish_reason"), raw.get("usage")
+    if provider == "gemini":
+        candidate = raw["candidates"][0]
+        parts = candidate.get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if isinstance(p.get("text"), str))
+        return text, candidate.get("finishReason"), raw.get("usageMetadata")
+    if provider == "ollama":
+        return raw.get("message", {}).get("content"), raw.get("done_reason") if raw.get("done") else None, {k:raw.get(k) for k in ("prompt_eval_count", "eval_count")}
+    raise ValueError("Unknown provider")
+
+
+def record_narrative_attempt(provider, prompt_id, raw, finish, usage, status, raw_text=None, http_status=None, retry_after=None):
+    connection = sqlite3.connect(DB, isolation_level=None)
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        require_report_schema(connection)
+        body = raw_text if raw_text is not None else json.dumps(raw, ensure_ascii=False, allow_nan=False)
+        cursor = connection.execute("INSERT INTO narrative_attempts(created,provider,prompt_hash,finish_reason,usage_json,raw_response,status,http_status,retry_after) VALUES(strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?,?,?)",
+          (provider, prompt_id, finish, json.dumps(usage, ensure_ascii=False, allow_nan=False), body, status, http_status, retry_after))
+        connection.commit()
+        return cursor.lastrowid
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def complete_narrative_ending(text):
+    """Accept terminal punctuation, including a balanced Markdown emphasis wrapper."""
+    trimmed = text.rstrip()
+    if trimmed.endswith((".", "!", "?")):
+        return True
+    last_line = trimmed.rsplit("\n", 1)[-1]
+    return bool(re.search(r"(?<![*_])(?P<mark>\*{1,2}|_{1,2})(?=\S)[^\n]*[.!?](?P=mark)$", last_line))
+
+
+def narrative_rejection(text, finish, facts):
+    # Structural safety checks, not a general proof of semantic grounding.
+    if finish not in ("stop", "STOP"):
+        return "provider_completion_not_complete"
+    if not isinstance(text, str) or len(text.strip()) < 120 or not complete_narrative_ending(text):
+        return "empty_or_incomplete_text"
+    lower = text.lower()
+    if re.search(r"(?:price|it) did not approach (?:the )?(?:session|day.s) low", lower):
+        return "contradicts_session_low"
+    measured = facts.get("low")
+    prior = facts.get("prev_session_low")
+    if measured is not None and prior is not None and measured <= prior and re.search(r"(?:did not|never) (?:approach|reach) (?:the )?prior (?:session )?low", lower):
+        return "contradicts_prior_low"
+    return None
+
+
 def write_narrative(symbol, f, avoid, system, keys):
     prompt = build_prompt(symbol, f, avoid, keys)
-    errors = []
-    for name, fn in [("Groq", call_groq), ("Gemini", call_gemini), ("Ollama", call_ollama)]:
+    prompt_id = prompt_hash(system, prompt)
+    for name, fn in [("groq", call_groq), ("gemini", call_gemini), ("ollama", call_ollama)]:
+        if name == "groq" and not os.getenv("GROQ_API_KEY", "").strip():
+            continue
+        if name == "gemini" and not os.getenv("GEMINI_API_KEY", "").strip():
+            continue
         try:
-            text = fn(system, prompt)
-            if text and text.strip():
-                return scrub(text.strip())
-        except Exception as e:
-            errors.append(f"{name}: {e}")
-    raise RuntimeError("all models failed. " + " | ".join(errors))
+            response_data = fn(system, prompt)
+            provider, raw = response_data[:2]
+            raw_text = response_data[2] if len(response_data) > 2 else None
+        except Exception as exc:
+            # A failed network call may have been processed; never silently retry it.
+            response = getattr(exc, "response", None)
+            if response is not None:
+                encoded = response.text
+                for variable in ("GROQ_API_KEY", "GEMINI_API_KEY"):
+                    secret = os.getenv(variable, "")
+                    if secret:
+                        encoded = encoded.replace(secret, "[REDACTED]")
+                record_narrative_attempt(name, prompt_id, None, None, None, "http_error", raw_text=encoded,
+                                         http_status=response.status_code, retry_after=response.headers.get("Retry-After"))
+            else:
+                record_narrative_attempt(name, prompt_id, None, None, None, "network_error")
+            raise RuntimeError("Provider request failed; inspect before retrying") from None
+        try:
+            text, finish, usage = provider_response(provider, raw)
+            reason = narrative_rejection(text, finish, f)
+        except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+            text, finish, usage, reason = None, None, None, "invalid_provider_response"
+        attempt_id = record_narrative_attempt(provider, prompt_id, raw, finish, usage, reason or "accepted", raw_text=raw_text)
+        if reason:
+            raise RuntimeError("Narrative response withheld: " + reason)
+        return AcceptedNarrative(scrub(text.strip()), finish, attempt_id)
+    raise RuntimeError("No narrative provider available")
 
 # ---------- weekly (separate, on demand) ----------
 def weeks_for(symbol):
     """(week_start, last stored date in that week), newest first."""
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         rows = c.execute("SELECT date FROM bars WHERE symbol=? ORDER BY date", (symbol,)).fetchall()
     last = {}
     for (d,) in rows:
@@ -644,7 +787,7 @@ def make_week_conclusion(symbol, week, cutoff, regen):
     wk_f["story_evidence"] = facts["story_evidence"]
     if wk_f.get("wk_status") != "complete":
         raise ValueError("this week is not complete yet, so its weekly conclusion cannot be written")
-    if not regen and cached and report_status(cached, evidence_hash(facts, "weekly")) == "CURRENT" and narrative_status(cached, "weekly") != "REVOKED":
+    if not regen and cached and report_status(cached, report_evidence_hash(facts, "weekly", cached)) == "CURRENT" and narrative_status(cached, "weekly") != "REVOKED":
         return cached["text"]
     keys = list(wk_f.keys())
     version, system = active_prompt_version("weekly"), WEEKLY_SYSTEM
@@ -665,7 +808,7 @@ def get_report(symbol, day, regen):
                 "Volume and spread are not comparable with normal sessions, "
                 "so no ProVSA reading is given for this date."), facts
     if cached and not regen:
-        facts["report_status"] = report_status(cached, evidence_hash(facts))
+        facts["report_status"] = report_status(cached, report_evidence_hash(facts, "daily", cached))
         facts["narrative_status"] = narrative_status(cached, "daily")
         facts["prompt_audit_status"] = prompt_audit_status(cached)
         return None if facts["narrative_status"] == "REVOKED" else cached["text"], facts
@@ -803,14 +946,14 @@ Week starting: <select name="week" onchange="this.form.submit()">
 """
 
 def symbol_list():
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         return [r[0] for r in c.execute("SELECT DISTINCT symbol FROM bars ORDER BY symbol") if is_equity(r[0])]
 
 def _reconcile_info(symbol, cutoff, view):
     """Show comparable audit and replay details from one read snapshot."""
     import state_engine as S
     try:
-        with conn() as c:
+        with managed_connection(DB, row_factory=sqlite3.Row) as c:
             c.execute("BEGIN")
             row=c.execute("SELECT run_seq, as_of, n_events, snapshot_hash FROM state_event_runs WHERE symbol=? AND role='active' "
                           "ORDER BY as_of DESC,run_seq DESC LIMIT 1", (symbol,)).fetchone()
@@ -867,7 +1010,7 @@ def index():
     init_db()
     symbols = symbol_list()
     symbol = request.args.get("symbol") or (symbols[0] if symbols else "")
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         dates = [r[0] for r in c.execute("SELECT date FROM bars WHERE symbol=? ORDER BY date DESC", (symbol,))]
     day = request.args.get("date")
     if day not in dates:
@@ -881,7 +1024,7 @@ def index():
             if request.args.get("no_generate") == "1":
                 f, cached, _ = snapshot_inputs(symbol, day, day)
                 if cached:
-                    f["report_status"] = report_status(cached, evidence_hash(f))
+                    f["report_status"] = report_status(cached, report_evidence_hash(f, "daily", cached))
                     f["narrative_status"] = narrative_status(cached, "daily")
                     f["prompt_audit_status"] = prompt_audit_status(cached)
                     text = None if f["narrative_status"] == "REVOKED" else cached["text"]
@@ -936,7 +1079,7 @@ def weekly():
             narrative = narrative_status(cached, "weekly")
             audit = prompt_audit_status(cached)
             text = cached["text"] if cached and narrative != "REVOKED" else None
-            status = report_status(cached, evidence_hash(f, "weekly"))
+            status = report_status(cached, report_evidence_hash(f, "weekly", cached))
             if status:
                 messages.append("Evidence: " + status)
             if narrative:
@@ -1013,7 +1156,7 @@ def holiday():
     init_db()
     d = request.form.get("date")
     if d:
-        with conn() as c:
+        with managed_connection(DB, row_factory=sqlite3.Row) as c:
             c.execute("INSERT OR IGNORE INTO holidays VALUES (?)", (d,))
         flash(f"Marked {d} as a holiday.")
     return redirect(url_for("index"))
