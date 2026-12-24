@@ -78,7 +78,7 @@ SAMPLE SIZE (read this before reading the ledger)
 Usage:
     python state_engine.py SBIN 2026-11-09 --db vsa.db
 """
-from contextlib import nullcontext
+from db_connections import managed_connection
 import hashlib
 import json
 import sqlite3
@@ -115,7 +115,7 @@ MONITOR_STATES = {CONFIRMED, BROKEN, RECLAIMED}
 
 def _db_conn(db):
     """Borrow a caller-owned connection without committing or closing it."""
-    return nullcontext(db) if isinstance(db, sqlite3.Connection) else sqlite3.connect(db)
+    return managed_connection(db)
 
 def _usable(d):
     return (not d["special_session"]) and d["ohlc_valid"] and not d["quarantined"]
@@ -840,7 +840,7 @@ def reconcile(db, symbol, cutoff, rules_version, reason, *, acknowledged=False, 
         raise RuntimeError("review acknowledgement is required")
     if not isinstance(expected_run_seq, int) or isinstance(expected_run_seq, bool):
         raise ValueError("the reviewed previous run is required")
-    with sqlite3.connect(db) as c:
+    with managed_connection(db) as c:
         c.execute("BEGIN IMMEDIATE")
         previous = c.execute("SELECT run_seq, as_of FROM state_event_runs WHERE symbol=? AND role='active' "
                              "ORDER BY as_of DESC,run_seq DESC LIMIT 1", (symbol,)).fetchone()
