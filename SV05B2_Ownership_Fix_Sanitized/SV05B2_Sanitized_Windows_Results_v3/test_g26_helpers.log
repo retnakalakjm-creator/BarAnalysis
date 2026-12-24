@@ -1,0 +1,12 @@
+test_15_of_20_delivery_and_muhurat_still_withheld (test_g26_helpers.Helpers.test_15_of_20_delivery_and_muhurat_still_withheld) ... ok
+test_all_15_fields_restore_when_evidence_permits (test_g26_helpers.Helpers.test_all_15_fields_restore_when_evidence_permits) ... ok
+test_flask_routed_story_smoke_without_provider (test_g26_helpers.Helpers.test_flask_routed_story_smoke_without_provider) ... ok
+test_helpers_do_not_calculate_metrics (test_g26_helpers.Helpers.test_helpers_do_not_calculate_metrics) ... ok
+test_historical_summaries_use_own_cutoffs_and_never_future_bar (test_g26_helpers.Helpers.test_historical_summaries_use_own_cutoffs_and_never_future_bar) ... ok
+test_weekly_facts_and_table_share_canonical_week (test_g26_helpers.Helpers.test_weekly_facts_and_table_share_canonical_week) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 29.523s
+
+OK
+SV_RESULT={"run": 6, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

@@ -1,0 +1,17 @@
+test_accepted_report_links_attempt_and_keeps_legacy_row (test_g3_narrative_candidate.NarrativeCandidate.test_accepted_report_links_attempt_and_keeps_legacy_row) ... ok
+test_balanced_markdown_emphasis_can_end_a_complete_response (test_g3_narrative_candidate.NarrativeCandidate.test_balanced_markdown_emphasis_can_end_a_complete_response) ... ok
+test_closed_weekly_gate_redacts_prior_week_and_comparison_inputs (test_g3_narrative_candidate.NarrativeCandidate.test_closed_weekly_gate_redacts_prior_week_and_comparison_inputs) ... ok
+test_known_bar_contradictions_are_rejected (test_g3_narrative_candidate.NarrativeCandidate.test_known_bar_contradictions_are_rejected) ... ok
+test_length_empty_missing_finish_never_save_and_are_audited (test_g3_narrative_candidate.NarrativeCandidate.test_length_empty_missing_finish_never_save_and_are_audited) ... ok
+test_malformed_response_retains_received_text_and_is_withheld (test_g3_narrative_candidate.NarrativeCandidate.test_malformed_response_retains_received_text_and_is_withheld) ... ok
+test_provider_error_is_recorded_without_key_and_not_retried (test_g3_narrative_candidate.NarrativeCandidate.test_provider_error_is_recorded_without_key_and_not_retried) ... ok
+test_timeout_records_no_response_and_never_retries (test_g3_narrative_candidate.NarrativeCandidate.test_timeout_records_no_response_and_never_retries) ... ok
+test_unverified_text_cannot_be_saved (test_g3_narrative_candidate.NarrativeCandidate.test_unverified_text_cannot_be_saved) ... ok
+test_v2_and_old_v1_registry (test_g3_narrative_candidate.NarrativeCandidate.test_v2_and_old_v1_registry) ... ok
+test_v2_hash_and_prompt_use_same_gated_projection_and_v1_is_preserved (test_g3_narrative_candidate.NarrativeCandidate.test_v2_hash_and_prompt_use_same_gated_projection_and_v1_is_preserved) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.225s
+
+OK
+SV_RESULT={"run": 11, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

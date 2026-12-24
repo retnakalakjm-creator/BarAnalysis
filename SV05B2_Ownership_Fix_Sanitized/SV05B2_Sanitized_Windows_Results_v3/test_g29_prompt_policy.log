@@ -1,0 +1,23 @@
+test_active_revoked_version_cannot_start_generation (test_g29_prompt_policy.PromptPolicy.test_active_revoked_version_cannot_start_generation) ... ok
+test_daily_weekly_distinct_versions_and_exact_prompt_hashes (test_g29_prompt_policy.PromptPolicy.test_daily_weekly_distinct_versions_and_exact_prompt_hashes) ... ok
+test_earlier_stays_visible_and_evidence_stale_is_independent (test_g29_prompt_policy.PromptPolicy.test_earlier_stays_visible_and_evidence_stale_is_independent) ... ok
+test_generation_hashes_freeze_actual_input_before_provider (test_g29_prompt_policy.PromptPolicy.test_generation_hashes_freeze_actual_input_before_provider) ... ok
+test_hash_is_not_recomputed_to_determine_compatibility (test_g29_prompt_policy.PromptPolicy.test_hash_is_not_recomputed_to_determine_compatibility) ... ok
+test_missing_hash_has_separate_daily_and_weekly_statuses (test_g29_prompt_policy.PromptPolicy.test_missing_hash_has_separate_daily_and_weekly_statuses) ... ok
+test_missing_prompt_identity_does_not_erase_valid_evidence (test_g29_prompt_policy.PromptPolicy.test_missing_prompt_identity_does_not_erase_valid_evidence) ... ok
+test_missing_version_and_hash_are_independently_reported (test_g29_prompt_policy.PromptPolicy.test_missing_version_and_hash_are_independently_reported) ... ok
+test_revocation_wins_even_without_evidence_or_prompt_hash (test_g29_prompt_policy.PromptPolicy.test_revocation_wins_even_without_evidence_or_prompt_hash) ... ok
+test_revoked_daily_and_weekly_are_not_displayed_or_reused (test_g29_prompt_policy.PromptPolicy.test_revoked_daily_and_weekly_are_not_displayed_or_reused) ... ok
+test_revoked_during_provider_is_saved_but_not_displayed (test_g29_prompt_policy.PromptPolicy.test_revoked_during_provider_is_saved_but_not_displayed) ... ok
+test_revoked_text_is_not_used_as_regeneration_context (test_g29_prompt_policy.PromptPolicy.test_revoked_text_is_not_used_as_regeneration_context) ... ok
+test_stale_evidence_current_version_and_missing_hash_coexist (test_g29_prompt_policy.PromptPolicy.test_stale_evidence_current_version_and_missing_hash_coexist) ... ok
+test_unregistered_daily_v3_is_not_assumed_earlier_than_v5 (test_g29_prompt_policy.PromptPolicy.test_unregistered_daily_v3_is_not_assumed_earlier_than_v5) ... ok
+test_unregistered_weekly_v3_is_not_assumed_earlier_than_v5 (test_g29_prompt_policy.PromptPolicy.test_unregistered_weekly_v3_is_not_assumed_earlier_than_v5) ... ok
+test_weekly_earlier_version_remains_cached (test_g29_prompt_policy.PromptPolicy.test_weekly_earlier_version_remains_cached) ... ok
+test_weekly_revoked_during_provider_is_saved_but_not_displayed (test_g29_prompt_policy.PromptPolicy.test_weekly_revoked_during_provider_is_saved_but_not_displayed) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 72.334s
+
+OK
+SV_RESULT={"run": 17, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

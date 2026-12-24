@@ -1,0 +1,14 @@
+test_direction_uses_the_muhurat_close (test_direction_reference.NineNovemberReference.test_direction_uses_the_muhurat_close) ... ok
+test_normal_session_is_kept_as_context_only (test_direction_reference.NineNovemberReference.test_normal_session_is_kept_as_context_only) ... ok
+test_open_to_close_is_separate (test_direction_reference.NineNovemberReference.test_open_to_close_is_separate) ... ok
+test_invalid_muhurat_withholds_direction_and_return (test_direction_reference.NoFallback.test_invalid_muhurat_withholds_direction_and_return) ... ok
+test_missing_muhurat_withholds_direction_and_return (test_direction_reference.NoFallback.test_missing_muhurat_withholds_direction_and_return) ... ok
+test_candidate_opening_reads_the_same_close_to_close_field (test_direction_reference.StateEngineConsumesTheSameReference.test_candidate_opening_reads_the_same_close_to_close_field) ... ok
+test_policy_is_recorded_in_the_output_and_the_state_rules (test_direction_reference.StateEngineConsumesTheSameReference.test_policy_is_recorded_in_the_output_and_the_state_rules) ... ok
+test_coverage_is_reported_when_today_is_invalid (test_direction_reference.TwoHundredFiftyCoverageIndependentOfToday.test_coverage_is_reported_when_today_is_invalid) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.346s
+
+OK
+SV_RESULT={"run": 8, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

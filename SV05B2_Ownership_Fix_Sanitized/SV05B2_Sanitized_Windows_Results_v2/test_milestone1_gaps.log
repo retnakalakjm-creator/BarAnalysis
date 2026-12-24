@@ -1,0 +1,15 @@
+test_delivery_only_conflict_does_not_withhold_price_ratio (test_milestone1_gaps.ConflictGranularity.test_delivery_only_conflict_does_not_withhold_price_ratio) ... ok
+test_series_conflict_withholds_delivery_value (test_milestone1_gaps.DeliveryDependentConflicts.test_series_conflict_withholds_delivery_value) ... ok
+test_volume_conflict_withholds_delivery_value (test_milestone1_gaps.DeliveryDependentConflicts.test_volume_conflict_withholds_delivery_value) ... ok
+test_existing_null_series_row_filled_from_matching_source (test_milestone1_gaps.ExistingRowNullSeries.test_existing_null_series_row_filled_from_matching_source) ... ok
+test_uncertain_interval_starting_in_horizon_interrupts_candidate (test_milestone1_gaps.LifecycleOverlap.test_uncertain_interval_starting_in_horizon_interrupts_candidate) ... ok
+test_absent_session_in_window_withholds_ratio (test_milestone1_gaps.MissingSessionInRatioWindow.test_absent_session_in_window_withholds_ratio) ... ok
+test_one_placeholder_field_does_not_expose_the_other (test_milestone1_gaps.PartialDeliveryPair.test_one_placeholder_field_does_not_expose_the_other) ... ok
+test_placeholder_token_retained_in_bar (test_milestone1_gaps.RawTokens.test_placeholder_token_retained_in_bar) ... ok
+test_unknown_series_bar_between_known_series_makes_transition_uncertain (test_milestone1_gaps.UnknownSeriesInterval.test_unknown_series_bar_between_known_series_makes_transition_uncertain) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.052s
+
+OK
+SV_RESULT={"run": 9, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

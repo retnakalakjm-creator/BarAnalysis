@@ -1,0 +1,7 @@
+test_original_attempt_preserved_and_recovered_without_provider (test_g3_markdown_recovery.MarkdownRecovery.test_original_attempt_preserved_and_recovered_without_provider) ... skipped 'set G3_TEST_REVIEW_DIR to the retained six-story review directory'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK (skipped=1)
+SV_RESULT={"run": 1, "failures": 0, "errors": 0, "skipped": 1, "unexpected_successes": 0}

@@ -1,0 +1,13 @@
+test_clean_implies_valid_ohlc_and_valid_volume (test_output_consistency.OutputContract.test_clean_implies_valid_ohlc_and_valid_volume) ... ok
+test_declared_keys_are_present_on_every_path (test_output_consistency.OutputContract.test_declared_keys_are_present_on_every_path) ... ok
+test_direction_agrees_with_the_sign_of_close_to_close (test_output_consistency.OutputContract.test_direction_agrees_with_the_sign_of_close_to_close) ... ok
+test_excess_return_needs_both_a_return_and_a_beta (test_output_consistency.OutputContract.test_excess_return_needs_both_a_return_and_a_beta) ... ok
+test_index_return_needs_its_reference_session (test_output_consistency.OutputContract.test_index_return_needs_its_reference_session) ... ok
+test_policy_is_recorded_whenever_the_calendar_is_covered (test_output_consistency.OutputContract.test_policy_is_recorded_whenever_the_calendar_is_covered) ... ok
+test_return_fields_come_together (test_output_consistency.OutputContract.test_return_fields_come_together) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.468s
+
+OK
+SV_RESULT={"run": 7, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

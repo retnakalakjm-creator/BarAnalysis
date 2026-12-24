@@ -1,0 +1,10 @@
+test_15_january_2026_is_in_the_static_holiday_list (test_calendar_2026_01_15.Jan15Holiday.test_15_january_2026_is_in_the_static_holiday_list) ... ok
+test_15_january_is_not_a_special_session (test_calendar_2026_01_15.Jan15Holiday.test_15_january_is_not_a_special_session) ... ok
+test_2026_normal_session_count_matches_the_audit (test_calendar_2026_01_15.Jan15Holiday.test_2026_normal_session_count_matches_the_audit) ... ok
+test_source_map_records_the_amending_circular (test_calendar_2026_01_15.Jan15Holiday.test_source_map_records_the_amending_circular) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
+SV_RESULT={"run": 4, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

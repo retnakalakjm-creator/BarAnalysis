@@ -1,0 +1,7 @@
+test_pilot_copy_preserves_old_reports_and_v2_saves_mock_responses (test_g3_candidate_pilot.PilotIntegration.test_pilot_copy_preserves_old_reports_and_v2_saves_mock_responses) ... skipped 'set G3_TEST_DB to the six-story review database'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK (skipped=1)
+SV_RESULT={"run": 1, "failures": 0, "errors": 0, "skipped": 1, "unexpected_successes": 0}

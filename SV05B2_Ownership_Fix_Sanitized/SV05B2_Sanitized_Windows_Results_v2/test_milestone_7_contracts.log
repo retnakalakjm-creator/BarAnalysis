@@ -1,0 +1,13 @@
+test_every_note_emitted_on_the_scenario_matrix_is_catalogued (test_milestone_7_contracts.NoteCatalogue.test_every_note_emitted_on_the_scenario_matrix_is_catalogued) ... ok
+test_every_note_the_source_can_emit_is_catalogued (test_milestone_7_contracts.NoteCatalogue.test_every_note_the_source_can_emit_is_catalogued) ... ok
+test_current_run_membership_carries_the_current_rules_version (test_milestone_7_contracts.StateOutputContract.test_current_run_membership_carries_the_current_rules_version) ... ok
+test_every_state_row_carries_a_rules_version (test_milestone_7_contracts.StateOutputContract.test_every_state_row_carries_a_rules_version) ... ok
+test_grounding_is_clean (test_milestone_7_contracts.StateOutputContract.test_grounding_is_clean) ... ok
+test_run_status_is_declared (test_milestone_7_contracts.StateOutputContract.test_run_status_is_declared) ... ok
+test_every_declared_weekly_key_is_present_and_nothing_undeclared (test_milestone_7_contracts.WeeklyKeysOnEveryPath.test_every_declared_weekly_key_is_present_and_nothing_undeclared) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 6.944s
+
+OK
+SV_RESULT={"run": 7, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

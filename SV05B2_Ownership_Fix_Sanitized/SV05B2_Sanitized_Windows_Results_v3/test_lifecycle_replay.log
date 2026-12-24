@@ -1,0 +1,11 @@
+test_boundary_revealed_after_as_of_does_not_change_earlier_replay (test_lifecycle_replay.AsOfReplay.test_boundary_revealed_after_as_of_does_not_change_earlier_replay) ... ok
+test_boundary_revealed_before_as_of_applies (test_lifecycle_replay.AsOfReplay.test_boundary_revealed_before_as_of_applies) ... ok
+test_boundary_on_unusable_bar_still_closes_candidate (test_lifecycle_replay.LifecycleAcrossBoundary.test_boundary_on_unusable_bar_still_closes_candidate) ... ok
+test_no_boundary_leaves_replay_unchanged (test_lifecycle_replay.LifecycleAcrossBoundary.test_no_boundary_leaves_replay_unchanged) ... ok
+test_open_candidate_is_closed_by_boundary_with_no_outcome (test_lifecycle_replay.LifecycleAcrossBoundary.test_open_candidate_is_closed_by_boundary_with_no_outcome) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 7.165s
+
+OK
+SV_RESULT={"run": 5, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

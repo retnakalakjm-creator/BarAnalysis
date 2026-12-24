@@ -1,0 +1,13 @@
+test_coverage_field_is_present_even_when_no_baseline_exists (test_milestone_6b.DeclaredKeys.test_coverage_field_is_present_even_when_no_baseline_exists) ... ok
+test_zero_volume_bar_with_valid_ohlc_reports_ohlc_valid_true (test_milestone_6b.OhlcMeaning.test_zero_volume_bar_with_valid_ohlc_reports_ohlc_valid_true) ... ok
+test_fifteen_of_twenty_withholds_delivery_ratios (test_milestone_6b.TwentySessionThreshold.test_fifteen_of_twenty_withholds_delivery_ratios) ... ok
+test_sixteen_of_twenty_publishes_delivery_ratios (test_milestone_6b.TwentySessionThreshold.test_sixteen_of_twenty_publishes_delivery_ratios) ... ok
+test_at_eighty_percent_publishes_the_percentile (test_milestone_6b.TwoHundredFiftyThreshold.test_at_eighty_percent_publishes_the_percentile) ... ok
+test_below_eighty_percent_withholds_the_percentile_and_says_so (test_milestone_6b.TwoHundredFiftyThreshold.test_below_eighty_percent_withholds_the_percentile_and_says_so) ... ok
+test_positive_delivery_on_zero_volume_is_invalid_delivery (test_milestone_6b.ZeroVolumeDelivery.test_positive_delivery_on_zero_volume_is_invalid_delivery) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.324s
+
+OK
+SV_RESULT={"run": 7, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

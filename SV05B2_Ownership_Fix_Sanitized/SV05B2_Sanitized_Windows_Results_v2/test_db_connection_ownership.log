@@ -1,0 +1,10 @@
+test_borrowed_connection_remains_open_and_uncommitted (test_db_connection_ownership.ConnectionOwnership.test_borrowed_connection_remains_open_and_uncommitted) ... ok
+test_borrowed_connection_remains_open_on_error (test_db_connection_ownership.ConnectionOwnership.test_borrowed_connection_remains_open_on_error) ... ok
+test_owned_connection_commits_and_closes (test_db_connection_ownership.ConnectionOwnership.test_owned_connection_commits_and_closes) ... ok
+test_owned_connection_rolls_back_and_closes_on_error (test_db_connection_ownership.ConnectionOwnership.test_owned_connection_rolls_back_and_closes_on_error) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.040s
+
+OK
+SV_RESULT={"run": 4, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

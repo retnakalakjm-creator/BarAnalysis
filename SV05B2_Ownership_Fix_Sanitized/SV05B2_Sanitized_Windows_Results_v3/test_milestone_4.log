@@ -1,0 +1,11 @@
+test_age_expiry_is_not_skipped_while_atr_is_unavailable (test_milestone_4.AgeExpiryWithoutAtr.test_age_expiry_is_not_skipped_while_atr_is_unavailable) ... ok
+test_broken_level_is_not_reported_as_held_while_still_broken (test_milestone_4.BrokenLevelVerification.test_broken_level_is_not_reported_as_held_while_still_broken) ... ok
+test_challenged_level_also_confirms_without_atr (test_milestone_4.ConfirmationWithoutAtr.test_challenged_level_also_confirms_without_atr) ... ok
+test_valid_close_above_level_confirms_when_atr_is_unavailable (test_milestone_4.ConfirmationWithoutAtr.test_valid_close_above_level_confirms_when_atr_is_unavailable) ... ok
+test_shallow_close_below_a_confirmed_level_is_a_logged_retest (test_milestone_4.ShallowRetestOnConfirmedLevel.test_shallow_close_below_a_confirmed_level_is_a_logged_retest) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.162s
+
+OK
+SV_RESULT={"run": 5, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

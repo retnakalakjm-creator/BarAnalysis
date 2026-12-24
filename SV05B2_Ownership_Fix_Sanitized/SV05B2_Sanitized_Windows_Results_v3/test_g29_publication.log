@@ -1,0 +1,21 @@
+test_borrowed_ingest_requires_caller_transaction (test_g29_publication.Publication.test_borrowed_ingest_requires_caller_transaction) ... ok
+test_evidence_and_prompt_identities_are_distinct (test_g29_publication.Publication.test_evidence_and_prompt_identities_are_distinct) ... ok
+test_existing_schema_is_not_migrated_by_page_initialization (test_g29_publication.Publication.test_existing_schema_is_not_migrated_by_page_initialization) ... ok
+test_ingest_failure_rolls_back_bars_evidence_and_interruptions (test_g29_publication.Publication.test_ingest_failure_rolls_back_bars_evidence_and_interruptions) ... ok
+test_ingestion_visibility_is_atomic_in_wal (test_g29_publication.Publication.test_ingestion_visibility_is_atomic_in_wal) ... ok
+test_legacy_app_importer_cannot_bypass_atomic_ingestion (test_g29_publication.Publication.test_legacy_app_importer_cannot_bypass_atomic_ingestion) ... ok
+test_legacy_weekly_cache_lookup_cannot_bypass_freshness (test_g29_publication.Publication.test_legacy_weekly_cache_lookup_cannot_bypass_freshness) ... ok
+test_one_connection_is_used_for_complete_evidence (test_g29_publication.Publication.test_one_connection_is_used_for_complete_evidence) ... ok
+test_shared_snapshot_during_wal_writer (test_g29_publication.Publication.test_shared_snapshot_during_wal_writer) ... ok
+test_snapshot_keeps_lifecycle_consistent_during_writer (test_g29_publication.Publication.test_snapshot_keeps_lifecycle_consistent_during_writer) ... ok
+test_stale_report_and_append_only_regeneration (test_g29_publication.Publication.test_stale_report_and_append_only_regeneration) ... ok
+test_unhashed_legacy_is_unverified (test_g29_publication.Publication.test_unhashed_legacy_is_unverified) ... ok
+test_weekly_cache_rechecks_evidence_and_keeps_old_report (test_g29_publication.Publication.test_weekly_cache_rechecks_evidence_and_keeps_old_report) ... ok
+test_weekly_cutoff_change_before_snapshot_fails_closed (test_g29_publication.Publication.test_weekly_cutoff_change_before_snapshot_fails_closed) ... ok
+test_writer_during_provider_marks_generation_race (test_g29_publication.Publication.test_writer_during_provider_marks_generation_race) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 28.376s
+
+OK
+SV_RESULT={"run": 15, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

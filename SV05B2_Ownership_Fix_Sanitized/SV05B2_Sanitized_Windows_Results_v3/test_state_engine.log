@@ -1,0 +1,36 @@
+test_reference_provisional_marks_a_day_after_the_inferred_budget_session (test_state_engine.CalendarFixtures.test_reference_provisional_marks_a_day_after_the_inferred_budget_session) ... ok
+test_stored_bar_overrides_a_holiday_table_entry_and_is_reported (test_state_engine.CalendarFixtures.test_stored_bar_overrides_a_holiday_table_entry_and_is_reported) ... ok
+test_candidate_outcome_at_horizon_one (test_state_engine.LedgerFixtures.test_candidate_outcome_at_horizon_one) ... ok
+test_horizon_not_yet_observable_is_not_written (test_state_engine.LedgerFixtures.test_horizon_not_yet_observable_is_not_written) ... ok
+test_ledger_uses_only_sessions_stored_by_as_of (test_state_engine.LedgerFixtures.test_ledger_uses_only_sessions_stored_by_as_of) ... ok
+test_rerun_adds_no_rows (test_state_engine.LedgerFixtures.test_rerun_adds_no_rows) ... ok
+test_corrections_are_counted_per_run_and_reruns_report_zero (test_state_engine.LedgerPathFixtures.test_corrections_are_counted_per_run_and_reruns_report_zero) ... ok
+test_events_that_cannot_be_placed_are_reported (test_state_engine.LedgerPathFixtures.test_events_that_cannot_be_placed_are_reported) ... ok
+test_path_order_survives_horizon_five (test_state_engine.LedgerPathFixtures.test_path_order_survives_horizon_five) ... ok
+test_broken_then_reclaimed_is_recorded_not_erased (test_state_engine.StateFixtures.test_broken_then_reclaimed_is_recorded_not_erased) ... ok
+test_challenge_then_failure_on_a_second_deep_close (test_state_engine.StateFixtures.test_challenge_then_failure_on_a_second_deep_close) ... ok
+test_confirmed_level_later_broken_is_recorded_not_erased (test_state_engine.StateFixtures.test_confirmed_level_later_broken_is_recorded_not_erased) ... ok
+test_dip_that_recovers_is_not_a_test (test_state_engine.StateFixtures.test_dip_that_recovers_is_not_a_test) ... ok
+test_evidence_template_cannot_crash_on_missing_fields (test_state_engine.StateFixtures.test_evidence_template_cannot_crash_on_missing_fields) ... ok
+test_far_below_sessions_are_breaks_not_tests (test_state_engine.StateFixtures.test_far_below_sessions_are_breaks_not_tests) ... ok
+test_grounding_rejects_a_level_that_is_not_a_session_low (test_state_engine.StateFixtures.test_grounding_rejects_a_level_that_is_not_a_session_low) ... ok
+test_heavy_down_weak_close_opens_a_candidate (test_state_engine.StateFixtures.test_heavy_down_weak_close_opens_a_candidate) ... ok
+test_held_sessions_counts_sessions_since_confirmation (test_state_engine.StateFixtures.test_held_sessions_counts_sessions_since_confirmation) ... ok
+test_material_sessions_without_change_expire_after_ten (test_state_engine.StateFixtures.test_material_sessions_without_change_expire_after_ten) ... ok
+test_missing_atr_makes_no_transition (test_state_engine.StateFixtures.test_missing_atr_makes_no_transition) ... ok
+test_persist_is_idempotent (test_state_engine.StateFixtures.test_persist_is_idempotent) ... ok
+test_post_confirmation_tests_are_counted (test_state_engine.StateFixtures.test_post_confirmation_tests_are_counted) ... ok
+test_quiet_sessions_do_not_count_toward_expiry (test_state_engine.StateFixtures.test_quiet_sessions_do_not_count_toward_expiry) ... ok
+test_quiet_support_on_a_non_material_day_still_confirms (test_state_engine.StateFixtures.test_quiet_support_on_a_non_material_day_still_confirms) ... ok
+test_reclaim_by_a_hair_does_not_count (test_state_engine.StateFixtures.test_reclaim_by_a_hair_does_not_count) ... ok
+test_strong_close_does_not_open_a_candidate (test_state_engine.StateFixtures.test_strong_close_does_not_open_a_candidate) ... ok
+test_support_confirms_and_keeps_the_level (test_state_engine.StateFixtures.test_support_confirms_and_keeps_the_level) ... ok
+test_two_break_reclaim_cycles_keep_every_date (test_state_engine.StateFixtures.test_two_break_reclaim_cycles_keep_every_date) ... ok
+test_unverified_when_depth_is_unavailable_on_a_confirmed_level (test_state_engine.StateFixtures.test_unverified_when_depth_is_unavailable_on_a_confirmed_level) ... ok
+test_daily_quarantine_agrees_with_the_loader_flag (test_state_engine.UsabilityConsistency.test_daily_quarantine_agrees_with_the_loader_flag) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 30.712s
+
+OK
+SV_RESULT={"run": 30, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

@@ -1,0 +1,53 @@
+test_all_special_history_does_not_crash (test_metrics_v2.DailyFixtures.test_all_special_history_does_not_crash) ... ok
+test_atr_breach_depth_and_reclaim (test_metrics_v2.DailyFixtures.test_atr_breach_depth_and_reclaim) ... ok
+test_close_outside_range_is_invalid (test_metrics_v2.DailyFixtures.test_close_outside_range_is_invalid) ... ok
+test_day_after_holiday_is_not_reported_missing (test_metrics_v2.DailyFixtures.test_day_after_holiday_is_not_reported_missing) ... ok
+test_day_after_stored_holiday_uses_last_normal_session (test_metrics_v2.DailyFixtures.test_day_after_stored_holiday_uses_last_normal_session) ... ok
+test_direct_calls_return_plain_values (test_metrics_v2.DailyFixtures.test_direct_calls_return_plain_values) ... ok
+test_file_delivery_pct_mismatch_is_flagged (test_metrics_v2.DailyFixtures.test_file_delivery_pct_mismatch_is_flagged) ... ok
+test_holiday_only_weekend_status_is_stable (test_metrics_v2.DailyFixtures.test_holiday_only_weekend_status_is_stable) ... ok
+test_muhurat_absent_routes_to_known_special_note (test_metrics_v2.DailyFixtures.test_muhurat_absent_routes_to_known_special_note) ... ok
+test_muhurat_day_itself_suppresses_derived_fields (test_metrics_v2.DailyFixtures.test_muhurat_day_itself_suppresses_derived_fields) ... ok
+test_muhurat_stored_gaps_use_both_references (test_metrics_v2.DailyFixtures.test_muhurat_stored_gaps_use_both_references) ... ok
+test_narrow_range_gives_no_close_location (test_metrics_v2.DailyFixtures.test_narrow_range_gives_no_close_location) ... ok
+test_output_is_plain_json (test_metrics_v2.DailyFixtures.test_output_is_plain_json) ... ok
+test_outside_calendar_coverage_is_flagged_not_missing (test_metrics_v2.DailyFixtures.test_outside_calendar_coverage_is_flagged_not_missing) ... ok
+test_partial_delivery_reports_coverage (test_metrics_v2.DailyFixtures.test_partial_delivery_reports_coverage) ... ok
+test_pinned_delivery_gives_no_zscore (test_metrics_v2.DailyFixtures.test_pinned_delivery_gives_no_zscore) ... ok
+test_previous_close_mismatch_quarantines (test_metrics_v2.DailyFixtures.test_previous_close_mismatch_quarantines) ... ok
+test_short_complete_week_uses_per_session_volume (test_metrics_v2.DailyFixtures.test_short_complete_week_uses_per_session_volume) ... ok
+test_short_history_still_reports_raw_facts (test_metrics_v2.DailyFixtures.test_short_history_still_reports_raw_facts) ... ok
+test_stored_holiday_bar_is_classified_and_excluded (test_metrics_v2.DailyFixtures.test_stored_holiday_bar_is_classified_and_excluded) ... ok
+test_weekly_break_is_not_reported_as_short_baseline (test_metrics_v2.DailyFixtures.test_weekly_break_is_not_reported_as_short_baseline) ... ok
+test_zero_range_bar_is_flagged (test_metrics_v2.DailyFixtures.test_zero_range_bar_is_flagged) ... ok
+test_P1_1_day_after_corporate_action_emits_no_ratios (test_metrics_v2.KnownDefects.test_P1_1_day_after_corporate_action_emits_no_ratios) ... ok
+test_P1_5_quarantined_bar_does_not_leak_into_baseline (test_metrics_v2.KnownDefects.test_P1_5_quarantined_bar_does_not_leak_into_baseline) ... ok
+test_asm_stage_is_reported_without_disabling_delivery (test_metrics_v2.P3Fixtures.test_asm_stage_is_reported_without_disabling_delivery) ... ok
+test_event_day_and_baseline_events_are_reported (test_metrics_v2.P3Fixtures.test_event_day_and_baseline_events_are_reported) ... ok
+test_heavy_volume_up_on_weak_close_is_flagged (test_metrics_v2.P3Fixtures.test_heavy_volume_up_on_weak_close_is_flagged) ... ok
+test_index_beta_and_excess_return (test_metrics_v2.P3Fixtures.test_index_beta_and_excess_return) ... ok
+test_median_ratio_resists_one_spike (test_metrics_v2.P3Fixtures.test_median_ratio_resists_one_spike) ... ok
+test_non_eq_series_disables_delivery_metrics (test_metrics_v2.P3Fixtures.test_non_eq_series_disables_delivery_metrics) ... ok
+test_percentile_rank_of_volume (test_metrics_v2.P3Fixtures.test_percentile_rank_of_volume) ... ok
+test_quiet_session_abstains (test_metrics_v2.P3Fixtures.test_quiet_session_abstains) ... ok
+test_sbin_24_sep_2026 (test_metrics_v2.RealDataRegression.test_sbin_24_sep_2026) ... skipped 'set VSA_DB to a real vsa.db to run'
+test_sbin_9_nov_2026 (test_metrics_v2.RealDataRegression.test_sbin_9_nov_2026) ... skipped 'set VSA_DB to a real vsa.db to run'
+test_P1_2_invalid_session_is_not_reported_as_holiday (test_metrics_v2.ReportingFixtures.test_P1_2_invalid_session_is_not_reported_as_holiday) ... ok
+test_P1_3_partial_week_uses_wtd_names_only (test_metrics_v2.ReportingFixtures.test_P1_3_partial_week_uses_wtd_names_only) ... ok
+test_P1_4_invalid_previous_session_falls_back_with_staleness (test_metrics_v2.ReportingFixtures.test_P1_4_invalid_previous_session_falls_back_with_staleness) ... ok
+test_all_down_volume_state_and_undefined_ratio (test_metrics_v2.SequenceFixtures.test_all_down_volume_state_and_undefined_ratio) ... ok
+test_all_up_state_is_not_erased (test_metrics_v2.SequenceFixtures.test_all_up_state_is_not_erased) ... ok
+test_bars_since_20bar_low_is_one_in_a_falling_series (test_metrics_v2.SequenceFixtures.test_bars_since_20bar_low_is_one_in_a_falling_series) ... ok
+test_breach_depth_high_side_is_zero_when_no_breach (test_metrics_v2.SequenceFixtures.test_breach_depth_high_side_is_zero_when_no_breach) ... ok
+test_lower_lows_count_over_five_sessions (test_metrics_v2.SequenceFixtures.test_lower_lows_count_over_five_sessions) ... ok
+test_no_reclaim_when_close_stays_below_the_level (test_metrics_v2.SequenceFixtures.test_no_reclaim_when_close_stays_below_the_level) ... ok
+test_progress_per_million_shares (test_metrics_v2.SequenceFixtures.test_progress_per_million_shares) ... ok
+test_tests_of_20bar_low_includes_the_boundary (test_metrics_v2.SequenceFixtures.test_tests_of_20bar_low_includes_the_boundary) ... ok
+test_corporate_action_in_baseline_withholds_weekly_depth (test_metrics_v2.WeeklyDepthFixtures.test_corporate_action_in_baseline_withholds_weekly_depth) ... ok
+test_partial_week_breach_depth_in_range_units (test_metrics_v2.WeeklyDepthFixtures.test_partial_week_breach_depth_in_range_units) ... ok
+
+----------------------------------------------------------------------
+Ran 47 tests in 2.419s
+
+OK (skipped=2)
+SV_RESULT={"run": 47, "failures": 0, "errors": 0, "skipped": 2, "unexpected_successes": 0}

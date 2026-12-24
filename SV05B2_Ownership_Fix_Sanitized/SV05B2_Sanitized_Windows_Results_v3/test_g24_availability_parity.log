@@ -1,0 +1,11 @@
+test_canonical_gate_denial_is_named_and_suppresses_ratio (test_g24_availability_parity.AvailabilityParity.test_canonical_gate_denial_is_named_and_suppresses_ratio) ... ok
+test_delivery_integrity_denial_preserves_price_availability (test_g24_availability_parity.AvailabilityParity.test_delivery_integrity_denial_preserves_price_availability) ... ok
+test_incomplete_week_parity_is_descriptive_only (test_g24_availability_parity.AvailabilityParity.test_incomplete_week_parity_is_descriptive_only) ... ok
+test_normal_daily_and_weekly_reader_parity (test_g24_availability_parity.AvailabilityParity.test_normal_daily_and_weekly_reader_parity) ... ok
+test_short_history_withholds_rolling_comparison_and_keeps_parity (test_g24_availability_parity.AvailabilityParity.test_short_history_withholds_rolling_comparison_and_keeps_parity) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 26.022s
+
+OK
+SV_RESULT={"run": 5, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

@@ -1,0 +1,16 @@
+test_clean_but_non_normal_measured_session_is_withheld_with_reason (test_gate_c.A_SessionType.test_clean_but_non_normal_measured_session_is_withheld_with_reason) ... ok
+test_non_normal_measured_bar_is_withheld_with_reason (test_gate_c.A_SessionType.test_non_normal_measured_bar_is_withheld_with_reason) ... ok
+test_non_normal_stored_bar_in_span_is_visible_and_not_used (test_gate_c.A_SessionType.test_non_normal_stored_bar_in_span_is_visible_and_not_used) ... ok
+test_all_be_window_is_withheld_on_eq_primary_scope (test_gate_c.B_EQScope.test_all_be_window_is_withheld_on_eq_primary_scope) ... ok
+test_same_series_research_override_is_allowed (test_gate_c.B_EQScope.test_same_series_research_override_is_allowed) ... ok
+test_invalid_measured_delivery_withholds_delivery_only (test_gate_c.C_Delivery.test_invalid_measured_delivery_withholds_delivery_only) ... ok
+test_ordinary_coverage_exactly_sixteen_is_sufficient (test_gate_c.C_Delivery.test_ordinary_coverage_exactly_sixteen_is_sufficient) ... ok
+test_ordinary_coverage_sixteen_of_twenty_boundary (test_gate_c.C_Delivery.test_ordinary_coverage_sixteen_of_twenty_boundary) ... ok
+test_placeholder_measured_delivery_withholds_delivery_only (test_gate_c.C_Delivery.test_placeholder_measured_delivery_withholds_delivery_only) ... ok
+test_prior_session_under_quarantine_withholds_delivery_not_price (test_gate_c.C_Delivery.test_prior_session_under_quarantine_withholds_delivery_not_price) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.626s
+
+OK
+SV_RESULT={"run": 10, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

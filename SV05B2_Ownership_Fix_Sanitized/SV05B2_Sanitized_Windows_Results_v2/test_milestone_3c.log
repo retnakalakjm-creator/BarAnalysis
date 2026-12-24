@@ -1,0 +1,10 @@
+test_baseline_provenance_survives_withheld_ratios (test_milestone_3c.BaselineProvenance.test_baseline_provenance_survives_withheld_ratios) ... ok
+test_compute_layer1_resolves_the_calendar_once (test_milestone_3c.CalendarResolvedOnce.test_compute_layer1_resolves_the_calendar_once) ... ok
+test_prior_week_knocked_out_by_an_unresolved_session_names_it (test_milestone_3c.PriorWeekDiagnostic.test_prior_week_knocked_out_by_an_unresolved_session_names_it) ... ok
+test_muhurat_week_names_the_muhurat_exclusion (test_milestone_3c.SpecialSessionReason.test_muhurat_week_names_the_muhurat_exclusion) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.198s
+
+OK
+SV_RESULT={"run": 4, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

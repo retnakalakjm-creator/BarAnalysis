@@ -1,0 +1,9 @@
+test_unverified_current_week_withholds_ratios_even_with_a_full_baseline (test_milestone_3b.CurrentWeekVerificationFirst.test_unverified_current_week_withholds_ratios_even_with_a_full_baseline) ... ok
+test_traded_weekend_bar_is_quarantined_like_a_traded_holiday_bar (test_milestone_3b.QuarantineSymmetry.test_traded_weekend_bar_is_quarantined_like_a_traded_holiday_bar) ... ok
+test_unresolved_session_makes_the_week_incomplete_and_is_named (test_milestone_3b.UnresolvedSessionsInWeeks.test_unresolved_session_makes_the_week_incomplete_and_is_named) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.140s
+
+OK
+SV_RESULT={"run": 3, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}

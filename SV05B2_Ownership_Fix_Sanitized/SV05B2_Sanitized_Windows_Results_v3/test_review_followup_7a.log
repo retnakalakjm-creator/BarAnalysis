@@ -1,0 +1,13 @@
+test_staleness_is_named_as_previous_normal_context (test_review_followup_7a.ContextStalenessNames.test_staleness_is_named_as_previous_normal_context) ... ok
+test_index_return_uses_the_muhurat_reference_not_the_normal_session (test_review_followup_7a.IndexReturnAtSpecialBoundary.test_index_return_uses_the_muhurat_reference_not_the_normal_session) ... ok
+test_open_to_close_differs_from_close_to_close_when_open_gaps (test_review_followup_7a.OpenToCloseWithGap.test_open_to_close_differs_from_close_to_close_when_open_gaps) ... ok
+test_invalid_reference_does_not_open_a_candidate (test_review_followup_7a.OpensWithoutReference.test_invalid_reference_does_not_open_a_candidate) ... ok
+test_missing_reference_does_not_open_a_candidate (test_review_followup_7a.OpensWithoutReference.test_missing_reference_does_not_open_a_candidate) ... ok
+test_holiday_dated_bar_output_records_the_return_policy (test_review_followup_7a.SpecialDayPolicy.test_holiday_dated_bar_output_records_the_return_policy) ... ok
+test_muhurat_day_output_records_the_return_policy (test_review_followup_7a.SpecialDayPolicy.test_muhurat_day_output_records_the_return_policy) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.339s
+
+OK
+SV_RESULT={"run": 7, "failures": 0, "errors": 0, "skipped": 0, "unexpected_successes": 0}
