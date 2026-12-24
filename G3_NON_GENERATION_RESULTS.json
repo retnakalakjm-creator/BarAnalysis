@@ -1,0 +1,66 @@
+{
+  "freeze_sha256_before": "c48bc7f86c4d981d160e9dcb918f09d8c22c1ed2834a481355a6d1f9e0c37641",
+  "freeze_sha256_after": "c48bc7f86c4d981d160e9dcb918f09d8c22c1ed2834a481355a6d1f9e0c37641",
+  "pilot_sha256_before": "8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba",
+  "pilot_sha256_after": "8ce17526d122a6bf118aff491a396c11357f814c595b242ec88cf038f7a060ba",
+  "disposable_db_after_setup_sha256": "7cc49c627cf42caf463827bc3dc90f179317b84f8910a0176f82c619be6d5543",
+  "disposable_db_after_checks_sha256": "7cc49c627cf42caf463827bc3dc90f179317b84f8910a0176f82c619be6d5543",
+  "reports_count": 0,
+  "provider_calls": 0,
+  "cases": [
+    {
+      "case": "04",
+      "date": "2026-11-08",
+      "view": "daily",
+      "result": "PASS",
+      "checks": {
+        "http_ok": true,
+        "explains_special_session": true,
+        "no_ordinary_ratio_in_prose": true,
+        "no_ordinary_ratios_in_facts": true,
+        "no_provider_call": true,
+        "frozen_evidence_matches": true
+      },
+      "explanation": "Special trading session (Muhurat or other non-standard hours). Volume and spread are not comparable with normal sessions, so no ProVSA reading is given for this date.",
+      "evidence_hash": "ebe8d24806921573d93c7d265aa231532f8a7970ada183f7036c187c7f4863f2"
+    },
+    {
+      "case": "05",
+      "date": "2026-11-08",
+      "week": "2026-11-02",
+      "view": "weekly",
+      "week_status": "incomplete_data",
+      "result": "PASS",
+      "checks": {
+        "http_ok": true,
+        "page_explains_incomplete": true,
+        "generation_buttons_disabled": true,
+        "server_refuses_generation": true,
+        "no_provider_call": true,
+        "frozen_evidence_matches": true
+      },
+      "page_explanation": "This week is not complete yet.",
+      "server_refusal": "Could not generate weekly conclusion: this week is not complete yet",
+      "evidence_hash": "006587707dd63245fac6586650e14d5555889de80992daaf166d60b4bc175142"
+    },
+    {
+      "case": "07",
+      "date": "2026-12-03",
+      "week": "2026-11-30",
+      "view": "weekly",
+      "week_status": "week to date",
+      "result": "PASS",
+      "checks": {
+        "http_ok": true,
+        "page_explains_incomplete": true,
+        "generation_buttons_disabled": true,
+        "server_refuses_generation": true,
+        "no_provider_call": true,
+        "frozen_evidence_matches": true
+      },
+      "page_explanation": "This week is not complete yet.",
+      "server_refusal": "Could not generate weekly conclusion: this week is not complete yet",
+      "evidence_hash": "f3fe5a639919469b0826ee9a42a6da8901ed35d5608b672cf2a289f71a2e18fe"
+    }
+  ]
+}

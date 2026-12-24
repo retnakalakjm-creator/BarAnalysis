@@ -22,12 +22,12 @@ class BaselineSessionType(B.Base):
     def test_selected_baseline_bar_classified_non_normal_by_engine_is_withheld(self):
         dates = ["2026-03-09", "2026-03-10", "2026-03-11"]
         bars_rows(self, "BST", dates)
-        real = M.M.load_bars
+        real = M.M.load_quality_observations
         def tampered(symbol, day, db):
             df = real(symbol, day, db)
             df.loc[df["date"] == "2026-03-10", "session_type"] = "unresolved_special"
             return df
-        with mock.patch.object(M.M, "load_bars", tampered):
+        with mock.patch.object(M.M, "load_quality_observations", tampered):
             g = M.gate_daily(self.db, "BST", "2026-03-11", window_sessions=2)
         self.assertFalse(g["price_volume"]["allowed"])
         self.assertFalse(g["delivery"]["allowed"])
@@ -80,7 +80,7 @@ class LaterDeliveryConflicts(B.Base):
         run(self, "QTY", "2026-03-11", dq="500", dp="50.00", label="QTY-a")
         run(self, "QTY", "2026-03-11", dq="600", dp="50.00", label="QTY-b")
         fields = {r[0] for r in self.q("SELECT field FROM conflicts WHERE symbol='QTY' AND status='open'")}
-        self.assertEqual(fields, {"deliv_qty"})
+        self.assertEqual(fields, {"deliv_qty", "delivery_status"})  # changed quantity makes pair inconsistent
         val, reason = M.delivery_visible(self.db, "QTY", "2026-03-11")
         self.assertIsNone(val)
 

@@ -39,13 +39,13 @@ class BetaAcrossSpecialBoundary(unittest.TestCase):
         return db
 
     def test_beta_is_consistent_across_the_muhurat_boundary(self):
-        d = M.compute_layer1("T", "2026-11-11", db=self._db())["daily"]
+        d = M.compute_layer1("T", "2026-11-11", db=self._db(), primary_scope="ALL")["daily"]
         self.assertEqual(d["index_reference_session"], "2026-11-09")
         self.assertIsNotNone(d["beta_60"])
         self.assertAlmostEqual(d["beta_60"], 2.0, places=6)     # no mixed intervals: beta is exactly 2
 
     def test_excess_return_is_zero_across_the_boundary(self):
-        d = M.compute_layer1("T", "2026-11-11", db=self._db())["daily"]
+        d = M.compute_layer1("T", "2026-11-11", db=self._db(), primary_scope="ALL")["daily"]
         self.assertIsNotNone(d["excess_return_pct"])
         self.assertAlmostEqual(d["excess_return_pct"], 0.0, places=6)   # stock 2x index, same interval
 

@@ -27,7 +27,7 @@ class IndexReturnAvailability(unittest.TestCase):
         days, idx = self._days_and_index()
         rows = T.flat_rows(days[:-1], price=100.0, vol=1000.0, dq=990.0)
         rows.append(T.bar(days[-1], 100.0, 100.0, 101.0, 99.0, 100.0, 0.0, 0.0))   # today's stock bar: zero volume
-        d = M.compute_layer1("T", days[-1], db=_index_db(rows, idx))["daily"]
+        d = M.compute_layer1("T", days[-1], db=_index_db(rows, idx), primary_scope="ALL")["daily"]
         self.assertFalse(d["volume_valid"])
         self.assertIsNotNone(d["index_c2c_pct"])
         self.assertEqual(d["index_reference_session"], days[-2])
@@ -40,7 +40,7 @@ class IndexReturnAvailability(unittest.TestCase):
         r = rows[k]
         rows[k] = (r[0], r[1], r[2] / 2, r[3], r[4], r[5], r[6], r[7], r[8], r[9])   # price break inside the window
         rows.append(T.bar(days[-1], 100.0, 100.0, 101.0, 99.0, 100.0, 1000.0, 990.0))
-        d = M.compute_layer1("T", days[-1], db=_index_db(rows, idx))["daily"]
+        d = M.compute_layer1("T", days[-1], db=_index_db(rows, idx), primary_scope="ALL")["daily"]
         self.assertIn("baseline_spans_corporate_action", d["notes"])
         self.assertIsNotNone(d["index_c2c_pct"])
 
@@ -48,7 +48,7 @@ class IndexReturnAvailability(unittest.TestCase):
         days, idx = self._days_and_index()
         idx[days[-2]] = 0.0                                          # a zero index close is not a valid reference
         rows = T.flat_rows(days, price=100.0, vol=1000.0, dq=990.0)
-        d = M.compute_layer1("T", days[-1], db=_index_db(rows, idx))["daily"]
+        d = M.compute_layer1("T", days[-1], db=_index_db(rows, idx), primary_scope="ALL")["daily"]
         self.assertIsNone(d["index_c2c_pct"])
 
 

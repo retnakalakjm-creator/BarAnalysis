@@ -26,7 +26,7 @@ class WeeklyKeysOnEveryPath(unittest.TestCase):
 
     def test_every_declared_weekly_key_is_present_and_nothing_undeclared(self):
         for name, db, day in _weekly_scenarios():
-            w = M.compute_layer1("T", day, db=db)["weekly"]
+            w = M.compute_layer1("T", day, db=db, primary_scope="ALL")["weekly"]
             self.assertEqual(sorted(set(M.WEEK_KEYS) - set(w)), [], name)
             self.assertEqual(sorted(set(w) - set(M.WEEK_KEYS)), [], name)
 
@@ -52,7 +52,7 @@ class NoteCatalogue(unittest.TestCase):
     def test_every_note_emitted_on_the_scenario_matrix_is_catalogued(self):
         seen = []
         for name, db, day in list(_weekly_scenarios()) + [(n, db, d) for n, db, d in C._scenarios()]:
-            out = M.compute_layer1("T", day, db=db)
+            out = M.compute_layer1("T", day, db=db, primary_scope="ALL")
             seen += out["daily"]["notes"] + out["weekly"]["notes"]
         bad = sorted({n for n in seen if not M.note_is_catalogued(n)})
         self.assertEqual(bad, [])

@@ -23,7 +23,7 @@ def sessions(start, n):
 
 base = sessions("2026-11-03", 20)
 measured = sessions("2026-11-03", 21)[-1]          # 3 Dec 2026 is the 21st normal session counted from 3 Nov
-eng = {str(r["date"]): r for r in E.load_bars("DIACABS", "2026-12-02", W).to_dict("records")}
+eng = {str(r["date"]): r for r in E.load_quality_observations("DIACABS", "2026-12-02", W).to_dict("records")}
 c = sqlite3.connect(W)
 checks = []
 present = [d for d in base if d in eng]

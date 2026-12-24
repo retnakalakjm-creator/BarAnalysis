@@ -35,7 +35,7 @@ def audit_symbol(db, symbol, start, end, expected, index_dates):
         window = None
     else:
         # load_bars still performs the normal calendar and quality checks for this symbol's own last date
-        df = M.load_bars(symbol, last_date, db)
+        df = M.load_quality_observations(symbol, last_date, db)
         window = df[(df["date"] >= start) & (df["date"] <= end)]
 
     if window is None:

@@ -1,0 +1,144 @@
+{
+  "symbol": "DIACABS",
+  "as_of": "2026-12-03",
+  "knowledge_cutoff_utc": "2026-12-19T10:01:33.332792+00:00",
+  "knowledge_time_status": "RECORDED_NOW_HISTORICAL_AVAILABILITY_UNVERIFIED",
+  "scope": "retained extracted DIACABS rows; not independent exchange provenance",
+  "source_files": 85,
+  "source_revisions_in_reconstruction": 85,
+  "comparison_fields": [
+    "prev_close",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "deliv_qty",
+    "deliv_pct"
+  ],
+  "reference_bar_count": 23,
+  "reconstructed_bar_count": 23,
+  "bar_differences": [],
+  "series_and_delivery_status_differences": [],
+  "non_eq_observation_differences": [],
+  "interruption_differences": [],
+  "metrics_differences": [],
+  "state_differences": [],
+  "event_differences": [],
+  "reference_replay_event_count": 0,
+  "reconstructed_replay_event_count": 0,
+  "be_evidence_count": 62,
+  "interruptions": [
+    [
+      "2026-08-04",
+      "2026-11-03",
+      "closed"
+    ]
+  ],
+  "scratch_integrity_check": "ok",
+  "layer1_availability": {
+    "requested_named_daily_flags": {
+      "baseline_unreliable": "NOT_PRESENT",
+      "delivery_unavailable": "NOT_PRESENT"
+    },
+    "requested_named_weekly_flag": {
+      "week_complete": "NOT_PRESENT"
+    },
+    "related_daily_keys": [
+      "baseline_delivery_sessions_used",
+      "baseline_end",
+      "baseline_sessions_used",
+      "baseline_spans_corporate_action",
+      "baseline_start",
+      "delivery_complete",
+      "delivery_coverage_250",
+      "delivery_metrics_meaningful",
+      "delivery_pct_file",
+      "delivery_pct_mismatch",
+      "delivery_pct_rank_250",
+      "dly_pct",
+      "dly_pct_median_20",
+      "dly_pct_zscore",
+      "dly_qty_ratio",
+      "events_in_baseline"
+    ],
+    "related_weekly_keys": [
+      "week_baseline_end",
+      "week_baseline_full_delivery_weeks",
+      "week_baseline_start",
+      "week_data_complete",
+      "week_partial",
+      "week_ratio_basis",
+      "week_status"
+    ],
+    "actual_daily_values": {
+      "baseline_sessions_used": 20,
+      "baseline_delivery_sessions_used": 20,
+      "delivery_complete": true,
+      "delivery_metrics_meaningful": true
+    },
+    "actual_weekly_values": {
+      "week_status": "week to date",
+      "week_partial": true,
+      "week_data_complete": true,
+      "week_baseline_start": null,
+      "week_baseline_end": null,
+      "week_ratio_basis": "Unavailable: fewer than 20 prior comparable weeks"
+    },
+    "daily_gate": {
+      "trade_date": "2026-12-03",
+      "observations": [
+        "2026-11-08: muhurat session in span, not used in the ordinary baseline"
+      ],
+      "price_volume": {
+        "allowed": true,
+        "reasons": []
+      },
+      "delivery": {
+        "allowed": true,
+        "reasons": [],
+        "integrity_sessions": [],
+        "usable": 20,
+        "required_usable": 16
+      }
+    },
+    "weekly_gate": {
+      "week_date": "2026-12-03",
+      "allowed": false,
+      "reasons": [
+        "withheld: week in progress (week to date), not a complete weekly candle",
+        "withheld: weekly baseline not established (insufficient complete post-return weeks)"
+      ],
+      "baseline": [
+        null,
+        null
+      ],
+      "week_status": "week to date"
+    }
+  },
+  "short_baseline_probe": {
+    "trade_date": "2026-11-16",
+    "evaluated": true,
+    "prior_baseline_sessions": 8,
+    "spread_ratio": null,
+    "volume_ratio": null,
+    "story_where": "EQ trading is recorded on 2026-11-16; the prior-period price comparison is unavailable.",
+    "story_open_question": "A comparable price and volume baseline is not yet available.",
+    "price_gate": {
+      "allowed": false,
+      "reasons": [
+        "withheld: 12 expected session(s) missing from baseline",
+        "withheld: observed_non_eq_series:BE interruption from 2026-08-04 overlaps baseline or measured session (no primary EQ bars in that interval)"
+      ]
+    }
+  },
+  "legacy_copy": {
+    "bar_count_through_as_of": 188,
+    "series_column_available": false,
+    "overlap_count": 23,
+    "overlap_differences": [],
+    "stored_state_events_v3_count_through_as_of": 0,
+    "stored_reports_count_through_as_of": 0,
+    "interpretation": "EQ replay is not comparable without verified series; no stored DIACABS events to compare"
+  }
+}

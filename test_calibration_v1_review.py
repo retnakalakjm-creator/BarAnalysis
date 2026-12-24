@@ -18,8 +18,8 @@ class OneUsabilityRule(unittest.TestCase):
         rows = T.flat_rows(days[:-1], price=100.0, vol=1000.0, dq=990.0)
         rows.append(T.bar(days[-1], 100.0, 100.0, 101.0, 99.0, 100.0, 0.0, 0.0))     # valid OHLC, zero volume
         db = T.make_db(rows)
-        d = M.compute_layer1("T", days[-1], db=db)["daily"]
-        df = M.load_bars("T", days[-1], db)
+        d = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["daily"]
+        df = M.load_bars("T", days[-1], db, primary_scope="ALL")
         harness_usable = bool(df.iloc[-1]["clean"]) and not bool(df.iloc[-1]["special"])
         self.assertEqual(S._usable(d), harness_usable)
         self.assertFalse(harness_usable)
@@ -31,9 +31,9 @@ class OneUsabilityRule(unittest.TestCase):
             r = rows[k]
             rows[k] = (r[0], r[1], r[2], r[3], r[4], r[5], r[6], vol, r[8], r[9])
         db = T.make_db(rows)
-        df = M.load_bars("T", days[-1], db)
+        df = M.load_bars("T", days[-1], db, primary_scope="ALL")
         for d in df["date"]:
-            day = M.compute_layer1("T", d, db=db)["daily"]
+            day = M.compute_layer1("T", d, db=db, primary_scope="ALL")["daily"]
             row = df[df["date"] == d].iloc[0]
             if row["session_type"] != "normal":
                 continue

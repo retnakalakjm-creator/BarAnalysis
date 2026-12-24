@@ -1,8 +1,10 @@
-import os, sqlite3, io, zipfile, re
+import os, sqlite3, io, zipfile, re, json, hashlib, secrets, hmac
+from contextlib import contextmanager
+from db_connections import managed_connection
 import pandas as pd
 import requests
 from datetime import date, datetime
-from flask import Flask, request, render_template_string, redirect, url_for, flash, get_flashed_messages
+from flask import Flask, request, render_template_string, redirect, url_for, flash, get_flashed_messages, session, abort
 
 DB = "vsa.db"
 BASELINE_N = 20          # prior comparable sessions (daily) or weeks (weekly)
@@ -43,7 +45,7 @@ def conn():
     return c
 
 def init_db():
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS bars (
             symbol TEXT, date TEXT, prev_close REAL, open REAL, high REAL,
@@ -54,6 +56,47 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT,
             created TEXT, text TEXT);
         """)
+
+REPORT_COLUMNS = (("evidence_hash", "TEXT"), ("evidence_schema_version", "TEXT"),
+                  ("prompt_version", "TEXT"), ("prompt_hash", "TEXT"),
+                  ("generation_input_changed", "INTEGER"), ("finish_reason", "TEXT"),
+                  ("provider_attempt_id", "INTEGER"))
+
+
+def migrate_report_schema(db_path):
+    """Explicit migration for a reviewed working copy; never run by a page request."""
+    connection = sqlite3.connect(db_path, isolation_level=None)
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        existing = {r[1] for r in connection.execute("PRAGMA table_info(reports)")}
+        if not existing:
+            raise RuntimeError("reports table missing; initialize the working copy first")
+        for name, typ in REPORT_COLUMNS:
+            if name not in existing:
+                connection.execute(f"ALTER TABLE reports ADD COLUMN {name} {typ}")
+        connection.execute("""CREATE TABLE IF NOT EXISTS narrative_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL,
+            provider TEXT NOT NULL, prompt_hash TEXT NOT NULL, finish_reason TEXT,
+            usage_json TEXT, raw_response TEXT, status TEXT NOT NULL,
+            http_status INTEGER, retry_after TEXT)""")
+        attempt_columns = {r[1] for r in connection.execute("PRAGMA table_info(narrative_attempts)")}
+        for name, typ in (("http_status", "INTEGER"), ("retry_after", "TEXT")):
+            if name not in attempt_columns:
+                connection.execute(f"ALTER TABLE narrative_attempts ADD COLUMN {name} {typ}")
+        connection.commit()
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def require_report_schema(connection):
+    existing = {r[1] for r in connection.execute("PRAGMA table_info(reports)")}
+    attempt_columns = {r[1] for r in connection.execute("PRAGMA table_info(narrative_attempts)")}
+    if (not {name for name, _ in REPORT_COLUMNS}.issubset(existing)
+            or not {"id", "created", "provider", "prompt_hash", "finish_reason", "usage_json", "raw_response", "status", "http_status", "retry_after"}.issubset(attempt_columns)):
+        raise RuntimeError("report schema migration required on a reviewed working copy")
 
 # ---------- ingest ----------
 def pick(df, key):
@@ -66,46 +109,11 @@ def num(s):
     return pd.to_numeric(s.astype(str).str.replace(",", "").str.strip(), errors="coerce")
 
 def ingest(file):
-    df = pd.read_csv(file, encoding="utf-8-sig", dtype=str)
-    df.columns = [c.strip() for c in df.columns]
-    df = df.apply(lambda s: s.str.strip())
-    m = {k: pick(df, k) for k in COLS}
-    required = ["symbol", "date", "prev_close", "open", "high", "low", "close", "volume"]
-    missing = [k for k in required if not m[k]]
-    if missing:
-        raise ValueError(f"missing columns {missing}")
-    if not m["series"]:
-        raise ValueError("no series column found, so non-equity rows cannot be filtered")
-    df = df[df[m["series"]].str.upper() == "EQ"]
-    out = pd.DataFrame({
-        "symbol": df[m["symbol"]],
-        "date": pd.to_datetime(df[m["date"]], dayfirst=False, errors="coerce").dt.strftime("%Y-%m-%d"),
-        "prev_close": num(df[m["prev_close"]]),
-        "open": num(df[m["open"]]),
-        "high": num(df[m["high"]]),
-        "low": num(df[m["low"]]),
-        "close": num(df[m["close"]]),
-        "volume": num(df[m["volume"]]),
-        "deliv_qty": num(df[m["deliv_qty"]]) if m["deliv_qty"] else None,
-        "deliv_pct": num(df[m["deliv_pct"]]) if m["deliv_pct"] else None,
-    })
-    out = out[out["symbol"].apply(is_equity)]
-    out = out.dropna(subset=["date", "close", "prev_close"])
-    out = out.astype(object).where(out.notna(), None)
-    rows = [tuple(r) for r in out.itertuples(index=False)]
-    with conn() as c:
-        c.executemany("""
-            INSERT INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(symbol, date) DO UPDATE SET
-                prev_close=excluded.prev_close, open=excluded.open, high=excluded.high,
-                low=excluded.low, close=excluded.close, volume=excluded.volume,
-                deliv_qty=COALESCE(excluded.deliv_qty, bars.deliv_qty),
-                deliv_pct=COALESCE(excluded.deliv_pct, bars.deliv_pct)
-        """, rows)
-    return len(rows)
+    """Disable the retired writer; it cannot atomically maintain series evidence."""
+    raise RuntimeError("Legacy app ingestion is disabled; use the series-aware ingestion workflow")
 
 def missing_days():
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         have = {r[0] for r in c.execute("SELECT DISTINCT date FROM bars")}
         hol = {r[0] for r in c.execute("SELECT date FROM holidays")}
     if not have:
@@ -140,21 +148,13 @@ def ratio_txt(x):
     return "Unavailable" if unavail(x) else f"{x:.2f}×"
 
 def effort_label(v):
-    if v > 2.5:
-        return "heavy"
-    if v >= 1.5:
-        return "elevated"
-    if v > 0.8:
-        return "normal"
-    return "light"
+    import metrics_v2 as M
+    return M.effort_label(v)
+
 
 def result_label(r):
-    a = abs(r)
-    if a >= 1.0:
-        return "decisive result"
-    if a < 0.5:
-        return "little result"
-    return "modest result"
+    import metrics_v2 as M
+    return M.result_label(r)
 
 def week_start_of(d):
     dt = pd.Timestamp(d)
@@ -200,209 +200,264 @@ LABELS = {
 }
 
 # ---------- daily measures (only data up to the chosen date) ----------
-def previous_sessions_text(df, day):
-    normal_idx = list(df.index[(~df["special"]) & (df["date"] < day)])[-3:][::-1]
-    lines = []
-    for idx in normal_idx:
-        row = df.iloc[idx]
-        hist = df.iloc[:idx]
-        hist = hist[~hist["special"]].tail(BASELINE_N)
-        rng = row["high"] - row["low"]
-        result = (row["close"] / row["prev_close"] - 1) * 100
-        cl = (row["close"] - row["low"]) / rng * 100 if rng > 0 else None
-        vr = safe_div(row["volume"], hist["volume"].mean()) if len(hist) >= BASELINE_N else None
-        lines.append(
-            f"{row['date']}: result {result:+.2f}%, close within range {fmt_or_na(cl, '%')}, "
-            f"volume vs prior 20 {fmt_or_na(vr, 'x')}, high {row['high']}, low {row['low']}, close {row['close']}")
-    return " | ".join(lines) if lines else "Unavailable"
+def previous_sessions_text(symbol, day):
+    import metrics_v2 as M
+    return M.canonical_previous_sessions_text(DB, symbol, day)
 
-# ---------- weekly measures (only data up to the chosen date) ----------
-def week_table(df):
-    cols = ["week", "n", "first", "last", "open", "high", "low", "close", "prev_close",
-            "range", "volume", "deliv_qty", "deliv_pct"]
-    d = df[~df["special"]].copy()
-    if d.empty:
-        return pd.DataFrame(columns=cols)
-    d["week"] = d["date"].apply(week_start_of)
-    rows = []
-    for wk, g in d.groupby("week", sort=True):
-        g = g.sort_values("date")
-        hi, lo = g["high"].max(), g["low"].min()
-        vol = g["volume"].sum()
-        dq = g["deliv_qty"].sum() if g["deliv_qty"].notna().all() else None
-        rows.append({
-            "week": wk, "n": len(g), "first": g["date"].iloc[0], "last": g["date"].iloc[-1],
-            "open": g["open"].iloc[0], "high": hi, "low": lo,
-            "close": g["close"].iloc[-1], "prev_close": g["prev_close"].iloc[0],
-            "range": hi - lo, "volume": vol, "deliv_qty": dq,
-            "deliv_pct": dq / vol * 100 if (dq is not None and vol > 0) else None,
-        })
-    out = pd.DataFrame(rows, columns=cols)
-    out[["deliv_qty", "deliv_pct"]] = out[["deliv_qty", "deliv_pct"]].apply(pd.to_numeric, errors="coerce")
-    return out
 
-def week_status(day, cur_week):
-    d = pd.Timestamp(day)
-    friday = pd.Timestamp(cur_week) + pd.Timedelta(days=4)
-    if d >= friday:
-        return "complete"
-    rest = pd.bdate_range(d + pd.Timedelta(days=1), friday)
-    with conn() as c:
-        hol = {r[0] for r in c.execute("SELECT date FROM holidays")}
-    if len(rest) and all(x.strftime("%Y-%m-%d") in hol for x in rest):
-        return "complete"
-    return "week to date"
+def week_table(symbol, day):
+    import metrics_v2 as M
+    return M.canonical_week_table(DB, symbol, day).rename(
+        columns={"vol_sum": "volume", "dq_sum": "deliv_qty",
+                 "first_prev_close": "prev_close", "dly_pct": "deliv_pct"})
 
-def previous_weeks_text(prior):
-    lines = []
-    for _, w in prior.tail(3).iloc[::-1].iterrows():
-        rng = w["high"] - w["low"]
-        cl = (w["close"] - w["low"]) / rng * 100 if rng > 0 else None
-        res = (w["close"] / w["prev_close"] - 1) * 100
-        lines.append(
-            f"week of {w['week']}: result {res:+.2f}%, close within range {fmt_or_na(cl, '%')}, "
-            f"high {w['high']}, low {w['low']}, close {w['close']}, "
-            f"delivery {fmt_or_na(w['deliv_pct'], '%')}")
-    return " | ".join(lines) if lines else "Unavailable"
 
-def daily_summary_text(df, cur_week):
-    lines = []
-    for pos in range(len(df)):
-        row = df.iloc[pos]
-        if row["special"] or week_start_of(row["date"]) != cur_week:
-            continue
-        hist = df.iloc[:pos]
-        hist = hist[~hist["special"]].tail(BASELINE_N)
-        enough = len(hist) >= BASELINE_N
-        rng = row["range"]
-        res = (row["close"] / row["prev_close"] - 1) * 100
-        cl = (row["close"] - row["low"]) / rng * 100 if rng > 0 else None
-        sp = safe_div(rng, hist["range"].mean()) if enough else None
-        vr = safe_div(row["volume"], hist["volume"].mean()) if enough else None
-        lines.append(
-            f"{row['date']}: result {res:+.2f}%, spread {fmt_or_na(sp, 'x')}, "
-            f"volume {fmt_or_na(vr, 'x')} vs prior 20 sessions, "
-            f"close within range {fmt_or_na(cl, '%')}, delivery {fmt_or_na(row['dq_pct'], '%')}")
-    return " | ".join(lines) if lines else "Unavailable"
+def week_status(symbol, day):
+    return weekly_facts(symbol, day)["wk_status"]
 
-def weekly_facts(df, day):
-    wt = week_table(df)
-    cur_week = week_start_of(day)
-    cur_rows = wt[wt["week"] == cur_week]
-    if cur_rows.empty:
-        return {"wk_start": cur_week, "wk_status": "Unavailable"}
-    cur = cur_rows.iloc[0]
-    prior = wt[(wt["week"] < cur_week) & (wt["n"] >= MIN_WEEK_SESSIONS)].tail(BASELINE_N)
-    enough = len(prior) >= BASELINE_N
 
-    def base_ratio(value, col):
-        if not enough or unavail(value):
-            return None
-        return safe_div(value, prior[col].mean())
+def previous_weeks_text(symbol, day):
+    return weekly_facts(symbol, day)["wk_previous_weeks"]
 
-    med = prior["deliv_pct"].median() if enough else None
-    rng = cur["range"]
-    f = {
-        "wk_start": cur_week,
-        "wk_status": week_status(day, cur_week),
-        "wk_title": f"Weekly conclusion \u2014 {week_label(cur['first'], cur['last'])} ({int(cur['n'])} sessions)",
-        "wk_asof": f"{pd.Timestamp(cur['last']).day} {pd.Timestamp(cur['last']).strftime('%b')}",
-        "wk_sessions": int(cur["n"]),
-        "wk_open": cur["open"], "wk_high": cur["high"], "wk_low": cur["low"], "wk_close": cur["close"],
-        "wk_prev_close": cur["prev_close"],
-        "wk_result_pct": (cur["close"] / cur["prev_close"] - 1) * 100,
-        "wk_gap_pct": (cur["open"] / cur["prev_close"] - 1) * 100,
-        "wk_open_to_close_pct": (cur["close"] / cur["open"] - 1) * 100,
-        "wk_close_loc_pct": (cur["close"] - cur["low"]) / rng * 100 if rng > 0 else None,
-        "wk_range_ratio": base_ratio(rng, "range"),
-        "wk_volume_ratio": base_ratio(cur["volume"], "volume"),
-        "wk_delivery_qty_ratio": base_ratio(cur["deliv_qty"], "deliv_qty"),
-        "wk_delivery_pct": None if unavail(cur["deliv_pct"]) else cur["deliv_pct"],
-        "wk_delivery_pct_median_20": None if unavail(med) else med,
-        "wk_baseline_weeks_used": len(prior),
-    }
-    if len(prior):
-        prev = prior.iloc[-1]
-        f["wk_prior_week_start"] = prev["week"]
-        f["wk_prior_high"] = prev["high"]
-        f["wk_prior_low"] = prev["low"]
-        f["wk_prior_close"] = prev["close"]
-        f["wk_high_vs_prior_week"] = ("higher" if cur["high"] > prev["high"]
-                                      else "lower" if cur["high"] < prev["high"] else "equal")
-        f["wk_low_vs_prior_week"] = ("higher" if cur["low"] > prev["low"]
-                                     else "lower" if cur["low"] < prev["low"] else "equal")
-        f["wk_recent_high_20w"] = prior["high"].max()
-        f["wk_recent_low_20w"] = prior["low"].min()
-    else:
-        for k in ["wk_prior_week_start", "wk_prior_high", "wk_prior_low", "wk_prior_close",
-                  "wk_high_vs_prior_week", "wk_low_vs_prior_week", "wk_recent_high_20w", "wk_recent_low_20w"]:
-            f[k] = None
-    v, r = f["wk_volume_ratio"], f["wk_result_pct"]
-    f["wk_effort_result"] = "Unavailable" if v is None else f"{effort_label(v)} effort, {result_label(r)}"
-    f["wk_previous_weeks"] = previous_weeks_text(prior)
-    f["wk_daily_summary"] = daily_summary_text(df, cur_week)
-    return f
 
-def compute(symbol, day):
-    with conn() as c:
-        rows = c.execute("SELECT * FROM bars WHERE symbol=? AND date<=? ORDER BY date",
-                         (symbol, day)).fetchall()
-    df = pd.DataFrame([dict(r) for r in rows])
-    if df.empty or df.iloc[-1]["date"] != day:
-        raise ValueError("no stored session for this stock on that date")
-    for col in ["prev_close", "open", "high", "low", "close", "volume", "deliv_qty", "deliv_pct"]:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-    df["special"] = pd.to_datetime(df["date"]).dt.weekday >= 5   # Sunday Muhurat etc.
-    df["range"] = df["high"] - df["low"]
-    df["dq_pct"] = df["deliv_qty"] / df["volume"].where(df["volume"] > 0) * 100
+def daily_summary_text(symbol, day):
+    import metrics_v2 as M
+    return M.canonical_daily_summary_text(DB, symbol, day)
 
-    t = df.iloc[-1]
-    comparable = df.iloc[:-1]
-    comparable = comparable[~comparable["special"]]
-    base = comparable.tail(BASELINE_N)
-    enough = len(base) >= BASELINE_N
 
-    def ratio(value, column):
-        if not enough or unavail(value):
-            return None
-        return safe_div(value, base[column].mean())
+def weekly_facts(symbol, day):
+    """Legacy Weekly shape, via the same canonical projection as compute."""
+    return {k: v for k, v in compute(symbol, day).items() if k.startswith("wk_")}
 
-    rng = t["range"]
-    close_loc = (t["close"] - t["low"]) / rng * 100 if rng > 0 else None
-    med = base["dq_pct"].median() if enough else None
-    dq_today = t["dq_pct"]
 
-    f = {
-        "date": day,
-        "special_session": bool(t["special"]),
-        "prev_close": t["prev_close"], "open": t["open"], "high": t["high"],
-        "low": t["low"], "close": t["close"],
-        "result_pct": (t["close"] / t["prev_close"] - 1) * 100,
-        "gap_pct": (t["open"] / t["prev_close"] - 1) * 100,
-        "close_loc_pct": close_loc,
-        "spread_ratio": ratio(rng, "range"),
-        "volume_ratio": ratio(t["volume"], "volume"),
-        "delivery_qty_ratio": ratio(t["deliv_qty"], "deliv_qty"),
-        "delivery_pct": None if unavail(dq_today) else dq_today,
-        "delivery_pct_median_20": None if unavail(med) else med,
-        "sessions_in_baseline": len(base),
+def compute(symbol, day, db=None):
+    """Compatibility forwarder: translate canonical publication facts, never calculate them."""
+    import metrics_v2 as M
+    facts = M.application_publication_facts(DB if db is None else db, symbol, day)
+    d, w = facts["daily"], facts["weekly"]
+    return {
+        "date": d["date"], "special_session": d["special_session"],
+        "prev_close": d["prev_close"], "open": d["open"], "high": d["high"],
+        "low": d["low"], "close": d["close"],
+        "result_pct": d["close_to_close_pct"], "gap_pct": d["gap_pct"],
+        "close_loc_pct": d["close_location_pct"],
+        "spread_ratio": d["spread_ratio"], "volume_ratio": d["volume_ratio"],
+        "delivery_qty_ratio": d["dly_qty_ratio"], "delivery_pct": d["dly_pct"],
+        "delivery_pct_median_20": d["dly_pct_median_20"],
+        "sessions_in_baseline": d["baseline_sessions_used"],
+        "recent_high": d["rolling_20_high"], "recent_low": d["rolling_20_low"],
+        "recent_high_date": d["rolling_20_high_date"], "recent_low_date": d["rolling_20_low_date"],
+        "prev_session_low": d["previous_normal_low"],
+        "effort_result": d["effort_result"], "previous_sessions": d["previous_sessions"],
+        "wk_start": w["week_start"], "wk_status": w["week_status"],
+        "wk_title": w["title"], "wk_asof": w["asof"], "wk_sessions": w["sessions"], "wk_open": w["open"],
+        "wk_high": w["high"], "wk_low": w["low"], "wk_close": w["close"],
+        "wk_prev_close": w["prior_week_close"], "wk_result_pct": w["result_pct"],
+        "wk_gap_pct": w["gap_pct"], "wk_open_to_close_pct": w["open_to_close_pct"], "wk_close_loc_pct": w["close_location_pct"],
+        "wk_range_ratio": w["range_ratio"], "wk_volume_ratio": w["volume_ratio"],
+        "wk_delivery_qty_ratio": w["dly_qty_ratio"], "wk_delivery_pct": w["dly_pct"],
+        "wk_delivery_pct_median_20": w["dly_pct_median_20"],
+        "wk_baseline_weeks_used": w["prior_weeks_used"],
+        "wk_prior_week_start": w["prior_week_start"], "wk_prior_high": w["prior_week_high"],
+        "wk_prior_low": w["prior_week_low"], "wk_prior_close": w["prior_week_close"],
+        "wk_high_vs_prior_week": w["high_vs_prior"], "wk_low_vs_prior_week": w["low_vs_prior"],
+        "wk_recent_high_20w": w["prior_20_week_high"], "wk_recent_low_20w": w["prior_20_week_low"],
+        "wk_effort_result": w["effort_result"],
+        "wk_previous_weeks": w["previous_weeks"], "wk_daily_summary": w["daily_summary"],
     }
 
-    if len(base):
-        f["recent_high"] = base["high"].max()
-        f["recent_high_date"] = base.loc[base["high"].idxmax(), "date"]
-        f["recent_low"] = base["low"].min()
-        f["recent_low_date"] = base.loc[base["low"].idxmin(), "date"]
+
+def story_evidence(symbol, day, facts, db=None):
+    """Gated story evidence and replay references for this effective cutoff."""
+    import metrics_v2 as M
+    import state_engine as S
+    db = DB if db is None else db
+    layer = M.story_layer1(db, symbol, day)
+    availability = layer["availability"]
+    if availability["session_status"] != "AVAILABLE":
+        raise ValueError(availability["gates"][0]["reason"])
+    frame = M.load_bars(symbol, day, db, primary_scope="EQ")
+    dates = frame.loc[(frame["date"] < day) & (frame["session_type"] == "normal"), "date"].tail(3).tolist()[::-1]
+    _, events = S.replay(db, symbol, day, primary_scope="EQ")
+    S.verify_active_replay(db, symbol, day, events)
+    refs = [{k: e[k] for k in ("candidate_id", "event_date", "status", "level")} for e in events]
+    daily = layer["metrics"]["daily"]
+    intraday = daily.get("open_to_close_pct") if availability["gap_and_intraday_available"] else None
+    keys = ("date", "special_session", "open", "high", "low", "close", "prev_close", "result_pct", "gap_pct",
+            "close_loc_pct", "spread_ratio", "volume_ratio", "delivery_qty_ratio", "delivery_pct",
+            "delivery_pct_median_20", "sessions_in_baseline", "wk_status", "wk_sessions", "wk_close",
+            "wk_high", "wk_low", "wk_range_ratio", "wk_volume_ratio", "wk_delivery_qty_ratio",
+            "wk_baseline_weeks_used")
+    return {"availability": availability, "daily_gate": layer["daily_gate"],
+            "weekly_gate": layer["weekly_gate"], "lifecycle_events": refs,
+            "historical_session_references": dates,
+            "metrics": {**{k: facts[k] for k in keys}, "open_to_close_pct": intraday,
+                        "baseline_start": daily.get("baseline_start") if availability["baseline_reliable"] else None,
+                        "baseline_end": daily.get("baseline_end") if availability["baseline_reliable"] else None}}
+
+
+@contextmanager
+def story_snapshot():
+    """Own one short read transaction; helpers borrow this same connection."""
+    connection = sqlite3.connect(DB, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN")
+        connection.execute("SELECT name FROM sqlite_master LIMIT 1").fetchone()
+        yield connection
+    finally:
+        if connection.in_transaction:
+            connection.rollback()
+        connection.close()
+
+
+def capture_story_on(connection, symbol, day):
+    facts = compute(symbol, day, db=connection)
+    facts["story_evidence"] = story_evidence(symbol, day, facts, db=connection)
+    return facts
+
+
+def capture_story(symbol, day):
+    """Freeze all facts and replay against the same acquired SQLite snapshot."""
+    with story_snapshot() as connection:
+        return capture_story_on(connection, symbol, day)
+
+
+LEGACY_EVIDENCE_SCHEMA = "story-evidence-v1"
+EVIDENCE_SCHEMA_VERSION = "story-evidence-v2"
+# Approved versions are explicit: an unknown identifier is not assumed old.
+PROMPT_POLICIES = {
+    "daily": {"current": "daily-prompt-v2", "earlier": frozenset({"daily-prompt-v1"}), "revoked": frozenset()},
+    "weekly": {"current": "weekly-prompt-v2", "earlier": frozenset({"weekly-prompt-v1"}), "revoked": frozenset()},
+}
+
+
+def payload_hash(payload):
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def narrative_input(facts):
+    """Project the same gated facts for prompt construction and evidence hashing."""
+    weekly_gate = facts.get("story_evidence", {}).get("weekly_gate", {})
+    result = dict(facts)
+    if weekly_gate.get("allowed") is not True:
+        for key in ("wk_previous_weeks", "wk_prior_week_start", "wk_prev_close", "wk_prior_close", "wk_prior_high", "wk_prior_low", "wk_high_vs_prior_week", "wk_low_vs_prior_week", "wk_recent_high_20w", "wk_recent_low_20w", "wk_result_pct", "wk_gap_pct"):
+            if key in result:
+                result[key] = None
+    return result
+
+
+def evidence_hash(facts, view="daily", schema=EVIDENCE_SCHEMA_VERSION):
+    if schema == EVIDENCE_SCHEMA_VERSION:
+        facts = narrative_input(facts)
+    elif schema != LEGACY_EVIDENCE_SCHEMA:
+        raise ValueError("unknown evidence schema")
+    if view == "daily":
+        included = {key: facts[key] for key in PROMPT_KEYS if key in facts}
+    elif view == "weekly":
+        included = {key: value for key, value in facts.items() if key.startswith("wk_")}
+        included["story_evidence"] = facts["story_evidence"]
     else:
-        f.update(recent_high=None, recent_high_date=None, recent_low=None, recent_low_date=None)
-    f["prev_session_low"] = comparable["low"].iloc[-1] if len(comparable) else None
+        raise ValueError("unsupported report view")
+    return payload_hash({"schema": schema, "view": view, "facts": included})
 
-    v, r = f["volume_ratio"], f["result_pct"]
-    f["effort_result"] = "Unavailable" if v is None else f"{effort_label(v)} effort, {result_label(r)}"
-    f["previous_sessions"] = previous_sessions_text(df, day)
 
-    f.update(weekly_facts(df, day))
-    return f
+def active_prompt_version(view):
+    policy = PROMPT_POLICIES[view]
+    if policy["current"] in policy["revoked"]:
+        raise RuntimeError("current narrative instructions are revoked")
+    return policy["current"]
+
+
+def prompt_hash(system, prompt):
+    """Fingerprint the exact provider instruction and user text, not the version label."""
+    return payload_hash({"system": system, "prompt": prompt})
+
+
+def narrative_status(row, view):
+    if row is None:
+        return None
+    policy = PROMPT_POLICIES[view]
+    version = row["prompt_version"]
+    if version in policy["revoked"]:
+        return "REVOKED"
+    if not version:
+        return "VERSION NOT VERIFIED"
+    if version == policy["current"]:
+        return "CURRENT VERSION"
+    if version in policy["earlier"]:
+        return "EARLIER VERSION"
+    return "VERSION NOT VERIFIED"
+
+
+def prompt_audit_status(row):
+    """Report presence only; this does not verify correctness or authenticity."""
+    if row is None:
+        return None
+    return "HASH RECORDED" if row["prompt_hash"] else "HASH NOT RECORDED"
+
+
+def report_status(row, current_hash):
+    if row is None:
+        return None
+    if not row["evidence_hash"] or row["evidence_schema_version"] not in (LEGACY_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION):
+        return "EVIDENCE_NOT_VERIFIED"
+    if row["generation_input_changed"]:
+        return "GENERATION_INPUT_CHANGED"
+    return "CURRENT" if row["evidence_hash"] == current_hash else "STALE — Evidence has changed; regenerate"
+
+
+def report_evidence_hash(facts, view, row):
+    if row is None or row["evidence_schema_version"] not in (LEGACY_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION):
+        return None
+    return evidence_hash(facts, view, schema=row["evidence_schema_version"])
+
+
+def snapshot_inputs(symbol, day, report_key):
+    with story_snapshot() as c:
+        require_report_schema(c)
+        if report_key.startswith("WEEK:"):
+            week = report_key.removeprefix("WEEK:")
+            dates = [r[0] for r in c.execute("SELECT date FROM bars WHERE symbol=? ORDER BY date", (symbol,))]
+            week_dates = [d for d in dates if week_start_of(d) == week]
+            if not week_dates or week_dates[-1] != day:
+                raise RuntimeError("weekly cutoff changed during selection; reload")
+        facts = capture_story_on(c, symbol, day)
+        report = c.execute("SELECT * FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
+                           (symbol, report_key)).fetchone()
+        avoid = [" ".join(r["text"].split()[:6]) for r in
+                 c.execute("SELECT text,prompt_version,prompt_hash FROM reports WHERE symbol=? AND date<=? AND date NOT LIKE 'WEEK:%' "
+                           "ORDER BY id DESC LIMIT 5", (symbol, day)) if narrative_status(r, "daily") != "REVOKED"]
+        return facts, report, avoid
+
+
+def save_generated_report(symbol, day, report_key, text, generated_hash, version, generated_prompt_hash):
+    if not isinstance(text, AcceptedNarrative):
+        raise RuntimeError("Only an accepted provider response may be saved")
+    view = "weekly" if report_key.startswith("WEEK:") else "daily"
+    connection = sqlite3.connect(DB, isolation_level=None)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        attempt = connection.execute("SELECT status,prompt_hash,finish_reason FROM narrative_attempts WHERE id=?", (text.attempt_id,)).fetchone()
+        if attempt is None or tuple(attempt) != ("accepted", generated_prompt_hash, text.finish_reason):
+            raise RuntimeError("Narrative attempt does not match its prompt or completion")
+        current = capture_story_on(connection, symbol, day)
+        changed = evidence_hash(current, view) != generated_hash
+        connection.execute("INSERT INTO reports(symbol,date,created,text,evidence_hash,evidence_schema_version,"
+                           "prompt_version,prompt_hash,generation_input_changed,finish_reason,provider_attempt_id) "
+                           "VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?,?,?)",
+                           (symbol, report_key, text, generated_hash, EVIDENCE_SCHEMA_VERSION,
+                            version, generated_prompt_hash, int(changed), text.finish_reason, text.attempt_id))
+        connection.commit()
+        return "GENERATION_INPUT_CHANGED" if changed else "CURRENT"
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
 
 def daily_table(f):
     p = f.get("delivery_pct")
@@ -415,7 +470,7 @@ def daily_table(f):
         ("Open", money(f.get("open")) + ("" if unavail(gap) else f" (gap {gap:+.2f}%)")),
         ("High / Low", f"{money(f.get('high'))} / {money(f.get('low'))}"),
         ("Close", money(f.get("close"))),
-        ("Result", f"{f['result_pct']:+.2f}%"),
+        ("Result", "Unavailable" if unavail(f["result_pct"]) else f"{f['result_pct']:+.2f}%"),
         ("Spread vs prior 20", ratio_txt(f.get("spread_ratio"))),
         ("Volume vs prior 20", ratio_txt(f.get("volume_ratio"))),
         ("Close location", "Unavailable" if unavail(cl) else f"{cl:.0f}% from the low"),
@@ -433,7 +488,7 @@ PROMPT_KEYS = ["date", "prev_close", "open", "high", "low", "close", "result_pct
                "wk_volume_ratio", "wk_delivery_qty_ratio", "wk_delivery_pct",
                "wk_delivery_pct_median_20", "wk_effort_result", "wk_high_vs_prior_week",
                "wk_low_vs_prior_week", "wk_recent_high_20w", "wk_recent_low_20w",
-               "wk_previous_weeks"]
+               "wk_previous_weeks", "story_evidence"]
 
 SYSTEM = """You are a ProVSA analyst writing a detailed daily account for one NSE stock, anchored to the weekly frame.
 Use only the facts provided. Never invent or infer any price, level, date, cause or future outcome. Never use information from after the session date.
@@ -540,18 +595,32 @@ Would challenge: a price level, a volume threshold and a close position, using o
 Keep the whole account under 350 words."""
 
 def build_prompt(symbol, f, avoid, keys):
+    # The gate governs the narrative input, including historical context that
+    # could otherwise reconstruct a withheld weekly comparison.
+    f = narrative_input(f)
     lines = []
     for k in keys:
         if k not in f:
             continue
-        lines.append(f"{k}: {fmt(f[k])}")
+        lines.append(f"{k}: " + (json.dumps(f[k], ensure_ascii=False, sort_keys=True, allow_nan=False) if k == "story_evidence" else fmt(f[k])))
     p = f"Stock: {symbol}\nFacts (the only numbers you may use):\n" + "\n".join(lines)
     if avoid:
         p += "\nForbidden openings: " + " | ".join(avoid)
     return p
 
+SYSTEM = """Write a concise daily market account using only supplied facts. Name each applicable withheld range, volume and Delivery comparison as unavailable; never reconstruct a withheld value. A valid individual observation may be described separately. A price bar reached its stated high and low: never claim otherwise. Direction is relative to previous close; if that comparison is unavailable, do not infer direction. Do not infer a lifecycle event or regime when unsupported; say unavailable. An incomplete week is week to date. When the weekly gate is closed, do not infer prior-week comparisons. Use no data after the cutoff. Use plain language and complete sentences, with sections Where the story stands, What remains open, and What to watch. Conditions about the future must be explicitly conditional."""
+WEEKLY_SYSTEM = """Write a concise account of the supplied completed week using only supplied facts. If the weekly gate is closed, name the unavailable prior-20 comparisons and do not reconstruct or infer any prior-week comparison. A current-week candle may be described independently. Name the unavailable Delivery comparison when describing Delivery. Do not characterize effort without its comparable evidence. Do not infer a lifecycle event or market regime unsupported by the supplied facts; say unavailable. A bar reached its reported high and low. Use no data after the cutoff. Write complete sentences under Where the story stands, What remains open, and What to watch. Future conditions must be explicitly conditional."""
+
+
+def parse_provider_body(response):
+    try:
+        return response.json()
+    except ValueError:
+        return {"_malformed_response": True}
+
+
 def call_gemini(system, prompt):
-    key = "****************************"
+    key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("no key set")
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -561,10 +630,10 @@ def call_gemini(system, prompt):
             "generationConfig": {"temperature": 0.7, "maxOutputTokens": 2500}}
     r = requests.post(url, json=body, timeout=60)
     r.raise_for_status()
-    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+    return ("gemini", parse_provider_body(r), r.text)
 
 def call_groq(system, prompt):
-    key = "****************************"
+    key = os.getenv("GROQ_API_KEY", "").strip()
     if not key:
         raise RuntimeError("no key set")
     r = requests.post("https://api.groq.com/openai/v1/chat/completions",
@@ -574,7 +643,7 @@ def call_groq(system, prompt):
                                          {"role": "user", "content": prompt}]},
                       timeout=60)
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    return ("groq", parse_provider_body(r), r.text)
 
 def call_ollama(system, prompt):
     r = requests.post("http://localhost:11434/api/chat",
@@ -583,7 +652,7 @@ def call_ollama(system, prompt):
                                          {"role": "user", "content": prompt}]},
                       timeout=300)
     r.raise_for_status()
-    return r.json()["message"]["content"]
+    return ("ollama", parse_provider_body(r), r.text)
 
 WORD_FIXES = [("confirmation", "follow-through"), ("confirming", "supporting"),
               ("confirmed", "established"), ("confirms", "supports"),
@@ -596,22 +665,111 @@ def scrub(text):
         text = re.sub(r"\b" + bad + r"\b", good, text, flags=re.I)
     return text.replace("@@REVLABEL@@", "Reversal Confirmation Status:")
 
+class AcceptedNarrative(str):
+    def __new__(cls, text, finish_reason, attempt_id):
+        value = super().__new__(cls, text)
+        value.finish_reason = finish_reason
+        value.attempt_id = attempt_id
+        return value
+
+
+def provider_response(provider, raw):
+    if provider == "groq":
+        choice = raw["choices"][0]
+        return choice.get("message", {}).get("content"), choice.get("finish_reason"), raw.get("usage")
+    if provider == "gemini":
+        candidate = raw["candidates"][0]
+        parts = candidate.get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if isinstance(p.get("text"), str))
+        return text, candidate.get("finishReason"), raw.get("usageMetadata")
+    if provider == "ollama":
+        return raw.get("message", {}).get("content"), raw.get("done_reason") if raw.get("done") else None, {k:raw.get(k) for k in ("prompt_eval_count", "eval_count")}
+    raise ValueError("Unknown provider")
+
+
+def record_narrative_attempt(provider, prompt_id, raw, finish, usage, status, raw_text=None, http_status=None, retry_after=None):
+    connection = sqlite3.connect(DB, isolation_level=None)
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        require_report_schema(connection)
+        body = raw_text if raw_text is not None else json.dumps(raw, ensure_ascii=False, allow_nan=False)
+        cursor = connection.execute("INSERT INTO narrative_attempts(created,provider,prompt_hash,finish_reason,usage_json,raw_response,status,http_status,retry_after) VALUES(strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?,?,?)",
+          (provider, prompt_id, finish, json.dumps(usage, ensure_ascii=False, allow_nan=False), body, status, http_status, retry_after))
+        connection.commit()
+        return cursor.lastrowid
+    except BaseException:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def complete_narrative_ending(text):
+    """Accept terminal punctuation, including a balanced Markdown emphasis wrapper."""
+    trimmed = text.rstrip()
+    if trimmed.endswith((".", "!", "?")):
+        return True
+    last_line = trimmed.rsplit("\n", 1)[-1]
+    return bool(re.search(r"(?<![*_])(?P<mark>\*{1,2}|_{1,2})(?=\S)[^\n]*[.!?](?P=mark)$", last_line))
+
+
+def narrative_rejection(text, finish, facts):
+    # Structural safety checks, not a general proof of semantic grounding.
+    if finish not in ("stop", "STOP"):
+        return "provider_completion_not_complete"
+    if not isinstance(text, str) or len(text.strip()) < 120 or not complete_narrative_ending(text):
+        return "empty_or_incomplete_text"
+    lower = text.lower()
+    if re.search(r"(?:price|it) did not approach (?:the )?(?:session|day.s) low", lower):
+        return "contradicts_session_low"
+    measured = facts.get("low")
+    prior = facts.get("prev_session_low")
+    if measured is not None and prior is not None and measured <= prior and re.search(r"(?:did not|never) (?:approach|reach) (?:the )?prior (?:session )?low", lower):
+        return "contradicts_prior_low"
+    return None
+
+
 def write_narrative(symbol, f, avoid, system, keys):
     prompt = build_prompt(symbol, f, avoid, keys)
-    errors = []
-    for name, fn in [("Groq", call_groq), ("Gemini", call_gemini), ("Ollama", call_ollama)]:
+    prompt_id = prompt_hash(system, prompt)
+    for name, fn in [("groq", call_groq), ("gemini", call_gemini), ("ollama", call_ollama)]:
+        if name == "groq" and not os.getenv("GROQ_API_KEY", "").strip():
+            continue
+        if name == "gemini" and not os.getenv("GEMINI_API_KEY", "").strip():
+            continue
         try:
-            text = fn(system, prompt)
-            if text and text.strip():
-                return scrub(text.strip())
-        except Exception as e:
-            errors.append(f"{name}: {e}")
-    raise RuntimeError("all models failed. " + " | ".join(errors))
+            response_data = fn(system, prompt)
+            provider, raw = response_data[:2]
+            raw_text = response_data[2] if len(response_data) > 2 else None
+        except Exception as exc:
+            # A failed network call may have been processed; never silently retry it.
+            response = getattr(exc, "response", None)
+            if response is not None:
+                encoded = response.text
+                for variable in ("GROQ_API_KEY", "GEMINI_API_KEY"):
+                    secret = os.getenv(variable, "")
+                    if secret:
+                        encoded = encoded.replace(secret, "[REDACTED]")
+                record_narrative_attempt(name, prompt_id, None, None, None, "http_error", raw_text=encoded,
+                                         http_status=response.status_code, retry_after=response.headers.get("Retry-After"))
+            else:
+                record_narrative_attempt(name, prompt_id, None, None, None, "network_error")
+            raise RuntimeError("Provider request failed; inspect before retrying") from None
+        try:
+            text, finish, usage = provider_response(provider, raw)
+            reason = narrative_rejection(text, finish, f)
+        except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+            text, finish, usage, reason = None, None, None, "invalid_provider_response"
+        attempt_id = record_narrative_attempt(provider, prompt_id, raw, finish, usage, reason or "accepted", raw_text=raw_text)
+        if reason:
+            raise RuntimeError("Narrative response withheld: " + reason)
+        return AcceptedNarrative(scrub(text.strip()), finish, attempt_id)
+    raise RuntimeError("No narrative provider available")
 
 # ---------- weekly (separate, on demand) ----------
 def weeks_for(symbol):
     """(week_start, last stored date in that week), newest first."""
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         rows = c.execute("SELECT date FROM bars WHERE symbol=? ORDER BY date", (symbol,)).fetchall()
     last = {}
     for (d,) in rows:
@@ -619,50 +777,50 @@ def weeks_for(symbol):
     return sorted(last.items(), reverse=True)
 
 def cached_week_text(symbol, week):
-    with conn() as c:
-        row = c.execute("SELECT text FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
-                        (symbol, f"WEEK:{week}")).fetchone()
-    return row["text"] if row else None
+    """Retired unverified cache accessor: use the freshness-checked weekly view."""
+    raise RuntimeError("unverified cache lookup disabled; use the weekly report view")
+
 
 def make_week_conclusion(symbol, week, cutoff, regen):
-    """Generate the weekly conclusion on demand. Only for completed weeks."""
-    f = compute(symbol, cutoff)
-    wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
-    wk_f["wk_daily_summary"] = f.get("wk_daily_summary", "Unavailable")
+    facts, cached, _ = snapshot_inputs(symbol, cutoff, f"WEEK:{week}")
+    wk_f = {k: v for k, v in facts.items() if k.startswith("wk_")}
+    wk_f["story_evidence"] = facts["story_evidence"]
     if wk_f.get("wk_status") != "complete":
         raise ValueError("this week is not complete yet, so its weekly conclusion cannot be written")
-    if not regen:
-        cached = cached_week_text(symbol, week)
-        if cached:
-            return cached
+    if not regen and cached and report_status(cached, report_evidence_hash(facts, "weekly", cached)) == "CURRENT" and narrative_status(cached, "weekly") != "REVOKED":
+        return cached["text"]
     keys = list(wk_f.keys())
-    text = write_narrative(symbol, wk_f, [], WEEKLY_SYSTEM, keys)
-    with conn() as c:
-        c.execute("INSERT INTO reports(symbol,date,created,text) VALUES(?,?,datetime('now','localtime'),?)",
-                  (symbol, f"WEEK:{week}", text))
+    version, system = active_prompt_version("weekly"), WEEKLY_SYSTEM
+    prompt = build_prompt(symbol, wk_f, [], keys)
+    generated_hash = evidence_hash(facts, "weekly")
+    generated_prompt_hash = prompt_hash(system, prompt)
+    text = write_narrative(symbol, wk_f, [], system, keys)
+    save_generated_report(symbol, cutoff, f"WEEK:{week}", text, generated_hash, version, generated_prompt_hash)
+    if narrative_status({"prompt_version": version, "prompt_hash": generated_prompt_hash}, "weekly") == "REVOKED":
+        raise RuntimeError("the generated report is withheld because its narrative instructions were revoked")
     return text
 
-# ---------- daily (independent of weekly) ----------
+
 def get_report(symbol, day, regen):
-    f = compute(symbol, day)
-    if f["special_session"]:
+    facts, cached, avoid = snapshot_inputs(symbol, day, day)
+    if facts["special_session"]:
         return ("Special trading session (Muhurat or other non-standard hours). "
                 "Volume and spread are not comparable with normal sessions, "
-                "so no ProVSA reading is given for this date."), f
-    with conn() as c:
-        if not regen:
-            row = c.execute("SELECT text FROM reports WHERE symbol=? AND date=? ORDER BY id DESC LIMIT 1",
-                            (symbol, day)).fetchone()
-            if row:
-                return row["text"], f
-        avoid = [" ".join(r["text"].split()[:6]) for r in
-                 c.execute("SELECT text FROM reports WHERE symbol=? AND date NOT LIKE 'WEEK:%' "
-                           "ORDER BY id DESC LIMIT 5", (symbol,))]
-    text = write_narrative(symbol, f, avoid, SYSTEM, PROMPT_KEYS)
-    with conn() as c:
-        c.execute("INSERT INTO reports(symbol,date,created,text) VALUES(?,?,datetime('now','localtime'),?)",
-                  (symbol, day, text))
-    return text, f
+                "so no ProVSA reading is given for this date."), facts
+    if cached and not regen:
+        facts["report_status"] = report_status(cached, report_evidence_hash(facts, "daily", cached))
+        facts["narrative_status"] = narrative_status(cached, "daily")
+        facts["prompt_audit_status"] = prompt_audit_status(cached)
+        return None if facts["narrative_status"] == "REVOKED" else cached["text"], facts
+    version, system, keys = active_prompt_version("daily"), SYSTEM, list(PROMPT_KEYS)
+    prompt = build_prompt(symbol, facts, avoid, keys)
+    generated_hash = evidence_hash(facts)
+    generated_prompt_hash = prompt_hash(system, prompt)
+    text = write_narrative(symbol, dict(facts), avoid, system, keys)
+    facts["report_status"] = save_generated_report(symbol, day, day, text, generated_hash, version, generated_prompt_hash)
+    facts["narrative_status"] = narrative_status({"prompt_version":version}, "daily")
+    facts["prompt_audit_status"] = prompt_audit_status({"prompt_hash":generated_prompt_hash})
+    return None if facts["narrative_status"] == "REVOKED" else text, facts
 
 # ---------- NSE download ----------
 NSE_HOME = "https://www.nseindia.com"
@@ -714,6 +872,17 @@ PAGE = """
 <h2>NSE VSA Daily</h2>
 <nav><a href="/">Daily</a><a href="/weekly?symbol={{symbol}}&week={{week}}">Weekly</a></nav>
 {% for m in messages %}<p class="err">{{m}}</p>{% endfor %}
+{% if reconcile_info %}
+<form method="post" action="/reconcile">
+<p>Replay conflicts with event audit run {{ reconcile_info.run_seq }} for {{symbol}} on {{reconcile_info.cutoff}}. The run records {{ reconcile_info.declared }} events and {{ reconcile_info.members }} membership rows. Snapshot: {{ reconcile_info.snapshot }}. Review the discrepancy before resolving.</p>
+<input type="hidden" name="symbol" value="{{symbol}}"><input type="hidden" name="date" value="{{reconcile_info.cutoff}}">
+<input type="hidden" name="run_seq" value="{{reconcile_info.run_seq}}"><input type="hidden" name="rules_version" value="{{reconcile_info.rules_version}}">
+<input type="hidden" name="csrf_token" value="{{reconcile_info.csrf}}"><input type="hidden" name="review_hash" value="{{reconcile_info.review_hash}}"><input type="hidden" name="view" value="{{reconcile_info.view}}"><input type="hidden" name="week" value="{{week}}">
+<p>Stored audit events: {{ reconcile_info.stored | tojson }}</p>
+<p>Fresh replay events: {{ reconcile_info.replayed | tojson }}</p>
+<label>Review reason <input name="reason" required></label>
+<label><input type="checkbox" name="acknowledged" value="yes" required> I reviewed and acknowledge the discrepancy.</label>
+<button>Resolve with fresh replay</button></form>{% endif %}
 <form method="get" action="/">
 Stock: <select name="symbol" onchange="this.form.submit()">
 {% for s in symbols %}<option {% if s==symbol %}selected{% endif %}>{{s}}</option>{% endfor %}
@@ -728,6 +897,7 @@ Date: <select name="date">
 {% if missing %}<form method="post" action="/fetch_missing"><button>Fetch missing days from NSE</button></form>{% endif %}
 {% if table %}<table>{% for k,v in table %}<tr><td>{{k}}</td><td>{{v}}</td></tr>{% endfor %}</table>{% endif %}
 {% if text %}<div class="report">{{text}}</div>{% endif %}
+{% if evidence is not none %}<script type="application/json" id="story-evidence">{{ evidence|tojson }}</script>{% endif %}
 <hr>
 <h3>Upload bhavcopy files</h3>
 <form method="post" action="/upload" enctype="multipart/form-data">
@@ -743,6 +913,17 @@ WEEKLY_PAGE = """
 <h2>NSE VSA Weekly</h2>
 <nav><a href="/?symbol={{symbol}}">Daily</a><a href="/weekly">Weekly</a></nav>
 {% for m in messages %}<p class="err">{{m}}</p>{% endfor %}
+{% if reconcile_info %}
+<form method="post" action="/reconcile">
+<p>Replay conflicts with event audit run {{ reconcile_info.run_seq }} for {{symbol}} on {{reconcile_info.cutoff}}. The run records {{ reconcile_info.declared }} events and {{ reconcile_info.members }} membership rows. Snapshot: {{ reconcile_info.snapshot }}. Review the discrepancy before resolving.</p>
+<input type="hidden" name="symbol" value="{{symbol}}"><input type="hidden" name="date" value="{{reconcile_info.cutoff}}">
+<input type="hidden" name="run_seq" value="{{reconcile_info.run_seq}}"><input type="hidden" name="rules_version" value="{{reconcile_info.rules_version}}">
+<input type="hidden" name="csrf_token" value="{{reconcile_info.csrf}}"><input type="hidden" name="review_hash" value="{{reconcile_info.review_hash}}"><input type="hidden" name="view" value="{{reconcile_info.view}}"><input type="hidden" name="week" value="{{week}}">
+<p>Stored audit events: {{ reconcile_info.stored | tojson }}</p>
+<p>Fresh replay events: {{ reconcile_info.replayed | tojson }}</p>
+<label>Review reason <input name="reason" required></label>
+<label><input type="checkbox" name="acknowledged" value="yes" required> I reviewed and acknowledge the discrepancy.</label>
+<button>Resolve with fresh replay</button></form>{% endif %}
 <form method="get" action="/weekly">
 Stock: <select name="symbol" onchange="this.form.submit()">
 {% for s in symbols %}<option {% if s==symbol %}selected{% endif %}>{{s}}</option>{% endfor %}
@@ -760,36 +941,120 @@ Week starting: <select name="week" onchange="this.form.submit()">
 <button name="mode" value="regenerate" {% if not can_generate %}disabled{% endif %}>Regenerate</button>
 </form>
 {% if text %}<h3>Weekly conclusion</h3><div class="report">{{text}}</div>{% endif %}
+{% if evidence is not none %}<script type="application/json" id="story-evidence">{{ evidence|tojson }}</script>{% endif %}
 </body></html>
 """
 
 def symbol_list():
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         return [r[0] for r in c.execute("SELECT DISTINCT symbol FROM bars ORDER BY symbol") if is_equity(r[0])]
+
+def _reconcile_info(symbol, cutoff, view):
+    """Show comparable audit and replay details from one read snapshot."""
+    import state_engine as S
+    try:
+        with managed_connection(DB, row_factory=sqlite3.Row) as c:
+            c.execute("BEGIN")
+            row=c.execute("SELECT run_seq, as_of, n_events, snapshot_hash FROM state_event_runs WHERE symbol=? AND role='active' "
+                          "ORDER BY as_of DESC,run_seq DESC LIMIT 1", (symbol,)).fetchone()
+            if not row or row[1] != cutoff:
+                return None
+            members=c.execute("SELECT count(*) FROM state_event_membership WHERE run_seq=?",(row[0],)).fetchone()[0]
+            names={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            is_reconciled=S._uses_run_snapshot(c,row[0])
+            source="state_reconcile_events" if is_reconciled else "state_event_log"
+            run_join=" AND l.run_seq=m.run_seq" if is_reconciled else ""
+            stored=c.execute("SELECT m.candidate_id,m.event_date,m.status,m.values_hash,l.level,l.evidence,l.payload "
+                             "FROM state_event_membership m LEFT JOIN "+source+" l ON l.symbol=m.symbol "
+                             "AND l.candidate_id=m.candidate_id AND l.event_date=m.event_date AND l.status=m.status "
+                             "AND l.rules_version=m.rules_version AND l.values_hash=m.values_hash "+run_join+
+                             " WHERE m.run_seq=? ORDER BY m.event_date,m.candidate_id,m.status",(row[0],)).fetchall()
+            _,events=S.replay(c,symbol,cutoff,primary_scope="EQ")
+            review_hash=S.reconciliation_review_hash(c,symbol,cutoff,row[0],events)
+            recorded=[dict(r) for r in stored]
+            replayed=[{k:e[k] for k in ("candidate_id","event_date","status","level","evidence","payload")} for e in events]
+    except (sqlite3.Error, RuntimeError, ValueError, KeyError):
+        return None
+    token=session.setdefault("reconcile_csrf",secrets.token_urlsafe(32))
+    return {"run_seq":row[0],"cutoff":cutoff,"declared":row[2],"members":members,"snapshot":row[3],
+            "stored":recorded,"replayed":replayed,"review_hash":review_hash,"rules_version":S.RULES["version"],"csrf":token,"view":view}
+
+
+@app.route("/reconcile", methods=["POST"])
+def reconcile_route():
+    import state_engine as S
+    token=session.get("reconcile_csrf","")
+    supplied=request.form.get("csrf_token","")
+    if not token or not hmac.compare_digest(token,supplied):
+        abort(400)
+    symbol=request.form.get("symbol","")
+    cutoff=request.form.get("date","")
+    view=request.form.get("view", "daily")
+    week=request.form.get("week", "")
+    target=url_for("weekly",symbol=symbol,week=week) if view == "weekly" else url_for("index",symbol=symbol,date=cutoff,no_generate="1")
+    try:
+        seq=int(request.form.get("run_seq", ""))
+        review_hash=request.form.get("review_hash","")
+        if not re.fullmatch(r"[0-9a-f]{64}",review_hash):
+            raise ValueError("review the displayed discrepancy before resolving")
+        S.reconcile(DB,symbol,cutoff,request.form.get("rules_version",""),
+                    request.form.get("reason",""),acknowledged=request.form.get("acknowledged")=="yes",expected_run_seq=seq,review_hash=review_hash)
+        flash("Reconciliation completed; the previous audit records were retained.")
+    except (ValueError, RuntimeError, sqlite3.Error) as e:
+        flash(f"Reconciliation was not completed: {e}")
+    return redirect(target)
+
 
 @app.route("/")
 def index():
     init_db()
     symbols = symbol_list()
     symbol = request.args.get("symbol") or (symbols[0] if symbols else "")
-    with conn() as c:
+    with managed_connection(DB, row_factory=sqlite3.Row) as c:
         dates = [r[0] for r in c.execute("SELECT date FROM bars WHERE symbol=? ORDER BY date DESC", (symbol,))]
     day = request.args.get("date")
     if day not in dates:
         day = dates[0] if dates else ""
     week = week_start_of(day) if day else ""
-    text, table = None, None
+    text, table, evidence = None, None, None
+    reconcile_info = None
     messages = list(get_flashed_messages())
     if symbol and day:
         try:
-            text, f = get_report(symbol, day, bool(request.args.get("regen")))
-            if f["sessions_in_baseline"] < BASELINE_N:
-                messages.append(f"Only {f['sessions_in_baseline']} prior sessions are stored, so the ratios use a short baseline. Upload earlier bhavcopy files for reliable readings.")
+            if request.args.get("no_generate") == "1":
+                f, cached, _ = snapshot_inputs(symbol, day, day)
+                if cached:
+                    f["report_status"] = report_status(cached, report_evidence_hash(f, "daily", cached))
+                    f["narrative_status"] = narrative_status(cached, "daily")
+                    f["prompt_audit_status"] = prompt_audit_status(cached)
+                    text = None if f["narrative_status"] == "REVOKED" else cached["text"]
+                else:
+                    messages.append("No saved Daily narrative. Use the story controls to generate one.")
+            else:
+                text, f = get_report(symbol, day, bool(request.args.get("regen")))
+            evidence = f["story_evidence"]
+            if f.get("report_status"):
+                messages.append("Evidence: " + f["report_status"])
+            if f.get("narrative_status"):
+                messages.append("Narrative instructions: " + f["narrative_status"])
+                if f["narrative_status"] == "EARLIER VERSION":
+                    messages.append("This report remains available. Regenerate to apply the current narrative instructions.")
+                elif f["narrative_status"] == "REVOKED":
+                    messages.append("This report is withheld because its narrative instructions were revoked.")
+            if f.get("prompt_audit_status"):
+                messages.append("Prompt audit: " + f["prompt_audit_status"])
+            if f["sessions_in_baseline"] is None:
+                messages.append("Prior-session baseline unavailable.")
+            elif f["sessions_in_baseline"] < BASELINE_N:
+                messages.append(f"Only {f['sessions_in_baseline']} comparable prior sessions are available; ordinary ratios are withheld.")
             table = daily_table(f)
         except Exception as e:
+            import state_engine as S
+            if isinstance(e, S.ReplayAuditConflict):
+                reconcile_info = _reconcile_info(symbol, day, "daily")
             messages.append(f"Could not build report: {e}")
     return render_template_string(PAGE, symbols=symbols, symbol=symbol, dates=dates, day=day, week=week,
-                                  text=text, table=table, messages=messages, missing=missing_days())
+                                  text=text, table=table, messages=messages, missing=missing_days(), evidence=evidence, reconcile_info=reconcile_info)
 
 @app.route("/weekly")
 def weekly():
@@ -802,25 +1067,45 @@ def weekly():
     week = request.args.get("week")
     if week not in cutoff_map:
         week = week_list[0] if week_list else ""
-    facts, text, can_generate = None, None, False
+    facts, text, can_generate, evidence = None, None, False, None
+    reconcile_info = None
     messages = list(get_flashed_messages())
     if symbol and week:
         try:
-            f = compute(symbol, cutoff_map[week])
+            f, cached, _ = snapshot_inputs(symbol, cutoff_map[week], f"WEEK:{week}")
+            evidence = f["story_evidence"]
             wk_f = {k: v for k, v in f.items() if k.startswith("wk_") and k != "wk_daily_summary"}
             can_generate = wk_f.get("wk_status") == "complete"
-            text = cached_week_text(symbol, week)
+            narrative = narrative_status(cached, "weekly")
+            audit = prompt_audit_status(cached)
+            text = cached["text"] if cached and narrative != "REVOKED" else None
+            status = report_status(cached, report_evidence_hash(f, "weekly", cached))
+            if status:
+                messages.append("Evidence: " + status)
+            if narrative:
+                messages.append("Narrative instructions: " + narrative)
+                if narrative == "EARLIER VERSION":
+                    messages.append("This report remains available. Regenerate to apply the current narrative instructions.")
+                elif narrative == "REVOKED":
+                    messages.append("This report is withheld because its narrative instructions were revoked.")
+            if audit:
+                messages.append("Prompt audit: " + audit)
             if not can_generate:
                 messages.append("This week is not complete yet. The weekly conclusion can be generated once the last session of the week is stored, or the remaining days are marked as holidays.")
             elif text is None:
                 messages.append("No weekly conclusion yet for this week. Press Generate.")
-            if wk_f.get("wk_baseline_weeks_used", 0) < BASELINE_N:
-                messages.append(f"Only {wk_f.get('wk_baseline_weeks_used', 0)} prior comparable weeks are stored, so the weekly ratios use a short baseline or are unavailable.")
+            if wk_f.get("wk_baseline_weeks_used") is None:
+                messages.append("Prior-week baseline unavailable.")
+            elif wk_f["wk_baseline_weeks_used"] < BASELINE_N:
+                messages.append(f"Only {wk_f['wk_baseline_weeks_used']} prior comparable weeks are available; weekly ratios are withheld.")
             facts = [(LABELS.get(k, k), fmt(v)) for k, v in wk_f.items()]
         except Exception as e:
+            import state_engine as S
+            if isinstance(e, S.ReplayAuditConflict):
+                reconcile_info = _reconcile_info(symbol, cutoff_map[week], "weekly")
             messages.append(f"Could not build weekly view: {e}")
     return render_template_string(WEEKLY_PAGE, symbols=symbols, symbol=symbol, weeks=week_list, week=week,
-                                  facts=facts, text=text, can_generate=can_generate, messages=messages)
+                                  facts=facts, text=text, can_generate=can_generate, messages=messages, evidence=evidence, reconcile_info=reconcile_info)
 
 @app.route("/weekly/generate", methods=["POST"])
 def weekly_generate():
@@ -871,7 +1156,7 @@ def holiday():
     init_db()
     d = request.form.get("date")
     if d:
-        with conn() as c:
+        with managed_connection(DB, row_factory=sqlite3.Row) as c:
             c.execute("INSERT OR IGNORE INTO holidays VALUES (?)", (d,))
         flash(f"Marked {d} as a holiday.")
     return redirect(url_for("index"))

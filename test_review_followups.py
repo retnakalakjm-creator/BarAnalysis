@@ -19,8 +19,8 @@ class QuietClockOnDepthUnavailable(unittest.TestCase):
         db = _with_candidate(days, rows)
         real = M.compute_layer1
 
-        def forced(symbol, day, db=None):
-            out = real(symbol, day, db=db)
+        def forced(symbol, day, db=None, primary_scope=None):
+            out = real(symbol, day, db=db, primary_scope=primary_scope)
             if day >= days[25]:
                 out["daily"]["atr_14"] = None           # depth unavailable
                 out["daily"]["materiality_pass"] = True  # but the session is material
@@ -54,8 +54,8 @@ class BrokenLevelWithoutAtr(unittest.TestCase):
         z = T.bar(days[26], 97.0, 97.0, 97.5, 84.0, 85.0, 1000.0, 990.0)
         real = M.compute_layer1
 
-        def no_atr(symbol, day, db=None):
-            out = real(symbol, day, db=db)
+        def no_atr(symbol, day, db=None, primary_scope=None):
+            out = real(symbol, day, db=db, primary_scope=primary_scope)
             if day == days[27]:
                 out["daily"]["atr_14"] = None
             return out

@@ -104,7 +104,7 @@ def load_point_in_time(db, symbol, t0):
     last = row[0] if row else None
     if last is None:
         return None
-    df = M.load_bars(symbol, last, db)
+    df = M.load_quality_observations(symbol, last, db)
     return df[df["date"] <= t0]
 
 

@@ -44,7 +44,7 @@ class WeeklyCompleteness(unittest.TestCase):
     def test_missing_tuesday_is_not_a_complete_week(self):
         # Monday, Wednesday, Thursday, Friday stored; Tuesday missing; reported on Friday
         db, fri, _ = _weeks_db(cur_offsets=[0, 2, 3, 4])
-        w = M.compute_layer1("T", fri, db=db)["weekly"]
+        w = M.compute_layer1("T", fri, db=db, primary_scope="ALL")["weekly"]
         self.assertNotEqual(w["week_status"], "complete")
         self.assertEqual(w["week_status"], "incomplete_data")
         self.assertEqual(len(w["week_missing_sessions"]), 1)
@@ -52,7 +52,7 @@ class WeeklyCompleteness(unittest.TestCase):
     @synthetic_calendar
     def test_prior_week_with_a_missing_session_is_not_a_structural_reference(self):
         db, fri, cur_mon = _weeks_db(cur_offsets=[0, 1, 2, 3, 4], drop_prev_tuesday=True)
-        w = M.compute_layer1("T", fri, db=db)["weekly"]
+        w = M.compute_layer1("T", fri, db=db, primary_scope="ALL")["weekly"]
         self.assertEqual(w["week_status"], "complete")
         self.assertIsNone(w["prior_week_low"])
         self.assertIsNone(w["breached_prior_week_low"])
@@ -73,7 +73,7 @@ class WeeklyCompleteness(unittest.TestCase):
         cur = [(cur_mon + pd.Timedelta(days=k)).strftime("%Y-%m-%d") for k in range(5)]
         rows = T.flat_rows(prior + cur, price=100.0, vol=1000.0, dq=990.0)
         db = T.make_db(rows, holidays=hol)
-        w = M.compute_layer1("T", cur[-1], db=db)["weekly"]
+        w = M.compute_layer1("T", cur[-1], db=db, primary_scope="ALL")["weekly"]
         self.assertEqual(w["week_status"], "complete")
         self.assertIsNotNone(w["prior_week_low"])
         self.assertNotIn("incomplete_week_data", w["notes"])
@@ -86,7 +86,7 @@ class WeeklyCompleteness(unittest.TestCase):
         cur_mon = last - pd.Timedelta(days=int(last.dayofweek))
         days = [(cur_mon + pd.Timedelta(days=k)).strftime("%Y-%m-%d") for k in range(5)]
         db = T.make_db(T.flat_rows(days, price=100.0, vol=1000.0, dq=990.0))
-        w = M.compute_layer1("T", days[-1], db=db)["weekly"]
+        w = M.compute_layer1("T", days[-1], db=db, primary_scope="ALL")["weekly"]
         self.assertIsNone(w["prior_week_low"])
         prev_mon = (cur_mon - pd.Timedelta(days=7)).strftime("%Y-%m-%d")
         self.assertIn(f"prior_week_missing_{prev_mon}_expected_5", w["notes"])
