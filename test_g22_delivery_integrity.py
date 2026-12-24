@@ -1,4 +1,5 @@
 """Direct canonical-engine G2.2 regression tests (synthetic unless explicitly noted)."""
+from contextlib import closing
 import sqlite3
 import unittest
 import os
@@ -16,7 +17,7 @@ class DeliveryIntegrity(unittest.TestCase):
                 for i,d in enumerate(days)]
         db = T.make_db(rows)
         self.addCleanup(os.unlink, db)
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c, c:
             c.execute("ALTER TABLE bars ADD COLUMN delivery_status TEXT DEFAULT 'ok'")
         return db, days
 
@@ -24,7 +25,7 @@ class DeliveryIntegrity(unittest.TestCase):
         return M.compute_layer1("T", date, db=db, primary_scope="EQ")
 
     def change(self, db, date, sql="deliv_pct=80"):
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c, c:
             c.execute("UPDATE bars SET "+sql+" WHERE date=?", (date,))
 
     def price_unchanged(self, before, after):
@@ -122,7 +123,7 @@ class DeliveryIntegrity(unittest.TestCase):
 
     def test_quarantine_and_open_delivery_conflict(self):
         db,days=self.fixture()
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c, c:
             c.execute("CREATE TABLE quarantine(trade_date TEXT,field_group TEXT,status TEXT)")
             c.execute("INSERT INTO quarantine VALUES (?,'delivery','active')",(days[-3],))
             c.execute("CREATE TABLE conflicts(symbol TEXT,date TEXT,field TEXT,status TEXT)")
@@ -167,7 +168,7 @@ class DeliveryIntegrity(unittest.TestCase):
                  T.bar(days[25],91,91,98,90.5,97,1000,500)]
         db = T.make_db(rows)
         self.addCleanup(os.unlink,db)
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c, c:
             c.execute("ALTER TABLE bars ADD COLUMN delivery_status TEXT DEFAULT 'ok'")
         _, before = S.replay(db,"T",days[-1],primary_scope="EQ")
         self.assertEqual([e["status"] for e in before],[S.CANDIDATE,S.CONFIRMED])

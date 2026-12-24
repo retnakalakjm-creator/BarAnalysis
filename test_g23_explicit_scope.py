@@ -1,4 +1,5 @@
 """G2.3: scope authority at the engine, not at a presentation wrapper."""
+from contextlib import closing
 import hashlib
 import inspect
 from pathlib import Path
@@ -47,7 +48,7 @@ class ExplicitScope(unittest.TestCase):
                 M.compute_equity("T", self.day, self.db, primary_scope=scope)
 
     def test_all_research_is_explicit_logged_and_cannot_reenter_equity(self):
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("update bars set series='BE' where date=?", (self.days[-2],))
             c.execute("update bars set series=NULL where date=?", (self.days[-3],))
         with self.assertLogs(M.__name__, level="INFO") as logs:
@@ -58,7 +59,7 @@ class ExplicitScope(unittest.TestCase):
         self.assertIn(self.days[-3], set(all_rows.date))
         self.assertNotIn(self.days[-2], set(eq_rows.date))
         self.assertNotIn(self.days[-3], set(eq_rows.date))
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("update bars set series='BE' where date=?", (self.day,))
         with self.assertRaisesRegex(ValueError, "no stored session"):
             M.compute_equity("T", self.day, self.db)
@@ -66,7 +67,7 @@ class ExplicitScope(unittest.TestCase):
 
     def test_quality_gate_does_not_call_general_all_research_loader(self):
         G.migrate_schema(self.db)
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("update bars set series='BE' where date=?", (self.days[-2],))
         with mock.patch.object(M, "load_bars", side_effect=AssertionError("research loader called")):
             gate = G.gate_daily(self.db, "T", self.day)
