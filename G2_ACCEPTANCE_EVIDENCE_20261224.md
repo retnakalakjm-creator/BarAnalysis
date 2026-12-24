@@ -13,6 +13,12 @@ review inputs. This result applies to the candidate tree, not the repository
 root. The reconciliation and replay-authority test modules are included in
 that run.
 
+A local rerun verified all 97 candidate manifest hashes and then attempted the
+suite. It collected 378 tests with zero assertion failures, 11 import errors,
+and 2 skips. All 11 errors came from missing `requests` in this Linux
+environment before those modules could import the application. This is not a
+replacement for the Windows result.
+
 ## Acceptance boundary
 
 Root application alignment and a matching root-suite run remain outstanding.
