@@ -45,7 +45,7 @@
     },
     "README.md": {
       "sha256": "ab224cbebcc04996d473da334eda2ddcaacc20b6da4f6bdb78f9485613b9c769",
-      "git_blob": "5450af52b730c8f76e49f752cf4ca221ed90d909",
+      "git_blob": "f6f1953e233dd9357ac31d8205d593a62cbfb87d",
       "matches_pinned_repo": false
     },
     "acceptance_dec3.py": {
@@ -245,7 +245,7 @@
     },
     "test_g24_availability_parity.py": {
       "sha256": "72b65b6b139c77f591da75131b1696d43f8492d8e9f7e00d2e2469a6df8aee33",
-      "git_blob": "36a6dccffbdfad1ee110b5f6e37b8a6802b24814",
+      "git_blob": "e4fbc92ec39a80899284349e9fee5a572097e12c",
       "matches_pinned_repo": false
     },
     "test_g25_forwarder.py": {
@@ -260,7 +260,7 @@
     },
     "test_g27_metrics_forwarder.py": {
       "sha256": "e2f8acbfe8c36be396c917c2ca9bbbe2d9b311327ca639d58fba55b7c08ce7e4",
-      "git_blob": "cfd2e9c284f77de52d04c523a35de1165194a14c",
+      "git_blob": "adde90384e72c5cdeafbfcd3239b42759bf5952a",
       "matches_pinned_repo": false
     },
     "test_g28_story_evidence.py": {
@@ -485,7 +485,7 @@
     },
     "OWNERSHIP_CHANGE_RECORD.md": {
       "sha256": "fe49f014e532d04516b7151f821865b075e7d93266a21d8fc0f6a648f3ff0d0c",
-      "git_blob": "9944c661f8a1ae22cafc05a47de70106e18a45a1",
+      "git_blob": "4d093fe6c095cd3a79c8cd673b32e6c27ff1d218",
       "matches_pinned_repo": null
     }
   },
