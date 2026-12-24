@@ -1,4 +1,5 @@
 """G2.8 HTTP evidence parity; disposable DBs and mocked model only."""
+from contextlib import closing
 import copy
 import hashlib
 import json
@@ -11,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import app
+from g3_test_provider import reply
 import state_engine as S
 import metrics_v2 as M
 import milestone1 as G
@@ -52,11 +54,12 @@ def expected_fields(layer):
 
 class StoryEvidenceHTTP(unittest.TestCase):
     def setUp(self):
+        env=patch.dict('os.environ',{'GROQ_API_KEY':'mock-only'});env.start();self.addCleanup(env.stop)
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.db=str(Path(self.tmp.name)/'work.sqlite')
         shutil.copy2(PILOT,self.db)
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT, created TEXT, text TEXT)")
         app.migrate_report_schema(self.db)
         self.source_hash=hashlib.sha256(PILOT.read_bytes()).hexdigest()
@@ -82,7 +85,7 @@ class StoryEvidenceHTTP(unittest.TestCase):
         return json.loads(json.dumps(evidence,allow_nan=False)),reader
 
     def request(self,symbol,day,view):
-        with patch.object(app,'call_groq',return_value='TEST ONLY') as model, \
+        with patch.object(app,'call_groq',return_value=reply('TEST ONLY')) as model, \
              patch.object(app.requests,'post',side_effect=AssertionError('network forbidden')):
             if view=='daily':
                 response=self.client.get('/',query_string={'symbol':symbol,'date':day,'regen':'1'})
@@ -122,7 +125,7 @@ class StoryEvidenceHTTP(unittest.TestCase):
                 if day=='2026-11-08': self.assertTrue(actual['availability']['special_session'])
 
     def test_completed_week_provider_receives_gated_evidence(self):
-        with patch.object(app,'call_groq',return_value='TEST WEEKLY') as provider, \
+        with patch.object(app,'call_groq',return_value=reply('TEST WEEKLY')) as provider, \
              patch.object(app.requests,'post',side_effect=AssertionError('network forbidden')):
             r=self.client.post('/weekly/generate',data={'symbol':'DIACABS','week':'2026-11-23','mode':'regenerate'},follow_redirects=True)
         self.assertEqual(r.status_code,200)
@@ -139,7 +142,7 @@ class StoryEvidenceHTTP(unittest.TestCase):
     def test_close_negative_control_and_prior_invariance(self):
         before,prompt,_=self.request('DIACABS','2026-12-03','daily')
         ref_before,_=self.expected('DIACABS','2026-12-03','daily')
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             prior=c.execute("SELECT * FROM bars WHERE symbol='DIACABS' AND date<'2026-12-03' ORDER BY date").fetchall()
             c.execute("UPDATE bars SET close=356.72 WHERE symbol='DIACABS' AND date='2026-12-03'")
             self.assertEqual(prior,c.execute("SELECT * FROM bars WHERE symbol='DIACABS' AND date<'2026-12-03' ORDER BY date").fetchall())
@@ -176,7 +179,7 @@ class StoryEvidenceHTTP(unittest.TestCase):
 
     def test_replay_failure_blocks_narrative(self):
         with patch.object(S,'replay',side_effect=RuntimeError('replay unavailable')), \
-             patch.object(app,'call_groq',return_value='must not run') as provider:
+             patch.object(app,'call_groq',return_value=reply('must not run')) as provider:
             response=self.client.get('/',query_string={'symbol':'DIACABS','date':'2026-12-03','regen':'1'})
         self.assertEqual(response.status_code,200)
         self.assertIn('replay unavailable',response.get_data(as_text=True))
@@ -188,7 +191,7 @@ class StoryEvidenceHTTP(unittest.TestCase):
         rows=T.flat_rows(days[:24],dq=990)
         rows.append(T.bar(days[24],100,100,100.5,90,91,3000,990))
         rows.append(T.bar(days[25],91,91,98,90.5,97,1000,990))
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.executemany("INSERT INTO bars(symbol,date,prev_close,open,high,low,close,volume,deliv_qty,deliv_pct,series,delivery_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", [(*row,'EQ','ok') for row in rows])
         actual,prompt,calls=self.request('T',days[25],'daily')
         expected,reader=self.expected('T',days[25],'daily')

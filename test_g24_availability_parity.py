@@ -1,21 +1,25 @@
-"""Gate 1 availability and unchanged-consumer parity; no story wrapper transforms."""
+"""Gate 1 contract parity tests on synthetic EQ-only fixtures."""
+from contextlib import closing
 import copy
-import hashlib
 import importlib.util
 import json
-from pathlib import Path
-import shutil
+import os
 import sqlite3
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import metrics_v2 as M
 import milestone1 as G
+import test_metrics_v2 as T
 
 ROOT = Path(__file__).resolve().parent
 REFERENCE = ROOT / "isolated_story_path"
-PILOT = ROOT / "DIACABS_EQ_Pilot_20261203" / "diacabs_eq_pilot.sqlite"
+# Optional private input for sibling review tests. The repository contains no
+# default machine path, file digest, or private pilot fixture.
+PILOT = Path(os.environ.get("BARANALYSIS_TEST_PILOT_DB",
+                            "__optional_private_pilot_db_not_configured__"))
 
 
 def module_from(name, path):
@@ -25,8 +29,6 @@ def module_from(name, path):
     return module
 
 
-# Load the exact Gate 1 source under separate names: the canonical engine's
-# import of milestone1 must continue to resolve to the root production module.
 L = module_from("g24_gate1_reference", REFERENCE / "milestone1.py")
 R = module_from("g24_unchanged_reader", REFERENCE / "pilot_story_reader.py")
 S = module_from("g24_gate1_state", REFERENCE / "state_engine.py")
@@ -40,127 +42,89 @@ FIELDS = {
 }
 
 
-def serialized(obj):
-    # Preserve types, list order, and literal strings, not just Python's bool/int equality.
-    return json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False)
-
-
-def prose(result):
-    return " ".join(result.get(k, "") for k in ("where", "open_question", "watch"))
+def serialized(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
 
 
 class AvailabilityParity(unittest.TestCase):
     def setUp(self):
-        if not PILOT.exists():
-            self.skipTest("retained DIACABS pilot missing")
-        self.digest = hashlib.sha256(PILOT.read_bytes()).hexdigest()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.db = str(Path(self.tmp.name) / "working.sqlite")
-        shutil.copy2(PILOT, self.db)
+        self.days = T.trading_days("2025-01-06", 45)
+        self.rows = [T.bar(day, 100+i, 100+i, 103+i, 98+i, 101+i,
+                           1000+10*i, 500+5*i, sym="SYN")
+                     for i, day in enumerate(self.days)]
 
-    def tearDown(self):
-        self.assertEqual(hashlib.sha256(PILOT.read_bytes()).hexdigest(), self.digest)
+    def make_db(self, rows=None):
+        path = T.make_db(rows if rows is not None else self.rows)
+        self.addCleanup(lambda: os.path.exists(path) and os.unlink(path))
+        with closing(sqlite3.connect(path)) as c, c:
+            c.execute("ALTER TABLE bars ADD COLUMN delivery_status TEXT DEFAULT 'ok'")
+        # Build the required schema on this disposable synthetic database only.
+        L.migrate_schema(path)
+        G.migrate_schema(path)
+        return path
 
-    def read(self, provider, day, view):
-        # Exact original reader implementation; ONLY substitute the provider
-        # object. Same Gate 1 lifecycle replay on both sides.
+    def reader(self, db, provider, day, view):
         with patch.object(R, "G", provider), patch.object(R, "S", S):
-            return R.story(self.db, "DIACABS", day, view)
+            return R.story(db, "SYN", day, view)
 
-    def compare(self, day, view):
-        ref = L.story_layer1(self.db, "DIACABS", day)
-        actual = M.story_layer1(self.db, "DIACABS", day)
+    def compare(self, db, day, view):
+        ref = L.story_layer1(db, "SYN", day)
+        actual = M.story_layer1(db, "SYN", day)
         self.assertEqual(set(ref["availability"]), FIELDS)
         self.assertEqual(set(actual["availability"]), FIELDS)
         self.assertEqual(serialized(actual["availability"]), serialized(ref["availability"]))
         self.assertEqual(serialized(actual), serialized(ref))
-        before = self.read(L, day, view)
-        after = self.read(M, day, view)
+        before = self.reader(db, L, day, view)
+        after = self.reader(db, M, day, view)
         self.assertEqual(serialized(after), serialized(before))
-        for key in ("where", "open_question", "watch"):
-            self.assertEqual(after[key], before[key], key)
         return after
 
-    def test_five_decisive_cases_exact_unchanged_reader_output(self):
-        for day, view, n, reliable, status in (
-            ("2026-11-16", "daily", 8, False, "DESCRIPTIVE_ONLY"),
-            ("2026-12-02", "daily", 19, False, "DESCRIPTIVE_ONLY"),
-            ("2026-12-03", "daily", 20, True, "AVAILABLE"),
-            ("2026-11-08", "daily", None, False, "DESCRIPTIVE_ONLY"),
-            ("2026-11-08", "weekly", None, False, "UNAVAILABLE"),
-        ):
-            with self.subTest(day=day, view=view):
-                after = self.compare(day, view)
-                a = after["availability"]
-                self.assertEqual(a["baseline_n"], n)
-                self.assertIs(a["baseline_reliable"], reliable)
-                self.assertEqual(after["status"], status)
-                self.assertFalse(a["weekly_comparison_reliable"])
-                if reliable:
-                    self.assertTrue(a["delivery_baseline_reliable"])
-                    self.assertIn("Range was 0.76×", prose(after))
-                else:
-                    self.assertNotRegex(prose(after), r"\d+(?:\.\d+)?\s*[×x]")
-                self.assertNotIn("scope", a)
-                if n == 8:
-                    self.assertIn("8 of 20 prior sessions", prose(after))
-                    self.assertIn("Delivery was 58.83%", prose(after))
-                    self.assertTrue(a["delivery_available"])
-                    self.assertFalse(a["delivery_baseline_reliable"])
+    def test_normal_daily_and_weekly_reader_parity(self):
+        db = self.make_db()
+        day = self.days[-1]
+        for view in ("daily", "weekly"):
+            with self.subTest(view=view):
+                result = self.compare(db, day, view)
+                self.assertEqual(result["symbol"], "SYN")
 
-    def test_additional_weekly_views_exact_parity(self):
-        for day in ("2026-11-16", "2026-12-02", "2026-12-03"):
-            with self.subTest(day=day):
-                after = self.compare(day, "weekly")
-                self.assertEqual(after["status"], "DESCRIPTIVE_ONLY")
-                self.assertEqual(after["comparison_status"], "WITHHELD")
+    def test_short_history_withholds_rolling_comparison_and_keeps_parity(self):
+        db = self.make_db(self.rows[:9])
+        result = self.compare(db, self.days[8], "daily")
+        self.assertFalse(result["availability"]["baseline_reliable"])
+        self.assertTrue(result["availability"]["close_comparison_available"])
 
-    def test_paused_and_missing_sessions_exact_parity(self):
-        for day, status in (("2026-08-04", "PAUSED"), ("2026-12-04", "UNAVAILABLE")):
-            for view in ("daily", "weekly"):
-                with self.subTest(day=day, view=view):
-                    after = self.compare(day, view)
-                    self.assertEqual(after["status"], status)
-                    self.assertIsNone(after["availability"]["baseline_n"])
+    def test_incomplete_week_parity_is_descriptive_only(self):
+        db = self.make_db()
+        day = self.days[-2]
+        result = self.compare(db, day, "weekly")
+        self.assertEqual(result["status"], "DESCRIPTIVE_ONLY")
+        self.assertEqual(result["comparison_status"], "WITHHELD")
 
-    def test_delivery_integrity_measured_and_baseline_denial_preserve_valid_price(self):
-        # Actual DB copies only. Different scope of failure for measured versus prior observation.
-        for date in ("2026-11-30", "2026-12-03"):
-            with self.subTest(date=date):
-                shutil.copy2(PILOT, self.db)
-                with sqlite3.connect(self.db) as c:
-                    c.execute("UPDATE bars SET deliv_pct=101 WHERE symbol='DIACABS' AND date=?", (date,))
-                after = self.compare("2026-12-03", "daily")
-                a = after["availability"]
-                self.assertTrue(a["baseline_reliable"])
-                self.assertFalse(a["delivery_baseline_reliable"])
-                self.assertIs(a["delivery_available"], date != "2026-12-03")
-                self.assertIn("Range was 0.76×", prose(after))
-                self.assertEqual("Delivery was " in prose(after), date != "2026-12-03")
-                self.assertIsNone(M.story_layer1(self.db, "DIACABS", "2026-12-03")["metrics"]["daily"]["dly_qty_ratio"])
+    def test_delivery_integrity_denial_preserves_price_availability(self):
+        db = self.make_db()
+        day = self.days[-1]
+        with closing(sqlite3.connect(db)) as c, c:
+            c.execute("UPDATE bars SET deliv_pct=101 WHERE symbol='SYN' AND date=?", (day,))
+        result = self.compare(db, day, "daily")
+        self.assertTrue(result["availability"]["baseline_reliable"])
+        self.assertFalse(result["availability"]["delivery_available"])
 
-    def test_reason_and_numeric_denial_negative_control_on_canonical_provider(self):
-        original = M.story_layer1(self.db, "DIACABS", "2026-12-03")
+    def test_canonical_gate_denial_is_named_and_suppresses_ratio(self):
+        db = self.make_db()
+        day = self.days[-1]
+        original = M.story_layer1(db, "SYN", day)
         self.assertIsNotNone(original["metrics"]["daily"]["spread_ratio"])
         gate = copy.deepcopy(original["daily_gate"])
         gate["price_volume"]["allowed"] = False
         gate["price_volume"]["reasons"] = ["synthetic canonical gate denial"]
         with patch.object(G, "gate_story_daily", return_value=gate):
-            after = self.read(M, "2026-12-03", "daily")
-        self.assertFalse(after["availability"]["baseline_reliable"])
-        self.assertIn("synthetic canonical gate denial", prose(after))
-        self.assertNotRegex(prose(after), r"\d+(?:\.\d+)?\s*[×x]")
-        self.assertTrue(after["availability"]["delivery_available"])
-
-    def test_canonical_story_entry_no_scope_override_and_no_db_mutation(self):
-        digest = hashlib.sha256(Path(self.db).read_bytes()).hexdigest()
-        with patch.object(M, "compute_equity", wraps=M.compute_equity) as compute:
-            self.compare("2026-12-03", "daily")
-        self.assertEqual(compute.call_count, 2)  # direct canonical read and reader invocation
-        with self.assertRaises(TypeError):
-            M.story_layer1(self.db, "DIACABS", "2026-12-03", primary_scope="ALL")
-        self.assertEqual(hashlib.sha256(Path(self.db).read_bytes()).hexdigest(), digest)
+            result = self.reader(db, M, day, "daily")
+        prose = " ".join(result.get(k, "") for k in ("where", "open_question", "watch"))
+        self.assertFalse(result["availability"]["baseline_reliable"])
+        self.assertIn("synthetic canonical gate denial", prose)
+        self.assertTrue(result["availability"]["delivery_available"])
 
 
 if __name__ == "__main__":

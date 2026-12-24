@@ -3,6 +3,7 @@
 Extract app functions with AST as the diagnostic does, since Flask/HTTP are
 optional in this test environment. No imitation of the compute implementation.
 """
+from contextlib import closing
 import ast
 import hashlib
 from pathlib import Path
@@ -22,7 +23,7 @@ SOURCE = ROOT / "DIACABS_EQ_Pilot_20261203/diacabs_eq_pilot.sqlite"
 TREE = ast.parse((ROOT / "app.py").read_text())
 FUNCTIONS = {n.name: n for n in TREE.body if isinstance(n, ast.FunctionDef)}
 APP = { }
-needed = ["compute", "daily_table", "money", "ratio_txt", "unavail", "fmt", "build_prompt"]
+needed = ["compute", "daily_table", "money", "ratio_txt", "unavail", "fmt", "narrative_input", "build_prompt"]
 import pandas as pd
 APP["pd"] = pd
 exec(compile(ast.Module(body=[FUNCTIONS[n] for n in needed], type_ignores=[]), "app.py", "exec"), APP)
@@ -45,12 +46,12 @@ class InterruptionMetadata(unittest.TestCase):
 
     def test_missing_and_incompatible_metadata_fail_closed_in_equity_and_replay(self):
         self.assertEqual(M.compute_equity("T", self.day, self.db)["daily"]["baseline_sessions_used"], 20)
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("DROP TABLE series_interruptions")
         for incompatible in (False, True):
             if incompatible:
                 # The original segment query would succeed on this truncated schema.
-                with sqlite3.connect(self.db) as c:
+                with closing(sqlite3.connect(self.db)) as c, c:
                     c.execute("CREATE TABLE series_interruptions(symbol TEXT, first_eq_after TEXT, status TEXT)")
             for fn in (M.compute_equity, lambda sym, day, db: M.compute_layer1(sym, day, db, "EQ"),
                        lambda sym, day, db: S.replay(db, sym, day, primary_scope="EQ")):
@@ -61,7 +62,7 @@ class InterruptionMetadata(unittest.TestCase):
 
     def test_valid_empty_metadata_and_known_resumption_are_distinct(self):
         self.assertEqual(M.compute_equity("T", self.day, self.db)["daily"]["baseline_sessions_used"], 20)
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("INSERT INTO series_interruptions(symbol,observed_series,first_non_eq_session,first_eq_after,status,cause) VALUES (?,?,?,?,?,?)",
                       ("T", "BE", self.days[10], self.days[20], "closed", "observed_non_eq_series:BE"))
         d = M.compute_equity("T", self.day, self.db)["daily"]
@@ -149,7 +150,7 @@ class Forwarder(unittest.TestCase):
         days = [d.strftime("%Y-%m-%d") for d in pd.date_range("2026-06-01","2026-12-04")
                 if ((d.weekday()<5 and d.strftime("%Y-%m-%d") not in M.HOLIDAYS_ALL)
                     or d.strftime("%Y-%m-%d") in M.SPECIAL_SESSIONS)]
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             for day in days:
                 c.execute("INSERT INTO bars(symbol,date,prev_close,open,high,low,close,volume,deliv_qty,deliv_pct,series,delivery_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                           ("TRACE_SYNTH",day,100,100,105,95,100,1000,500,50,"EQ","ok"))
@@ -170,7 +171,7 @@ class Forwarder(unittest.TestCase):
         # The same canonical calculation can withhold range due to comparator
         # eligibility even when the Weekly gate is otherwise satisfied.
         self.assertEqual(complete["wk_range_ratio"], M.story_layer1(self.db,"TRACE_SYNTH","2026-12-04")["metrics"]["weekly"]["week_range_ratio"])
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             for date in [d for d in days if d < "2026-12-03" and d not in M.SPECIAL_SESSIONS][-20:-15]:
                 c.execute("UPDATE bars SET deliv_qty=NULL,deliv_pct=NULL,delivery_status='placeholder' WHERE symbol='TRACE_SYNTH' AND date=?",(date,))
         f=self.read("2026-12-03","TRACE_SYNTH")
@@ -203,7 +204,7 @@ class CredentialConfiguration(unittest.TestCase):
         from unittest.mock import Mock
         self.transport = Mock()
         self.namespace = {"os": os, "requests": self.transport}
-        exec(compile(ast.Module(body=[FUNCTIONS[n] for n in ("call_gemini", "call_groq")],
+        exec(compile(ast.Module(body=[FUNCTIONS[n] for n in ("parse_provider_body", "call_gemini", "call_groq")],
                                 type_ignores=[]), "app.py", "exec"), self.namespace)
 
     def test_missing_or_blank_credentials_do_not_call_network(self):
@@ -221,12 +222,12 @@ class CredentialConfiguration(unittest.TestCase):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-only-gemini"}, clear=True):
             self.transport.post.return_value.json.return_value = {
                 "candidates": [{"content": {"parts": [{"text": "mock result"}]}}]}
-            self.assertEqual(self.namespace["call_gemini"]("system", "prompt"), "mock result")
+            self.assertEqual(self.namespace["call_gemini"]("system", "prompt")[1]["candidates"][0]["content"]["parts"][0]["text"], "mock result")
             self.assertTrue(self.transport.post.call_args.args[0].endswith("?key=test-only-gemini"))
         with patch.dict(os.environ, {"GROQ_API_KEY": "test-only-groq"}, clear=True):
             self.transport.post.return_value.json.return_value = {
                 "choices": [{"message": {"content": "mock result"}}]}
-            self.assertEqual(self.namespace["call_groq"]("system", "prompt"), "mock result")
+            self.assertEqual(self.namespace["call_groq"]("system", "prompt")[1]["choices"][0]["message"]["content"], "mock result")
             self.assertEqual(self.transport.post.call_args.kwargs["headers"]["Authorization"],
                              "Bearer test-only-groq")
         self.assertEqual(self.transport.post.call_count, 2)

@@ -1,4 +1,5 @@
 """G2.6 isolated helper acceptance; no real reports, provider calls or DB writes."""
+from contextlib import closing
 import ast
 import hashlib
 from pathlib import Path
@@ -9,6 +10,7 @@ import unittest
 from unittest.mock import patch
 import pandas as pd
 import app
+from g3_test_provider import reply
 import metrics_v2 as M
 
 ROOT = Path(__file__).resolve().parent
@@ -19,12 +21,13 @@ wk_effort_result wk_previous_weeks wk_daily_summary""".split()
 
 class Helpers(unittest.TestCase):
     def setUp(self):
+        env=patch.dict('os.environ',{'GROQ_API_KEY':'mock-only'});env.start();self.addCleanup(env.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.digest = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
         self.db = str(Path(self.tmp.name) / "working.sqlite")
         shutil.copy2(SOURCE,self.db)
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, date TEXT, created TEXT, text TEXT)")
         app.migrate_report_schema(self.db)
         self.addCleanup(lambda: self.assertEqual(hashlib.sha256(SOURCE.read_bytes()).hexdigest(), self.digest))
@@ -36,7 +39,7 @@ class Helpers(unittest.TestCase):
         days = [d.strftime("%Y-%m-%d") for d in pd.date_range("2026-06-01","2026-12-04")
                 if ((d.weekday()<5 and d.strftime("%Y-%m-%d") not in M.HOLIDAYS_ALL)
                     or d.strftime("%Y-%m-%d") in M.SPECIAL_SESSIONS)]
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             for day in days:
                 c.execute("INSERT INTO bars(symbol,date,prev_close,open,high,low,close,volume,deliv_qty,deliv_pct,series,delivery_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                           ("TRACE_SYNTH",day,100,100,105,95,100,1000,500,50,"EQ","ok"))
@@ -60,7 +63,7 @@ class Helpers(unittest.TestCase):
         self.assertEqual(f["wk_recent_high_20w"],105)
         self.assertEqual(f["wk_recent_low_20w"],95)
         self.assertEqual(f["wk_effort_result"],"normal effort, little result")
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("UPDATE bars SET open=101 WHERE symbol='TRACE_SYNTH' AND date='2026-11-30'")
             c.execute("UPDATE bars SET close=102 WHERE symbol='TRACE_SYNTH' AND date='2026-12-04'")
         changed=app.compute("TRACE_SYNTH","2026-12-04")
@@ -115,14 +118,14 @@ class Helpers(unittest.TestCase):
         direct=M.canonical_weekly_facts(self.db,"DIACABS","2026-12-03")
         self.assertEqual(direct["daily_summary"],daily)
         self.assertEqual(direct["previous_weeks"],before["wk_previous_weeks"])
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("INSERT INTO bars(symbol,date,prev_close,open,high,low,close,volume,deliv_qty,deliv_pct,series,delivery_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                       ("DIACABS","2026-12-04",364,364,999,1,500,99999999,100,0.0001,"EQ","ok"))
         self.assertEqual(app.compute("DIACABS","2026-12-03"),before)
 
     def test_15_of_20_delivery_and_muhurat_still_withheld(self):
         days=self.synthetic()
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             for date in [d for d in days if d<"2026-12-03" and d not in M.SPECIAL_SESSIONS][-20:-15]:
                 c.execute("UPDATE bars SET deliv_qty=NULL,deliv_pct=NULL,delivery_status='placeholder' WHERE symbol='TRACE_SYNTH' AND date=?",(date,))
         f=app.compute("TRACE_SYNTH","2026-12-03")
@@ -148,7 +151,7 @@ class Helpers(unittest.TestCase):
     def test_flask_routed_story_smoke_without_provider(self):
         # Environment readiness, not Gate 2.8 evidence parity.
         client=app.app.test_client()
-        with patch.object(app,"write_narrative",return_value="MOCK REPORT — NO LIVE API") as mocked:
+        with patch.object(app,"call_groq",return_value=reply("MOCK REPORT — NO LIVE API")), patch.object(app,"write_narrative",wraps=app.write_narrative) as mocked:
             r=client.get("/?symbol=DIACABS&date=2026-12-03&regen=1")
             self.assertEqual(r.status_code,200)
             self.assertIn(b"MOCK REPORT",r.data)
