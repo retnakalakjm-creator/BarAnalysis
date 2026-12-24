@@ -1,0 +1,22 @@
+{
+  "status": "RESEARCH_ONLY",
+  "rules_version": "3g",
+  "prompt_versions": [
+    "daily-prompt-v2",
+    "weekly-prompt-v2"
+  ],
+  "evidence_schema": "story-evidence-v2",
+  "files": {
+    "app.py": "103b542bfbd430de00cafd51bfa51438e99664df1ddbcea2e79949c06bd10e9a",
+    "metrics_v2.py": "11b5508aceecfd3482a8930879803e5271085c801dc767813e3b047ba976e08b",
+    "milestone1.py": "d9b298694f23cc28583580d6995b58d9941e803cf46f3bc85345c6869ff2a419",
+    "state_engine.py": "abf971989fd8d20484bed53ab5b4319468d9d5a0ab92f41a99097764a77a63cb",
+    "run_g3_v2_review.py": "b314354feefb5b097c0d503eb8b579f13874eb119d35dff1326e02dcc3932818",
+    "G3_APPLICATION_REVIEW_SET.md": "c48bc7f86c4d981d160e9dcb918f09d8c22c1ed2834a481355a6d1f9e0c37641",
+    "G3_FROZEN_REVIEW_PROTOCOL.md": "9b42f9756951bb61791058997e9fc7081fe69a36f924ff9bb17c4f9319282aa4",
+    "G3_RESEARCH_REFERENCE.json": "95105647d9478ee6d19cdc092c645950b302608333714086f64494929d60d638",
+    "G3_V2_REVIEW_PLAN.md": "3a87cfca9f128196fb58bfb41609bb4fa68eef1571d5bb7c7d6f74750510564c",
+    "G3_V2_ORIGINAL_MANIFEST.json": "8a3cc8d5d0fe67274d56e5933a22e08ada8a1a402c759c3b6f90b16129e070f7",
+    "recover_g3_v2_case01_markdown.py": "de019358d10c3f2f15063a885976ba6993453ce8d0cc70981b4515d787a11650"
+  }
+}
