@@ -23,6 +23,7 @@ import sqlite3
 
 import metrics_v2 as M
 from instrument_identity import migrate_identity
+from canonical_vwap import migrate_vwap
 
 SCHEMA_VERSION = 4
 DEFAULT_PRIMARY_SCOPE = "EQ"   # EQ-only primary analysis (rev 3.11). "ALL" keeps the superseded all-series behaviour.
@@ -94,6 +95,7 @@ def migrate_schema(db_path):
                       (QUARANTINE_SEED["trade_date"], QUARANTINE_SEED["field_group"], QUARANTINE_SEED["reason"]))
         c.commit()
     migrate_identity(db_path)
+    migrate_vwap(db_path)
 
 
 # ---------- parsing ----------
