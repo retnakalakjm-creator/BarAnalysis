@@ -339,14 +339,20 @@ def _load_classified_bars(symbol, day, db, scope):
             "SELECT date FROM conflicts WHERE symbol=? AND status='open' AND date<=? "
             "AND field IN ('deliv_qty','deliv_pct','delivery_status','volume','series')", (symbol,day))}
             if "conflicts" in tables else set())
+    identity_conflicts = set()
+    with _db_conn(db) as c:
+        if "conflicts" in tables:
+            identity_conflicts = {r[0] for r in c.execute("SELECT date FROM conflicts WHERE symbol=? AND date<=? AND field='isin' AND status='open'", (symbol, day))}
+    df["identity_blocked"] = [d in identity_conflicts or (pd.notna(v) and v != "verified") for d,v in zip(df["date"], df.get("identity_status", [None]*len(df)))]
     source_status = df["delivery_status"].tolist() if "delivery_status" in df.columns else ["ok"] * len(df)
+    blocked_dates = set(df.loc[df["identity_blocked"], "date"])
     dstat, dqv, dpv, mismatch_flags, integrity_flags, audits = [], [], [], [], [], []
     for date, dq, dp, vol, ok, recorded in zip(df["date"], df["deliv_qty"], df["deliv_pct"],
                                                    df["volume"], df["volume_valid"], source_status):
         derived = dq / vol * 100.0 if ok and pd.notna(dq) and math.isfinite(dq) else None
         mismatch = (round(abs(dp - derived), 6) > DELIVERY_PCT_TOLERANCE
                     if derived is not None and pd.notna(dp) and math.isfinite(dp) else None)
-        integrity = bool(mismatch or recorded == "pct_mismatch" or date in quarantined or date in conflicting)
+        integrity = bool(mismatch or recorded == "pct_mismatch" or date in quarantined or date in conflicting or date in blocked_dates)
         if integrity:
             status = "integrity_withheld"
         elif pd.isna(dq) and pd.isna(dp):
@@ -388,7 +394,7 @@ def _load_classified_bars(symbol, day, db, scope):
     clean_by_date = {}
     extra = frozenset(df.loc[df["session_type"].isin(["unclassified_special", "unresolved_special"]), "date"])
     prev_flags, clean_flags = [], []
-    for d, pc, ohlc, volok in zip(df["date"], df["prev_close"], df["ohlc_valid"], df["volume_valid"]):
+    for d, pc, ohlc, volok, blocked in zip(df["date"], df["prev_close"], df["ohlc_valid"], df["volume_valid"], df["identity_blocked"]):
         flag = False
         if _in_coverage(d) and pd.notna(pc):
             exp = _expected_prev_session(d, eff_holidays, extra)
@@ -396,12 +402,12 @@ def _load_classified_bars(symbol, day, db, scope):
             if (ref_close is not None and pd.notna(ref_close) and ref_close > 0
                     and clean_by_date.get(exp, False)):
                 flag = abs((pc - ref_close) / ref_close * 100) > MAX_PREV_CLOSE_MISMATCH_PCT
-        clean = bool(ohlc) and bool(volok) and not flag
+        clean = bool(ohlc) and bool(volok) and not flag and not blocked
         clean_by_date[d] = clean
         prev_flags.append(flag)
         clean_flags.append(clean)
     df["prev_mismatch"] = prev_flags
-    df["clean"] = clean_flags
+    df["clean"] = [ok and not blocked for ok, blocked in zip(clean_flags, df["identity_blocked"])]
     df = df.reset_index(drop=True)
     df.attrs["calendar"] = (eff_holidays, calendar_conflicts, table_set)
     return df
@@ -545,6 +551,7 @@ NOTE_CATALOGUE = [
     (r"expected_previous_session_invalid", "the calendar's previous session is present but unclean"),
     (r"holiday_shortened_week", "the week is short because of listed holidays"),
     (r"incomplete_week_data", "an expected session is missing or unresolved in a week the calendar has closed"),
+    (r"identity_withheld", "instrument identity is under review; derived evidence is withheld"),
     (r"invalid_ohlc", "today's open, high, low or close fails the OHLC check"),
     (r"invalid_volume", "today's traded volume is missing, non-finite, zero or negative"),
     (r"known_special_session_not_stored", "a recognised special session is the previous session but has no stored bar"),
@@ -1279,11 +1286,24 @@ def _weekly_metrics(df, holidays=frozenset()):
 
 def daily_metrics(df, holidays=frozenset(), ctx=None):
     """Daily metrics, JSON-safe whether called directly or through compute_layer1."""
+    if "identity_blocked" in df and df["identity_blocked"].any():
+        if bool(df.iloc[-1]["identity_blocked"]):
+            t = df.iloc[-1]
+            out = _observed_only(t, ["identity_withheld"], _in_coverage(t["date"]))
+            out["quarantined"] = True
+            return _clean(out)
+        df = df.iloc[int(np.flatnonzero(df["identity_blocked"].to_numpy())[-1])+1:].reset_index(drop=True)
     return _clean(_daily_metrics(df, holidays, ctx))
 
 
 def weekly_metrics(df, holidays=frozenset()):
     """Weekly metrics, JSON-safe whether called directly or through compute_layer1."""
+    if "identity_blocked" in df and df["identity_blocked"].any():
+        if bool(df.iloc[-1]["identity_blocked"]):
+            out = {k: None for k in WEEK_KEYS}
+            out.update(week_start=_week_start(df.iloc[-1]["date"]), week_status="unavailable", week_data_complete=False, notes=["identity_withheld"])
+            return out
+        df = df.iloc[int(np.flatnonzero(df["identity_blocked"].to_numpy())[-1])+1:].reset_index(drop=True)
     return _clean(_weekly_metrics(df, holidays))
 
 

@@ -22,6 +22,7 @@ from db_connections import managed_connection
 import sqlite3
 
 import metrics_v2 as M
+from instrument_identity import migrate_identity
 
 SCHEMA_VERSION = 4
 DEFAULT_PRIMARY_SCOPE = "EQ"   # EQ-only primary analysis (rev 3.11). "ALL" keeps the superseded all-series behaviour.
@@ -92,6 +93,7 @@ def migrate_schema(db_path):
             c.execute("INSERT INTO quarantine(trade_date, field_group, reason, status) VALUES (?,?,?,'active')",
                       (QUARANTINE_SEED["trade_date"], QUARANTINE_SEED["field_group"], QUARANTINE_SEED["reason"]))
         c.commit()
+    migrate_identity(db_path)
 
 
 # ---------- parsing ----------
@@ -636,6 +638,10 @@ def _gate_daily(db_path, symbol, trade_date, window_sessions, require_series, *,
     if absent:
         shared.append(f"withheld: {len(absent)} expected session(s) missing from baseline")
 
+    for d in span:
+        if d in engine and engine[d].get("identity_blocked", False):
+            shared.append(f"withheld: instrument identity under review on {d}")
+
     # volume usable for both verdicts
     for d in span:
         if d in engine and not bool(engine[d]["volume_valid"]):
@@ -774,8 +780,10 @@ def delivery_visible(db_path, symbol, trade_date):
         if bar is None:
             return None, "No stored bar for this session."
         if _open_conflicts(c, symbol, [trade_date],
-                           fields=(SERIES_FIELD, "volume", "deliv_qty", "deliv_pct", "delivery_status")):
+                           fields=(SERIES_FIELD, "isin", "volume", "deliv_qty", "deliv_pct", "delivery_status")):
             return None, "Delivery is under review: source records disagree."
+        if dict(bar).get("identity_status") not in (None, "verified"):
+            return None, "Delivery withheld: instrument identity under review."
         if bar["series"] is None:
             return None, "Delivery is not interpretable: series unknown for this session."
         reason = _gate_delivery_reason(dict(bar), bar["volume"])
