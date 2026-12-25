@@ -86,26 +86,6 @@ def migrate_identity(path, *, _failure_hook=None):
                     WHEN length(NEW.valid_from)!=10 OR date(NEW.valid_from,'+0 days') IS NOT NEW.valid_from
                     OR (NEW.valid_until IS NOT NULL AND (length(NEW.valid_until)!=10 OR date(NEW.valid_until,'+0 days') IS NOT NEW.valid_until))
                     BEGIN SELECT RAISE(ABORT,'invalid reference date'); END""")
-        # Sticky symbol-level hold: replay currently depends on the full history.
-        # Clearing a bar status alone must never reactivate an old outcome.
-        c.execute("CREATE TABLE IF NOT EXISTS identity_outcome_holds (symbol TEXT PRIMARY KEY)")
-        c.execute("INSERT OR IGNORE INTO identity_outcome_holds SELECT DISTINCT symbol FROM bars WHERE identity_status IS NOT NULL AND identity_status!='verified'")
-        for operation in ('INSERT', 'UPDATE'):
-            c.execute(f"""CREATE TRIGGER IF NOT EXISTS identity_outcome_hold_bar_{operation.lower()}
-                AFTER {operation} ON bars WHEN NEW.identity_status IS NOT NULL AND NEW.identity_status!='verified'
-                BEGIN INSERT OR IGNORE INTO identity_outcome_holds VALUES (NEW.symbol); END""")
-        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='conflicts'").fetchone():
-            c.execute("INSERT OR IGNORE INTO identity_outcome_holds SELECT DISTINCT symbol FROM conflicts WHERE field='isin' AND status='open'")
-            for operation in ('INSERT', 'UPDATE'):
-                c.execute(f"""CREATE TRIGGER IF NOT EXISTS identity_outcome_hold_conflict_{operation.lower()}
-                    AFTER {operation} ON conflicts WHEN NEW.field='isin' AND NEW.status='open'
-                    BEGIN INSERT OR IGNORE INTO identity_outcome_holds VALUES (NEW.symbol); END""")
-        # Protect already installed ledger views immediately, not only after a new run.
-        view = c.execute("SELECT sql FROM sqlite_master WHERE type='view' AND name='outcome_ledger_valid'").fetchone()
-        if view and 'identity_outcome_holds' not in view[0]:
-            original = view[0].split(' AS ', 1)[1]
-            c.execute('DROP VIEW outcome_ledger_valid')
-            c.execute('CREATE VIEW outcome_ledger_valid AS SELECT q.* FROM (' + original + ') q WHERE NOT EXISTS (SELECT 1 FROM identity_outcome_holds h WHERE h.symbol=q.symbol)')
         if _failure_hook is not None:
             _failure_hook()
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_version'").fetchone():
@@ -164,56 +144,3 @@ def assess_bar(path,symbol,trading_date):
             status,isin,alias='conflict',None,None
         c.execute('UPDATE bars SET identity_status=?,identity_alias_id=? WHERE symbol=? AND date=?',(status,alias,symbol,trading_date))
         return status,isin,alias
-
-def clear_and_revalidate(path, symbol, cutoff, *, reviewer, evidence, conflict_ids):
-    """Explicit whole-symbol clearance on a disposable copy. Fail closed on stale outcomes."""
-    import state_engine as S
-    day(cutoff)
-    if not isinstance(reviewer,str) or not reviewer.strip() or not isinstance(evidence,str) or not evidence.strip():
-        raise ValueError('reviewer and evidence required')
-    with transaction(path) as c:
-        if not c.execute('SELECT 1 FROM identity_outcome_holds WHERE symbol=?',(symbol,)).fetchone():
-            raise ValueError('no active hold')
-        latest=c.execute('SELECT max(date) FROM bars WHERE symbol=?',(symbol,)).fetchone()[0]
-        if latest != cutoff:
-            raise ValueError('clearance requires latest stored session')
-        ids={r[0] for r in c.execute("SELECT conflict_id FROM conflicts WHERE symbol=? AND field='isin' AND status='open'",(symbol,))}
-        if ids != set(conflict_ids):
-            raise ValueError('reviewed conflict set changed')
-        dates={r[0] for r in c.execute("SELECT date FROM conflicts WHERE symbol=? AND field='isin' AND status='open'",(symbol,))}
-        rows=list(c.execute('SELECT date,series,isin,identity_status FROM bars WHERE symbol=?',(symbol,)))
-        if not dates <= {r[0] for r in rows}:
-            raise ValueError('conflict lacks stored observation')
-        for d,series,isin,status in rows:
-            if status is None and d not in dates:
-                continue
-            result,expected,alias=resolve(c,symbol,series,d,isin)
-            if result!='verified' or isin is None or expected!=isin:
-                raise ValueError('identity not independently verified: '+d)
-            c.execute("UPDATE bars SET identity_status='verified',identity_alias_id=? WHERE symbol=? AND date=?",(alias,symbol,d))
-        for i in ids:
-            c.execute("UPDATE conflicts SET status='closed',resolution_note=? WHERE conflict_id=?",(reviewer+': '+evidence,i))
-        _,events=S.replay(c,symbol,cutoff,primary_scope='EQ')
-        run=S.persist_event_run(c,symbol,cutoff,events)
-        S.verify_active_replay(c,symbol,cutoff,events)
-        outcomes,skipped=S.build_ledger(c,symbol,cutoff,events)
-        if skipped:
-            raise ValueError('outcome validation incomplete')
-        S.persist_ledger(c,outcomes)
-        # A previous outcome version can remain latest after an A-B-A reversal.
-        # Never release if any currently event-matched row differs from fresh results.
-        keys=('candidate_id','event_date','event_status','horizon','rules_version','values_hash')
-        expected={tuple(r[k] for k in keys) for r in outcomes}
-        actual={tuple(r) for r in c.execute('''SELECT o.candidate_id,o.event_date,o.event_status,o.horizon,o.rules_version,o.values_hash
-            FROM outcome_ledger_latest o WHERE o.symbol=? AND EXISTS (SELECT 1 FROM state_events_valid e
-            WHERE e.symbol=o.symbol AND e.candidate_id=o.candidate_id AND e.event_date=o.event_date
-            AND e.status=o.event_status AND e.rules_version=o.rules_version AND e.level=o.level)''',(symbol,))}
-        if actual!=expected:
-            raise ValueError('persisted outcomes differ from fresh validation; hold retained')
-        c.execute('''CREATE TABLE IF NOT EXISTS identity_clearance_log (clearance_id INTEGER PRIMARY KEY,
-            symbol TEXT NOT NULL, cutoff TEXT NOT NULL, reviewer TEXT NOT NULL, evidence TEXT NOT NULL,
-            conflict_ids TEXT NOT NULL, run_seq INTEGER NOT NULL, cleared_at TEXT NOT NULL)''')
-        c.execute('INSERT INTO identity_clearance_log(symbol,cutoff,reviewer,evidence,conflict_ids,run_seq,cleared_at) VALUES (?,?,?,?,?,?,?)',
-                  (symbol,cutoff,reviewer,evidence,','.join(map(str,sorted(ids))),run['run_seq'],datetime.now(timezone.utc).isoformat()))
-        c.execute('DELETE FROM identity_outcome_holds WHERE symbol=?',(symbol,))
-        return run

@@ -323,8 +323,6 @@ def replay(db, symbol, as_of, primary_scope=None):
     candidates, events = [], []
     for day in days:
         d = M.compute_layer1(symbol, day, db=db, primary_scope=scope)["daily"]
-        if "identity_withheld" in (d.get("notes") or []):
-            raise ValueError(f"instrument identity under review on {day}; lifecycle replay withheld")
         last_d = d
         # observed non-EQ interruption: a candidate opened before it is INTERRUPTED (no outcome) at the first stored
         # session on or after its start; no candidate opens while an interruption is open
@@ -923,8 +921,6 @@ def _forward_sessions(db, symbol, as_of, scope=None):
     """Usable normal sessions up to as_of, in date order. Uses the same usability rule as the
     replay: not special, and clean (valid OHLC and no unexplained price break), on the primary scope."""
     df = M.load_bars(symbol, as_of, db, scope or DEFAULT_PRIMARY_SCOPE)
-    if "identity_blocked" in df and df["identity_blocked"].any():
-        raise ValueError("instrument identity under review; outcome calculation withheld")
     keep = (~df["special"]) & df["clean"]
     return df.loc[keep, ["date", "open", "high", "low", "close"]].reset_index(drop=True)
 
@@ -989,13 +985,12 @@ def _create_ledger_views(c):
                         AND i.event_date = o.event_date AND i.event_status = o.event_status
                         AND i.horizon = o.horizon AND i.rules_version = o.rules_version)""")
     c.execute("DROP VIEW IF EXISTS outcome_ledger_valid")
-    hold_clause = " AND NOT EXISTS (SELECT 1 FROM identity_outcome_holds h WHERE h.symbol=o.symbol)" if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='identity_outcome_holds'").fetchone() else ""
     c.execute("""CREATE VIEW outcome_ledger_valid AS
                  SELECT o.* FROM outcome_ledger_latest o
                  WHERE EXISTS (SELECT 1 FROM state_events_valid e
                                WHERE e.symbol = o.symbol AND e.candidate_id = o.candidate_id
                                  AND e.event_date = o.event_date AND e.status = o.event_status
-                                 AND e.rules_version = o.rules_version AND e.level = o.level)""" + hold_clause)
+                                 AND e.rules_version = o.rules_version AND e.level = o.level)""")
 
 
 def persist_ledger(db, rows):
@@ -1004,12 +999,7 @@ def persist_ledger(db, rows):
        correction_rows    : inserted rows that replace an earlier version of the same key
        correction_events  : distinct (candidate_id, event_date) pairs among those corrections
     A re-run with unchanged data reports zero for all three."""
-    owned = not isinstance(db, sqlite3.Connection)
-    if not owned and not db.in_transaction:
-        raise RuntimeError("a borrowed connection requires an explicit transaction")
     with _db_conn(db) as c:
-        if owned:
-            c.execute("BEGIN IMMEDIATE")
         c.execute(f"""CREATE TABLE IF NOT EXISTS {LEDGER_TABLE} (
                          symbol TEXT, candidate_id TEXT, event_date TEXT, event_status TEXT,
                          level REAL, horizon INTEGER, horizon_date TEXT,
@@ -1044,8 +1034,7 @@ def persist_ledger(db, rows):
                 corr_events.add((r["candidate_id"], r["event_date"]))
         _create_current_views(c, LEDGER_TABLE, "outcome_ledger_current")
         _create_ledger_views(c)
-        if owned:
-            c.commit()
+        c.commit()
     return {"added": added, "correction_rows": corr_rows, "correction_events": len(corr_events)}
 
 
