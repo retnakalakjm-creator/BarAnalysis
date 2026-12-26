@@ -24,6 +24,7 @@ import sqlite3
 import metrics_v2 as M
 from instrument_identity import migrate_identity
 from canonical_vwap import migrate_vwap
+from source_provenance import migrate_provenance, register_run
 
 SCHEMA_VERSION = 4
 DEFAULT_PRIMARY_SCOPE = "EQ"   # EQ-only primary analysis (rev 3.11). "ALL" keeps the superseded all-series behaviour.
@@ -96,6 +97,7 @@ def migrate_schema(db_path):
         c.commit()
     migrate_identity(db_path)
     migrate_vwap(db_path)
+    migrate_provenance(db_path)
 
 
 # ---------- parsing ----------
@@ -184,9 +186,9 @@ def ingest_file(db_path, csv_path, run_label, primary_scope=None):
         ix = {h: i for i, h in enumerate(header)}
         rows = [row for row in r if len(row) >= len(header)]
     with _conn(db_path) as c:
-        c.execute("INSERT OR REPLACE INTO ingest_runs(run_id, file_name, file_sha256, imported_at, row_count) "
-                  "VALUES (?,?,?,?,?)",
-                  (run_label, csv_path.replace("\\", "/").split("/")[-1], _sha256(csv_path), _now(), len(rows)))
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
+        register_run(c, run_label, csv_path.replace("\\", "/").split("/")[-1], _sha256(csv_path), len(rows))
         for row in rows:
             counts["rows"] += 1
             sym = row[ix["SYMBOL"]].strip()
