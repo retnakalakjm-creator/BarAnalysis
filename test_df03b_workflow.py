@@ -12,5 +12,5 @@ class Workflow(unittest.TestCase):
    m.migrate_schema(p); m.migrate_schema(p)
    with transaction(p) as c:
     self.assertEqual(tuple(c.execute('SELECT close,isin,identity_status,identity_alias_id FROM bars').fetchone()),(1141,None,None,None))
-    self.assertEqual([r[0] for r in c.execute('SELECT version FROM schema_version ORDER BY version')],[4,5])
+    self.assertEqual([r[0] for r in c.execute('SELECT version FROM schema_version ORDER BY version')],[4,5,6,7])
     self.assertEqual(c.execute('SELECT payload FROM state_events_v3').fetchone()[0],'original')
