@@ -166,7 +166,7 @@ class Reconciliation(prior.ReplayAuthority):
         self.assertEqual(response.status_code,200)
         self.assertIn('Current replay: CANDIDATE, CHALLENGED',body)
         self.assertNotIn('Current replay: CANDIDATE, CONFIRMED',body)
-        self.assertEqual(refs,[{k:e[k] for k in ('candidate_id','event_date','status','level')} for e in new])
+        self.assertEqual(refs,[{k:e[k] for k in ('candidate_id','event_date','status','level','evidence','payload','rules_version')} for e in new])
         self.assertNotEqual(old[1]['status'],new[1]['status'])
         self.assertEqual(before,self.inspect())
     def test_reconcile_disallows_older_cutoff_or_missing_acknowledgement(self):

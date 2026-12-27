@@ -185,6 +185,7 @@ class Publication(unittest.TestCase):
         provider.assert_not_called()
 
     def test_ingestion_visibility_is_atomic_in_wal(self):
+        G.migrate_schema(self.db)
         with closing(sqlite3.connect(self.db)) as c, c:
             self.assertEqual(c.execute('PRAGMA journal_mode=WAL').fetchone()[0].lower(),'wal')
         file=F.write_src(str(Path(self.tmp.name)/'atomic.csv'),[F.src_row('DIACABS','BE','04-Dec-2026',350,dq='-',dp='-')])
@@ -224,6 +225,7 @@ class Publication(unittest.TestCase):
         self.assertEqual(before,after)
 
     def test_borrowed_ingest_requires_caller_transaction(self):
+        G.migrate_schema(self.db)
         file=F.write_src(str(Path(self.tmp.name)/'borrowed.csv'),[F.src_row('DIACABS','BE','04-Dec-2026',350,dq='-',dp='-')])
         with closing(sqlite3.connect(self.db,isolation_level=None)) as c, c:
             with self.assertRaisesRegex(RuntimeError,'active transaction'):
@@ -235,6 +237,7 @@ class Publication(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) FROM ingest_runs WHERE run_id='borrowed'").fetchone()[0],0)
 
     def test_ingest_failure_rolls_back_bars_evidence_and_interruptions(self):
+        G.migrate_schema(self.db)
         file=F.write_src(str(Path(self.tmp.name)/'be.csv'),[F.src_row('DIACABS','BE','04-Dec-2026',350,dq='-',dp='-')])
         with closing(sqlite3.connect(self.db)) as c, c:
             tables=('bars','non_eq_observations','ingest_runs','series_interruptions','same_day_alternates','series_transitions')
