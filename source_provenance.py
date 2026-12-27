@@ -61,14 +61,24 @@ def register_run(db, run_id, file_name, file_sha256, row_count, product_type=Non
         return run_id
 
 
+# NSE MTO omits the series label from its six-column header.
+MTO_HEADER = ("Record Type", "Sr No", "Name of Security", "Quantity Traded",
+              "Deliverable Quantity(gross across client level)",
+              "% of Deliverable Quantity to Traded Quantity")
+
+
 def register_row(db, run_id, row_number, header, values):
-    if type(row_number) is not int or row_number<2 or not isinstance(header,(list,tuple)) or not isinstance(values,(list,tuple)) or not header or len(header)!=len(values) or not all(isinstance(x,str) for x in (*header,*values)):
+    if type(row_number) is not int or row_number<2 or not isinstance(header,(list,tuple)) or not isinstance(values,(list,tuple)) or not header or not all(isinstance(x,str) for x in (*header,*values)):
         raise ValueError('invalid CSV record')
     raw=json.dumps([list(header),list(values)],ensure_ascii=False,separators=(',',':'))
     digest=hashlib.sha256(raw.encode('utf-8')).hexdigest()
     with atomic(db) as c:
         run=c.execute('SELECT product_type,parser_version FROM ingest_runs WHERE run_id=?',(run_id,)).fetchone()
         if run is None or None in tuple(run): raise ValueError('documented import run required')
+        if len(header)!=len(values) and not (
+            run[0]=='MTO' and tuple(header)==MTO_HEADER and len(values)==7 and values[0]=='20'
+        ):
+            raise ValueError('invalid CSV record')
         old=c.execute('SELECT source_row_id,raw_tokens,row_sha256 FROM source_row_evidence WHERE run_id=? AND row_number=?',(run_id,row_number)).fetchone()
         if old:
             if tuple(old)[1:]!=(raw,digest): raise ValueError('source record mismatch')

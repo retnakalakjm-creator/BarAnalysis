@@ -80,7 +80,7 @@ class StoryEvidenceHTTP(unittest.TestCase):
         dates=[r.date for r in frame.itertuples() if r.date<day and r.session_type=='normal'][-3:][::-1]
         evidence = {'availability':layer['availability'],'daily_gate':layer['daily_gate'],
                 'weekly_gate':layer['weekly_gate'],
-                'lifecycle_events':[{k:e[k] for k in ('candidate_id','event_date','status','level')} for e in events],
+                'lifecycle_events':[{k:e[k] for k in ('candidate_id','event_date','status','level','evidence','payload') } | {'rules_version':'3g'} for e in events],
                 'historical_session_references':dates,'metrics':expected_fields(layer)}
         return json.loads(json.dumps(evidence,allow_nan=False)),reader
 

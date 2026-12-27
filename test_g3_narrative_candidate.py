@@ -104,7 +104,7 @@ class NarrativeCandidate(unittest.TestCase):
   self.assertEqual(app.narrative_rejection(prefix+'\nNo matching opener.*','stop',{}),'empty_or_incomplete_text')
  def test_v2_and_old_v1_registry(self):
   for v in ('daily','weekly'):
-   self.assertEqual(app.active_prompt_version(v),v+'-prompt-v2')
+   self.assertEqual(app.active_prompt_version(v),v+'-prompt-v3')
    self.assertEqual(app.narrative_status({'prompt_version':v+'-prompt-v1'},v),'EARLIER VERSION')
 
 if __name__=='__main__':unittest.main()

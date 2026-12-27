@@ -63,6 +63,10 @@ def reconcile_vwap(existing, incoming):
         # Same-method values must agree; cross-method agreement at reported precision.
         a,b = Decimal(str(existing[0])),Decimal(str(incoming[0]))
         if (a == b if existing[1] == incoming[1] else abs(a-b) <= Decimal('0.005')):
+            # A reported price is the canonical representative when the two
+            # methods agree at reported precision, independent of arrival order.
+            if incoming[1] == 'REPORTED' and existing[1] == 'CALCULATED':
+                return incoming
             return existing
         return None, None, 'CONFLICT'
     if existing[2] == 'VALID':

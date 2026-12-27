@@ -15,6 +15,10 @@
   new session], not only the first observed new-series session.
 """
 import csv
+import io
+import zipfile
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
 import datetime as dt
 import hashlib
 import math
@@ -22,9 +26,9 @@ from db_connections import managed_connection
 import sqlite3
 
 import metrics_v2 as M
-from instrument_identity import migrate_identity
-from canonical_vwap import migrate_vwap
-from source_provenance import migrate_provenance, register_run
+from instrument_identity import migrate_identity, resolve
+from canonical_vwap import migrate_vwap, map_vwap, reconcile_vwap
+from source_provenance import migrate_provenance, register_run, register_row, link_row, atomic
 
 SCHEMA_VERSION = 4
 DEFAULT_PRIMARY_SCOPE = "EQ"   # EQ-only primary analysis (rev 3.11). "ALL" keeps the superseded all-series behaviour.
@@ -168,162 +172,511 @@ def _now():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
+PARSER_VERSION = "COMBINED_HISTORICAL_V1"
+
+
+def _audit_exists(c, table, sym, day, field, value, source_id):
+    """Same source bytes and record number must not duplicate an audit event."""
+    if table == "conflicts":
+        col = "competing_source_row_id"
+        predicate, args = "a.new_value IS ?", (value,)
+    elif table == "enrichment_log":
+        col = "source_row_id"
+        predicate, args = "a.new_value IS ?", (value,)
+    else:
+        raise ValueError(table)
+    return c.execute(f"""
+        SELECT 1 FROM {table} a
+        JOIN source_row_evidence old ON old.source_row_id=a.{col}
+        JOIN ingest_runs ro ON ro.run_id=old.run_id
+        JOIN source_row_evidence cur ON cur.source_row_id=?
+        JOIN ingest_runs rc ON rc.run_id=cur.run_id
+        WHERE a.symbol=? AND a.date=? AND a.field=? AND {predicate}
+          AND ro.file_sha256=rc.file_sha256 AND old.row_number=cur.row_number
+          AND old.row_sha256=cur.row_sha256
+        LIMIT 1
+    """, (source_id, sym, day, field, *args)).fetchone() is not None
+
+
+def _enrich(c, sym, day, field, value, run, source_id, old=None):
+    value = None if value is None else str(value)
+    if _audit_exists(c, "enrichment_log", sym, day, field, value, source_id):
+        return
+    cur = c.execute("""INSERT INTO enrichment_log
+        (symbol,date,field,old_value,new_value,run_id,applied_at)
+        VALUES (?,?,?,?,?,?,?)""", (sym,day,field,old,value,run,_now()))
+    link_row(c, "enrichment_log", cur.lastrowid, source_id)
+
+
+def _conflict(c, sym, day, field, stored, incoming, old_run, run, old_source, source_id):
+    incoming = None if incoming is None else str(incoming)
+    if _audit_exists(c, "conflicts", sym, day, field, incoming, source_id):
+        return False
+    cur = c.execute("""INSERT INTO conflicts
+        (symbol,date,field,stored_value,new_value,stored_run_id,new_run_id,status)
+        VALUES (?,?,?,?,?,?,?,'open')""",
+        (sym,day,field,None if stored is None else str(stored),incoming,old_run,run))
+    if old_source is not None:
+        link_row(c, "conflicts", cur.lastrowid, old_source, side="original")
+    link_row(c, "conflicts", cur.lastrowid, source_id, side="competing")
+    return True
+
+
+def _field_origin(c, ex, field, value):
+    """Locate the source that supplied an enriched field, when recorded."""
+    row = c.execute("""SELECT e.run_id,e.source_row_id FROM enrichment_log e
+        WHERE e.symbol=? AND e.date=? AND e.field=? AND e.new_value=?
+          AND e.source_row_id IS NOT NULL
+        ORDER BY e.enrichment_id DESC LIMIT 1""",
+        (ex["symbol"],ex["date"],field,str(value))).fetchone()
+    return (row[0],row[1]) if row else (ex["run_id"],ex["source_row_id"])
+
+
+def _apply_identity(c, sym, day, ser, direct, run, source_id):
+    ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym,day)).fetchone()
+    status, isin, alias = resolve(c, sym, ser, day, direct or ex["isin"])
+    # An established ISIN is never replaced by a later source.
+    if ex["isin"] is not None and isin is not None and ex["isin"] != isin:
+        status, isin, alias = "conflict", None, None
+    if status == "conflict":
+        _, expected, _ = resolve(c, sym, ser, day)
+        if ex["isin"] is not None:
+            old_run, old_source = _field_origin(c,ex,"isin",ex["isin"])
+            stored, competing = ex["isin"], direct if direct != ex["isin"] else expected
+        else:
+            # The verified alias is reference evidence, not a source CSV row.
+            old_run, old_source = None, None
+            stored, competing = expected, direct
+        _conflict(c, sym, day, "isin", stored, competing,
+                  old_run, run, old_source, source_id)
+    if c.execute("SELECT 1 FROM conflicts WHERE symbol=? AND date=? AND field='isin' AND status='open'",
+                 (sym,day)).fetchone():
+        status, isin, alias = "conflict", None, None
+    if isin is not None and ex["isin"] is None:
+        src = f"verified_alias:{alias}" if status == "verified" else "source_file"
+        c.execute("UPDATE bars SET isin=?,isin_source=? WHERE symbol=? AND date=?", (isin,src,sym,day))
+        _enrich(c,sym,day,"isin",isin,run,source_id)
+    # Do not downgrade an established verified mapping on an uninformative row.
+    if status == "unresolved" and ex["identity_status"] in ("verified","source_reported"):
+        return
+    c.execute("UPDATE bars SET identity_status=?,identity_alias_id=? WHERE symbol=? AND date=?",
+              (status,alias,sym,day))
+
+
+def _apply_vwap(c, sym, day, incoming, run, source_id):
+    ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym,day)).fetchone()
+    previous = (ex["vwap"],ex["vwap_method"],ex["vwap_status"])
+    result = reconcile_vwap(previous, incoming)
+    if result[2] == "CONFLICT" and previous[2] != "CONFLICT" and incoming[2] == "VALID":
+        old_run, old_source = _field_origin(c,ex,"vwap",previous[0])
+        _conflict(c,sym,day,"vwap",previous[0],incoming[0],old_run,run,
+                  old_source,source_id)
+    if result != previous:
+        c.execute("UPDATE bars SET vwap=?,vwap_method=?,vwap_status=? WHERE symbol=? AND date=?",
+                  (*result,sym,day))
+        _enrich(c,sym,day,"vwap" if result[2] == "VALID" else "vwap_status",
+                result[0] if result[2] == "VALID" else result[2],run,source_id)
+
+
+UDIFF_PARSER_VERSION = "UDIFF_CM_V1"
+
+
 def ingest_file(db_path, csv_path, run_label, primary_scope=None):
-    """Series-preserving ingest.
-    Existing rows: price and volume are compared FIRST. Series and Delivery are filled from the source only when the
-    row matches the stored bar on every field both sides hold, and the core fields (close, volume) exist on both sides.
-    Otherwise nothing is filled and the disagreement is recorded as a conflict. A known value is never overwritten."""
+    """Import a COMBINED historical file atomically. Borrowed connections stay caller-owned."""
+    return _ingest_source(db_path, csv_path, run_label, primary_scope, "COMBINED")
+
+
+def ingest_udiff_cm(db_path, source_path, run_label, primary_scope=None):
+    """Import a final CM UDiFF CSV or single-CSV ZIP. Delivery is not supplied."""
+    return _ingest_source(db_path, source_path, run_label, primary_scope, "UDIFF_CM")
+
+
+def _source_csv_bytes(data, path, product):
+    if product == "UDIFF_CM" and path.suffix.lower() == ".zip":
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = [i for i in archive.infolist() if not i.is_dir()]
+            if len(members) != 1 or not members[0].filename.lower().endswith(".csv"):
+                raise ValueError("UDiFF ZIP must contain exactly one CSV")
+            return archive.read(members[0])
+    return data
+
+
+def _udiff_record(native, number):
+    """Map only CM fields. Reject unusable core observations before any write."""
+    if native["Sgmt"] != "CM":
+        raise ValueError(f"non-CM UDiFF record {number}")
+    try:
+        day = dt.date.fromisoformat(native["TradDt"])
+        if day.isoformat() != native["TradDt"]:
+            raise ValueError("non-canonical trading date")
+        for key in ("PrvsClsgPric", "OpnPric", "HghPric", "LwPric", "ClsPric", "TtlTradgVol"):
+            v = Decimal(native[key])
+            if not v.is_finite() or v <= 0 or not math.isfinite(float(v)):
+                raise ValueError("invalid " + key)
+            if key == "TtlTradgVol" and v != v.to_integral_value():
+                raise ValueError("fractional volume")
+    except (ValueError, InvalidOperation, OverflowError) as exc:
+        raise ValueError(f"invalid UDiFF core fields at record {number}: {exc}") from exc
+    return {
+        "SYMBOL": native["TckrSymb"], "SERIES": native["SctySrs"],
+        "DATE1": day.strftime("%d-%b-%Y"), "ISIN": native["ISIN"],
+        "PREV_CLOSE": native["PrvsClsgPric"], "OPEN_PRICE": native["OpnPric"],
+        "HIGH_PRICE": native["HghPric"], "LOW_PRICE": native["LwPric"],
+        "CLOSE_PRICE": native["ClsPric"], "TTL_TRD_QNTY": native["TtlTradgVol"],
+    }
+
+
+def _ingest_source(db_path, csv_path, run_label, primary_scope, product):
+    scope = primary_scope or DEFAULT_PRIMARY_SCOPE
+    if scope not in PRIMARY_SCOPES:
+        raise ValueError(scope)
+    borrowed = isinstance(db_path, sqlite3.Connection)
+    if borrowed and not db_path.in_transaction:
+        raise RuntimeError("borrowed ingestion connection requires an active transaction")
+    path = Path(csv_path)
+    data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    payload = _source_csv_bytes(data, path, product)
+    reader = csv.reader(io.StringIO(payload.decode("utf-8-sig"), newline=""))
+    try:
+        raw_header = next(reader)
+    except StopIteration:
+        raise ValueError("empty historical CSV") from None
+    header = [h.strip() for h in raw_header]
+    if product == "COMBINED":
+        required = {"SYMBOL","SERIES","DATE1","PREV_CLOSE","OPEN_PRICE","HIGH_PRICE","LOW_PRICE",
+                    "CLOSE_PRICE","AVG_PRICE","TTL_TRD_QNTY","DELIV_QTY","DELIV_PER"}
+        parser = PARSER_VERSION
+    else:
+        required = {"TckrSymb","SctySrs","TradDt","ISIN","PrvsClsgPric","OpnPric","HghPric",
+                    "LwPric","ClsPric","TtlTradgVol","TtlTrfVal","Sgmt"}
+        parser = UDIFF_PARSER_VERSION
+    if len(set(header)) != len(header) or not required <= set(header):
+        raise ValueError("invalid historical CSV header")
+    rows = list(reader)
+    for number, row in enumerate(rows, 2):
+        if len(row) != len(header):
+            raise ValueError(f"malformed CSV record {number}: expected {len(header)} fields, got {len(row)}")
+    ix = {h:i for i,h in enumerate(header)}
+    if product == "UDIFF_CM":
+        seen = set()
+        for number, row in enumerate(rows, 2):
+            key = tuple(row[ix[k]].strip() for k in ("TradDt", "TckrSymb", "SctySrs"))
+            if key in seen:
+                raise ValueError(f"duplicate UDiFF observation at record {number}: {key}")
+            seen.add(key)
+    counts = dict(non_eq_observations=0, inserted=0, corroborated=0, enriched=0,
+                  enrichment_withheld=0, conflicts=0, placeholders=0, invalid_delivery=0, rows=0)
+    with _conn(db_path) as c:
+        if not c.in_transaction:
+            c.execute("BEGIN IMMEDIATE")
+        # The savepoint also rolls back a failed operation when a caller catches
+        # the exception inside its own transaction.
+        with atomic(c):
+            already = c.execute("SELECT 1 FROM ingest_runs WHERE run_id=?", (run_label,)).fetchone()
+            register_run(c, run_label, path.name, digest, len(rows), product, parser + ":" + scope)
+            if already:
+                n = c.execute("SELECT count(*) FROM source_row_evidence WHERE run_id=?", (run_label,)).fetchone()[0]
+                if n != len(rows):
+                    raise ValueError("incomplete prior import evidence")
+                counts["rows"] = n
+                return counts
+            for number, row in enumerate(rows, 2):
+                counts["rows"] += 1
+                source_id = register_row(c,run_label,number,raw_header,row)
+                native = {h:row[i].strip() for h,i in ix.items()}
+                record = native if product == "COMBINED" else _udiff_record(native, number)
+                sym, ser = record["SYMBOL"], record["SERIES"].upper()
+                if not sym or not ser:
+                    raise ValueError(f"missing symbol or series at CSV record {number}")
+                d = _date(record["DATE1"])
+                if scope == "EQ" and ser != "EQ":
+                    fingerprint = hashlib.sha256(",".join(row).encode("utf-8")).hexdigest()
+                    cur = c.execute("""INSERT OR IGNORE INTO non_eq_observations
+                        (symbol,date,series,run_id,row_sha256) VALUES (?,?,?,?,?)""",
+                        (sym,d,ser,run_label,fingerprint))
+                    if cur.rowcount:
+                        link_row(c,"non_eq_observations",cur.lastrowid,source_id)
+                    counts["non_eq_observations"] += 1
+                    continue
+                new = {k:_num(record[v])[0] for k,v in (
+                    ("prev_close","PREV_CLOSE"),("open","OPEN_PRICE"),("high","HIGH_PRICE"),
+                    ("low","LOW_PRICE"),("close","CLOSE_PRICE"),("volume","TTL_TRD_QNTY"))}
+                if product == "COMBINED":
+                    dq_raw, dp_raw = record["DELIV_QTY"],record["DELIV_PER"]
+                    dq, ds = _num(dq_raw)
+                    dp, ps = _num(dp_raw)
+                    status = _delivery_class(dq,ds,dp,ps,new["volume"])
+                    if status in ("placeholder","partial_placeholder"):
+                        counts["placeholders"] += 1
+                    if status.startswith("invalid"):
+                        counts["invalid_delivery"] += 1
+                    if status not in ("ok","pct_mismatch"):
+                        dq, dp = None, None
+                else:
+                    # UDiFF has no delivery fields. Leave any existing delivery untouched.
+                    dq_raw = dp_raw = dq = dp = status = None
+                new.update(deliv_qty=dq,deliv_pct=dp,series=ser)
+                vwap = map_vwap(native, product)
+                direct = record.get("ISIN") or None
+                ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym,d)).fetchone()
+                if ex is None:
+                    c.execute("""INSERT INTO bars(symbol,date,prev_close,open,high,low,close,volume,
+                        deliv_qty,deliv_pct,series,series_source,delivery_status,run_id,
+                        deliv_qty_token,deliv_pct_token,vwap,vwap_method,vwap_status)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,'source_file',?,?,?,?,?,?,?)""",
+                        (sym,d,new["prev_close"],new["open"],new["high"],new["low"],new["close"],
+                         new["volume"],dq,dp,ser,status,run_label,dq_raw,dp_raw,*vwap))
+                    link_row(c,"bars",(sym,d),source_id)
+                    _apply_identity(c,sym,d,ser,direct,run_label,source_id)
+                    counts["inserted"] += 1
+                    continue
+                differs = []
+                for fld in PRICE_VOLUME_FIELDS:
+                    old, val = ex[fld],new[fld]
+                    if old is not None and val is not None and abs(old-val)>1e-9:
+                        differs.append((fld,old,val))
+                matches = (ex["series"] in (None, ser) and
+                           all(ex[k] is not None and new[k] is not None for k in ("close","volume")) and not differs)
+                dl_differs = []
+                for fld, tok in ((("deliv_qty",dq_raw),("deliv_pct",dp_raw)) if product == "COMBINED" else ()):
+                    old, val = ex[fld],new[fld]
+                    if old is not None and val is not None and abs(old-val)>1e-9:
+                        dl_differs.append((fld,old,val))
+                    elif old is not None and val is None:
+                        dl_differs.append((fld,old,tok or status))
+                if product == "COMBINED" and ex["delivery_status"] is not None and ex["delivery_status"] != status:
+                    dl_differs.append(("delivery_status",ex["delivery_status"],status))
+                # Delivery depends on the dated series and traded volume.
+                # A separate OHLC disagreement must not erase the combined
+                # source's Delivery evidence before an MTO comparison.
+                delivery_only = (product == "COMBINED" and not matches
+                    and ex["series"] == ser and ex["volume"] is not None
+                    and ex["volume"] == new["volume"] and status == "ok" and not dl_differs
+                    and ex["delivery_status"] in (None,"ok","placeholder","partial_placeholder")
+                    and not c.execute("""SELECT 1 FROM conflicts WHERE symbol=? AND date=?
+                        AND status='open' AND field IN ('series','volume','deliv_qty','deliv_pct','delivery_status')""",
+                        (sym,d)).fetchone()
+                    and not c.execute("""SELECT 1 FROM quarantine WHERE trade_date=?
+                        AND field_group='delivery' AND status='active'""",(d,)).fetchone())
+                if matches:
+                    fills = [(fld,new[fld]) for fld in ("series",*DELIVERY_FIELDS)
+                             if ex[fld] is None and new[fld] is not None]
+                    if status is not None and ex["delivery_status"] is None:
+                        fills.append(("delivery_status",status))
+                    if fills:
+                        sets = ",".join(f"{fld}=?" for fld,_ in fills)
+                        args = [val for _,val in fills]
+                        if ex["series"] is None:
+                            sets += ",series_source=?"
+                            args.append("source_file")
+                        c.execute(f"UPDATE bars SET {sets} WHERE symbol=? AND date=?", (*args,sym,d))
+                        for fld,val in fills:
+                            _enrich(c,sym,d,fld,val,run_label,source_id)
+                        counts["enriched"] += 1
+                    if product == "COMBINED" and ex["deliv_qty_token"] is None:
+                        c.execute("UPDATE bars SET deliv_qty_token=?,deliv_pct_token=? WHERE symbol=? AND date=?",
+                                  (dq_raw,dp_raw,sym,d))
+                    _apply_identity(c,sym,d,ser,direct,run_label,source_id)
+                elif delivery_only:
+                    fills = [(fld,new[fld]) for fld in DELIVERY_FIELDS if ex[fld] is None]
+                    if ex["delivery_status"] != "ok":
+                        fills.append(("delivery_status","ok"))
+                    if fills:
+                        sets = ",".join(f"{fld}=?" for fld,_ in fills)
+                        c.execute(f"UPDATE bars SET {sets},deliv_qty_token=?,deliv_pct_token=? WHERE symbol=? AND date=?",
+                                  (*[val for _,val in fills],dq_raw,dp_raw,sym,d))
+                        for fld,val in fills:
+                            _enrich(c,sym,d,fld,val,run_label,source_id)
+                        counts["enriched"] += 1
+                elif ex["series"] is None or (product == "COMBINED" and (
+                        ex["delivery_status"] is None or (ex["deliv_qty"] is None and dq is not None))):
+                    _enrich(c,sym,d,"*","match not verified (core fields missing or price/volume differ)",
+                            run_label,source_id,old="withheld")
+                    counts["enrichment_withheld"] += 1
+                if ex["series"] is not None and ex["series"] != ser:
+                    differs.append(("series",ex["series"],ser))
+                for fld, old, val in differs + dl_differs:
+                    old_run, old_sid = _field_origin(c,ex,fld,old)
+                    counts["conflicts"] += _conflict(c,sym,d,fld,old,val,old_run,run_label,
+                                                       old_sid,source_id)
+                # A disagreement in reported VWAP remains visible even when the
+                # price/volume comparison fails. A new value fills only a match.
+                if matches or (ex["series"] in (None, ser) and ex["vwap_status"] in ("VALID","CONFLICT") and vwap[2] == "VALID"):
+                    _apply_vwap(c,sym,d,vwap,run_label,source_id)
+                if not differs and not dl_differs and matches:
+                    counts["corroborated"] += 1
+            symbol_index = ix["SYMBOL" if product == "COMBINED" else "TckrSymb"]
+            for sym in sorted({r[symbol_index].strip() for r in rows}):
+                derive_transitions(c,sym)
+                if scope == "EQ":
+                    _refresh_interruptions(c,sym)
+    return counts
+
+
+# ---------- calendar ----------
+
+
+
+
+
+# ---------- calendar ----------
+
+MTO_PARSER_VERSION = "MTO_DELIVERY_V1"
+_MTO_MONTHS = {name: i for i, name in enumerate(
+    ("JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"), 1)}
+
+
+def _mto_parse(data):
+    """Validate the complete source before writing. Keep original CSV tokens."""
+    import re
+    from source_provenance import MTO_HEADER
+    try:
+        records = list(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True))
+        if len(records) < 4 or records[0] != ["Security Wise Delivery Position - Compulsory Rolling Settlement"]:
+            raise ValueError("invalid MTO title")
+        control = records[1]
+        if (len(control) != 5 or control[:2] != ["10","MTO"] or
+            not re.fullmatch(r"[0-9]{8}", control[2]) or
+            not re.fullmatch(r"[0-9]+", control[3]) or
+            not re.fullmatch(r"[0-9]+", control[4])):
+            raise ValueError("invalid MTO control record")
+        day = dt.datetime.strptime(control[2], "%d%m%Y").date()
+        match = re.fullmatch(r"Trade Date <([0-9]{2})-([A-Z]{3})-([0-9]{4})>,Settlement Type <N>",
+                             ",".join(records[2]))
+        if not match or dt.date(int(match[3]), _MTO_MONTHS.get(match[2], 0), int(match[1])) != day:
+            raise ValueError("MTO trade date or settlement mismatch")
+        if tuple(records[3]) != MTO_HEADER:
+            raise ValueError("invalid MTO header")
+        rows = records[4:]
+        if int(control[4]) != len(rows):
+            raise ValueError("MTO declared record count mismatch")
+        seen = set()
+        parsed = []
+        for number, row in enumerate(rows, 5):
+            if len(row) != 7 or row[0] != "20" or row[1] != str(number-4):
+                raise ValueError(f"invalid MTO record or serial at line {number}")
+            sym, series = row[2].strip(), row[3].strip()
+            if not sym or not series or (sym,series) in seen:
+                raise ValueError(f"missing or duplicate MTO identity at line {number}")
+            seen.add((sym,series))
+            if not all(re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", x) for x in row[4:]):
+                raise ValueError(f"invalid MTO numeric token at line {number}")
+            vol, qty, pct = map(Decimal, row[4:])
+            if (vol <= 0 or vol != vol.to_integral_value() or qty != qty.to_integral_value()
+                or qty > vol or pct > 100 or not all(math.isfinite(float(v)) for v in (vol,qty,pct))):
+                raise ValueError(f"invalid MTO quantities at line {number}")
+            parsed.append((number,row,sym,series,float(vol),float(qty),float(pct)))
+        return day.isoformat(), records[3], parsed
+    except (UnicodeError, csv.Error, InvalidOperation, OverflowError) as exc:
+        raise ValueError("invalid MTO source") from exc
+
+
+def ingest_mto(db_path, source_path, run_label, primary_scope=None):
+    """Attach MTO Delivery to matching price bars. Never create price bars.
+
+    Non-EQ and unmatched records remain available as source evidence. Existing
+    values and active quarantines are preserved. Borrowed transactions stay owned
+    by the caller.
+    """
+    return _ingest_mto(db_path, source_path, run_label, primary_scope, replay=False)
+
+
+def reconcile_mto(db_path, source_path, run_label, primary_scope=None):
+    """Re-evaluate a registered MTO source after price arrival.
+
+    The original file must be supplied again. Its immutable run metadata and
+    every stored source row are checked before any changes can be committed.
+    Ordinary repeat ingestion remains a no-op.
+    """
+    return _ingest_mto(db_path, source_path, run_label, primary_scope, replay=True)
+
+
+def _ingest_mto(db_path, source_path, run_label, primary_scope, *, replay):
     scope = primary_scope or DEFAULT_PRIMARY_SCOPE
     if scope not in PRIMARY_SCOPES:
         raise ValueError(scope)
     if isinstance(db_path, sqlite3.Connection) and not db_path.in_transaction:
         raise RuntimeError("borrowed ingestion connection requires an active transaction")
-    counts = {"non_eq_observations": 0, "inserted": 0, "corroborated": 0, "enriched": 0, "enrichment_withheld": 0, "conflicts": 0,
-              "placeholders": 0, "invalid_delivery": 0, "rows": 0}
-    with open(csv_path, encoding="utf-8-sig", newline="") as f:
-        r = csv.reader(f)
-        header = [h.strip() for h in next(r)]
-        ix = {h: i for i, h in enumerate(header)}
-        rows = [row for row in r if len(row) >= len(header)]
+    path = Path(source_path)
+    data = path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    day, header, rows = _mto_parse(data)
+    counts = dict(rows=len(rows), non_eq=0, unmatched=0, enriched=0, corroborated=0,
+                  conflicts=0, invalid_delivery=0, quarantined=0)
     with _conn(db_path) as c:
         if not c.in_transaction:
             c.execute("BEGIN IMMEDIATE")
-        register_run(c, run_label, csv_path.replace("\\", "/").split("/")[-1], _sha256(csv_path), len(rows))
-        for row in rows:
-            counts["rows"] += 1
-            sym = row[ix["SYMBOL"]].strip()
-            ser = row[ix["SERIES"]].strip().upper()
-            d = _date(row[ix["DATE1"]])
-            if scope == "EQ" and ser != "EQ":
-                # not part of the primary EQ history: keep the observation as evidence; it may create an interruption
-                c.execute("INSERT OR IGNORE INTO non_eq_observations(symbol, date, series, run_id, row_sha256) "
-                          "VALUES (?,?,?,?,?)",
-                          (sym, d, ser, run_label, hashlib.sha256(",".join(row).encode("utf-8")).hexdigest()))
-                counts["non_eq_observations"] += 1
-                continue
-            new = {
-                "prev_close": _num(row[ix["PREV_CLOSE"]])[0],
-                "open": _num(row[ix["OPEN_PRICE"]])[0],
-                "high": _num(row[ix["HIGH_PRICE"]])[0],
-                "low": _num(row[ix["LOW_PRICE"]])[0],
-                "close": _num(row[ix["CLOSE_PRICE"]])[0],
-                "volume": _num(row[ix["TTL_TRD_QNTY"]])[0],
-            }
-            dq_raw, dp_raw = row[ix["DELIV_QTY"]], row[ix["DELIV_PER"]]
-            dq_val, dq_st = _num(dq_raw)
-            dp_val, dp_st = _num(dp_raw)
-            dstatus = _delivery_class(dq_val, dq_st, dp_val, dp_st, new["volume"])
-            if dstatus == "placeholder" or dstatus == "partial_placeholder":
-                counts["placeholders"] += 1
-            if dstatus.startswith("invalid"):
-                counts["invalid_delivery"] += 1
-            # only a valid pair supplies Delivery values; anything else is stored as missing with its raw tokens kept
-            if dstatus not in ("ok", "pct_mismatch"):
-                dq_val, dp_val = None, None
-            new.update(deliv_qty=dq_val, deliv_pct=dp_val, series=ser)
-
-            ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym, d)).fetchone()
-            if ex is None:
-                c.execute("""INSERT INTO bars(symbol, date, prev_close, open, high, low, close, volume,
-                             deliv_qty, deliv_pct, series, series_source, delivery_status, run_id,
-                             deliv_qty_token, deliv_pct_token)
-                             VALUES (?,?,?,?,?,?,?,?,?,?,?,'source_file',?,?,?,?)""",
-                          (sym, d, new["prev_close"], new["open"], new["high"], new["low"], new["close"],
-                           new["volume"], dq_val, dp_val, ser, dstatus, run_label, dq_raw.strip(), dp_raw.strip()))
-                counts["inserted"] += 1
-                continue
-
-            # 1. compare price and volume first; Delivery is compared separately, field by field
-            differs, compared = [], set()
-            for fld in PRICE_VOLUME_FIELDS:
-                stored, incoming = ex[fld], new[fld]
-                if stored is not None and incoming is not None:
-                    compared.add(fld)
-                    if abs(stored - incoming) > 1e-9:
-                        differs.append((fld, stored, incoming))
-            core_ok = ex["close"] is not None and ex["volume"] is not None and new["close"] is not None \
-                and new["volume"] is not None
-            matches = core_ok and not differs
-            dl_differs = []
-            for fld, tok_raw in (("deliv_qty", dq_raw), ("deliv_pct", dp_raw)):
-                stored, incoming = ex[fld], new[fld]
-                if stored is not None and incoming is not None:
-                    if abs(stored - incoming) > 1e-9:
-                        dl_differs.append((fld, stored, incoming))
-                elif stored is not None and incoming is None:
-                    # a later placeholder or invalid value never erases a stored numeric value: it is a conflict
-                    dl_differs.append((fld, stored, tok_raw.strip() or dstatus))
-            if ex["delivery_status"] is not None and ex["delivery_status"] != dstatus:
-                dl_differs.append(("delivery_status", ex["delivery_status"], dstatus))
-
-            # 2. fill NULL stored values only when the row is a verified match
-            if matches:
-                fills = []
-                if ex["series"] is None:
-                    fills.append(("series", ser))
-                if ex["delivery_status"] is None:
-                    fills.append(("delivery_status", dstatus))
-                for fld in DELIVERY_FIELDS:
-                    if ex[fld] is None and new[fld] is not None:
-                        fills.append((fld, new[fld]))
+        with atomic(c):
+            already = c.execute("SELECT 1 FROM ingest_runs WHERE run_id=?", (run_label,)).fetchone()
+            if replay and not already:
+                raise ValueError("MTO replay requires a registered run")
+            register_run(c,run_label,path.name,digest,len(rows),"MTO",MTO_PARSER_VERSION+":"+scope)
+            if already:
+                n = c.execute("SELECT count(*) FROM source_row_evidence WHERE run_id=?", (run_label,)).fetchone()[0]
+                if n != len(rows):
+                    raise ValueError("incomplete prior import evidence")
+                if not replay:
+                    return counts
+            quarantined = bool(c.execute("""SELECT 1 FROM quarantine WHERE trade_date=?
+                AND field_group='delivery' AND status='active'""", (day,)).fetchone())
+            for number, row, sym, series, vol, qty, pct in rows:
+                sid = register_row(c,run_label,number,header,row)
+                if series != "EQ":
+                    counts["non_eq"] += 1
+                    if scope == "EQ":
+                        continue
+                ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym,day)).fetchone()
+                if ex is None or ex["series"] != series:
+                    counts["unmatched"] += 1
+                    continue
+                if quarantined:
+                    counts["quarantined"] += 1
+                    continue
+                status = _delivery_class(qty,"numeric",pct,"numeric",vol)
+                if ex["volume"] != vol:
+                    old_run, old_sid = _field_origin(c,ex,"volume",ex["volume"])
+                    counts["conflicts"] += _conflict(c,sym,day,"delivery_status",
+                        f"traded_volume={ex['volume']}",f"traded_volume={vol}",
+                        old_run,run_label,old_sid,sid)
+                    continue
+                if status != "ok":
+                    counts["invalid_delivery"] += 1
+                    if ex["delivery_status"] == "ok":
+                        old_run, old_sid = _field_origin(c,ex,"delivery_status","ok")
+                        counts["conflicts"] += _conflict(c,sym,day,"delivery_status","ok",
+                            status,old_run,run_label,old_sid,sid)
+                    continue
+                differences = [(field,ex[field],value) for field,value in
+                               (("deliv_qty",qty),("deliv_pct",pct))
+                               if ex[field] is not None and abs(ex[field]-value)>1e-9]
+                if differences:
+                    for field, old, value in differences:
+                        old_run, old_sid = _field_origin(c,ex,field,old)
+                        counts["conflicts"] += _conflict(c,sym,day,field,old,value,
+                                                         old_run,run_label,old_sid,sid)
+                    continue
+                # A previously open Delivery conflict cannot be cleared by another import.
+                if c.execute("""SELECT 1 FROM conflicts WHERE symbol=? AND date=? AND status='open'
+                    AND field IN ('deliv_qty','deliv_pct','delivery_status','volume','series')""",
+                    (sym,day)).fetchone():
+                    continue
+                fills = [(field,value) for field,value in (("deliv_qty",qty),("deliv_pct",pct))
+                         if ex[field] is None]
+                if ex["delivery_status"] != "ok":
+                    if ex["delivery_status"] not in (None,"placeholder","partial_placeholder"):
+                        continue
+                    fills.append(("delivery_status","ok"))
                 if fills:
-                    sets = ", ".join(f"{f}=?" for f, _ in fills)
-                    args = [v for _, v in fills]
-                    if ex["series"] is None:
-                        sets += ", series_source=?"
-                        args.append("source_file")
-                    c.execute(f"UPDATE bars SET {sets} WHERE symbol=? AND date=?", (*args, sym, d))
-                    for fld, nv in fills:
-                        c.execute("INSERT INTO enrichment_log(symbol, date, field, old_value, new_value, run_id, applied_at) "
-                                  "VALUES (?,?,?,?,?,?,?)", (sym, d, fld, None, str(nv), run_label, _now()))
+                    sets = ",".join(field+"=?" for field,_ in fills)
+                    c.execute(f"UPDATE bars SET {sets},deliv_qty_token=?,deliv_pct_token=? WHERE symbol=? AND date=?",
+                              (*[value for _,value in fills],row[5],row[6],sym,day))
+                    for field,value in fills:
+                        _enrich(c,sym,day,field,value,run_label,sid)
                     counts["enriched"] += 1
-                    ex = c.execute("SELECT * FROM bars WHERE symbol=? AND date=?", (sym, d)).fetchone()
-                if ex["deliv_qty_token"] is None:
-                    c.execute("UPDATE bars SET deliv_qty_token=?, deliv_pct_token=? WHERE symbol=? AND date=?",
-                              (dq_raw.strip(), dp_raw.strip(), sym, d))
-            elif ex["series"] is None or ex["delivery_status"] is None or \
-                    (ex["deliv_qty"] is None and new["deliv_qty"] is not None):
-                # enrichment was wanted but not verified: record the reason, do not fill
-                c.execute("INSERT INTO enrichment_log(symbol, date, field, old_value, new_value, run_id, applied_at) "
-                          "VALUES (?,?,?,?,?,?,?)",
-                          (sym, d, "*", "withheld", "match not verified (core fields missing or price/volume differ)",
-                           run_label, _now()))
-                counts["enrichment_withheld"] += 1
-
-            # 3. record disagreements; the stored value is kept
-            for fld, sv, nv in differs:
-                c.execute("""INSERT INTO conflicts(symbol, date, field, stored_value, new_value,
-                             stored_run_id, new_run_id, status) VALUES (?,?,?,?,?,?,?,'open')""",
-                          (sym, d, fld, str(sv), str(nv), ex["run_id"], run_label))
-                counts["conflicts"] += 1
-            if ex["series"] is not None and ex["series"] != ser:
-                c.execute("""INSERT INTO conflicts(symbol, date, field, stored_value, new_value,
-                             stored_run_id, new_run_id, status) VALUES (?,?,?,?,?,?,?,'open')""",
-                          (sym, d, SERIES_FIELD, ex["series"], ser, ex["run_id"], run_label))
-                counts["conflicts"] += 1
-            for fld, sv, nv in dl_differs:
-                c.execute("""INSERT INTO conflicts(symbol, date, field, stored_value, new_value,
-                             stored_run_id, new_run_id, status) VALUES (?,?,?,?,?,?,?,'open')""",
-                          (sym, d, fld, str(sv), str(nv), ex["run_id"], run_label))
-                counts["conflicts"] += 1
-            if not differs and not dl_differs and matches:
-                counts["corroborated"] += 1
-        touched = {row[ix["SYMBOL"]].strip() for row in rows}
-        for sym in sorted(touched):
-            derive_transitions(c, sym)
-            if scope == "EQ":
-                _refresh_interruptions(c, sym)
-        if not isinstance(db_path, sqlite3.Connection):
-            c.commit()
+                else:
+                    counts["corroborated"] += 1
     return counts
-
-# ---------- calendar ----------
-
-
-
-
-
-# ---------- calendar ----------
 
 def _engine_holidays(db_path):
     """Holiday set exactly as the engine uses it: holidays table plus the static list."""

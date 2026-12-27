@@ -280,7 +280,10 @@ def story_evidence(symbol, day, facts, db=None):
     dates = frame.loc[(frame["date"] < day) & (frame["session_type"] == "normal"), "date"].tail(3).tolist()[::-1]
     _, events = S.replay(db, symbol, day, primary_scope="EQ")
     S.verify_active_replay(db, symbol, day, events)
-    refs = [{k: e[k] for k in ("candidate_id", "event_date", "status", "level")} for e in events]
+    if any(e["symbol"] != symbol or e["event_date"] > day for e in events):
+        raise RuntimeError("lifecycle replay contains an event outside the story cutoff")
+    refs = [{k: e[k] for k in ("candidate_id", "event_date", "status", "level",
+                                "evidence", "payload", "rules_version")} for e in events]
     daily = layer["metrics"]["daily"]
     intraday = daily.get("open_to_close_pct") if availability["gap_and_intraday_available"] else None
     keys = ("date", "special_session", "open", "high", "low", "close", "prev_close", "result_pct", "gap_pct",
@@ -324,11 +327,13 @@ def capture_story(symbol, day):
 
 
 LEGACY_EVIDENCE_SCHEMA = "story-evidence-v1"
-EVIDENCE_SCHEMA_VERSION = "story-evidence-v2"
+PREVIOUS_EVIDENCE_SCHEMA = "story-evidence-v2"
+EVIDENCE_SCHEMA_VERSION = "story-evidence-v3"
+SUPPORTED_EVIDENCE_SCHEMAS = (LEGACY_EVIDENCE_SCHEMA, PREVIOUS_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION)
 # Approved versions are explicit: an unknown identifier is not assumed old.
 PROMPT_POLICIES = {
-    "daily": {"current": "daily-prompt-v2", "earlier": frozenset({"daily-prompt-v1"}), "revoked": frozenset()},
-    "weekly": {"current": "weekly-prompt-v2", "earlier": frozenset({"weekly-prompt-v1"}), "revoked": frozenset()},
+    "daily": {"current": "daily-prompt-v3", "earlier": frozenset({"daily-prompt-v1", "daily-prompt-v2"}), "revoked": frozenset()},
+    "weekly": {"current": "weekly-prompt-v3", "earlier": frozenset({"weekly-prompt-v1", "weekly-prompt-v2"}), "revoked": frozenset()},
 }
 
 
@@ -349,10 +354,19 @@ def narrative_input(facts):
 
 
 def evidence_hash(facts, view="daily", schema=EVIDENCE_SCHEMA_VERSION):
-    if schema == EVIDENCE_SCHEMA_VERSION:
-        facts = narrative_input(facts)
-    elif schema != LEGACY_EVIDENCE_SCHEMA:
+    if schema not in SUPPORTED_EVIDENCE_SCHEMAS:
         raise ValueError("unknown evidence schema")
+    if schema in (LEGACY_EVIDENCE_SCHEMA, PREVIOUS_EVIDENCE_SCHEMA) and "story_evidence" in facts:
+        # Earlier hashes used only these four lifecycle fields.
+        facts = dict(facts)
+        story = dict(facts["story_evidence"])
+        story["lifecycle_events"] = [
+            {k: e[k] for k in ("candidate_id", "event_date", "status", "level")}
+            for e in story.get("lifecycle_events", [])
+        ]
+        facts["story_evidence"] = story
+    if schema in (PREVIOUS_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION):
+        facts = narrative_input(facts)
     if view == "daily":
         included = {key: facts[key] for key in PROMPT_KEYS if key in facts}
     elif view == "weekly":
@@ -401,7 +415,7 @@ def prompt_audit_status(row):
 def report_status(row, current_hash):
     if row is None:
         return None
-    if not row["evidence_hash"] or row["evidence_schema_version"] not in (LEGACY_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION):
+    if not row["evidence_hash"] or row["evidence_schema_version"] not in SUPPORTED_EVIDENCE_SCHEMAS:
         return "EVIDENCE_NOT_VERIFIED"
     if row["generation_input_changed"]:
         return "GENERATION_INPUT_CHANGED"
@@ -409,7 +423,7 @@ def report_status(row, current_hash):
 
 
 def report_evidence_hash(facts, view, row):
-    if row is None or row["evidence_schema_version"] not in (LEGACY_EVIDENCE_SCHEMA, EVIDENCE_SCHEMA_VERSION):
+    if row is None or row["evidence_schema_version"] not in SUPPORTED_EVIDENCE_SCHEMAS:
         return None
     return evidence_hash(facts, view, schema=row["evidence_schema_version"])
 
@@ -608,8 +622,8 @@ def build_prompt(symbol, f, avoid, keys):
         p += "\nForbidden openings: " + " | ".join(avoid)
     return p
 
-SYSTEM = """Write a concise daily market account using only supplied facts. Name each applicable withheld range, volume and Delivery comparison as unavailable; never reconstruct a withheld value. A valid individual observation may be described separately. A price bar reached its stated high and low: never claim otherwise. Direction is relative to previous close; if that comparison is unavailable, do not infer direction. Do not infer a lifecycle event or regime when unsupported; say unavailable. An incomplete week is week to date. When the weekly gate is closed, do not infer prior-week comparisons. Use no data after the cutoff. Use plain language and complete sentences, with sections Where the story stands, What remains open, and What to watch. Conditions about the future must be explicitly conditional."""
-WEEKLY_SYSTEM = """Write a concise account of the supplied completed week using only supplied facts. If the weekly gate is closed, name the unavailable prior-20 comparisons and do not reconstruct or infer any prior-week comparison. A current-week candle may be described independently. Name the unavailable Delivery comparison when describing Delivery. Do not characterize effort without its comparable evidence. Do not infer a lifecycle event or market regime unsupported by the supplied facts; say unavailable. A bar reached its reported high and low. Use no data after the cutoff. Write complete sentences under Where the story stands, What remains open, and What to watch. Future conditions must be explicitly conditional."""
+SYSTEM = """Write a concise daily market account using only supplied facts. Name each applicable withheld range, volume and Delivery comparison as unavailable; never reconstruct a withheld value. A valid individual observation may be described separately. A price bar reached its stated high and low: never claim otherwise. Direction is relative to previous close; if that comparison is unavailable, do not infer direction. Do not infer a lifecycle event or regime when unsupported; say unavailable. An incomplete week is week to date. When the weekly gate is closed, do not infer prior-week comparisons. Use no data after the cutoff. Use plain language and complete sentences, with sections Where the story stands, What remains open, and What to watch. Conditions about the future must be explicitly conditional. Explain relevant lifecycle events in date order using their recorded evidence and payload. Preserve the candidate level and distinguish CANDIDATE, CONFIRMED, CHALLENGED, FAILED and BROKEN. Do not infer missing evidence or events after the cutoff."""
+WEEKLY_SYSTEM = """Write a concise account of the supplied completed week using only supplied facts. If the weekly gate is closed, name the unavailable prior-20 comparisons and do not reconstruct or infer any prior-week comparison. A current-week candle may be described independently. Name the unavailable Delivery comparison when describing Delivery. Do not characterize effort without its comparable evidence. Do not infer a lifecycle event or market regime unsupported by the supplied facts; say unavailable. A bar reached its reported high and low. Use no data after the cutoff. Write complete sentences under Where the story stands, What remains open, and What to watch. Future conditions must be explicitly conditional. Explain relevant lifecycle events in date order using their recorded evidence and payload. Preserve the candidate level and distinguish CANDIDATE, CONFIRMED, CHALLENGED, FAILED and BROKEN. Do not infer missing evidence or events after the cutoff."""
 
 
 def parse_provider_body(response):
@@ -870,7 +884,7 @@ nav a{margin-right:16px}
 PAGE = """
 <!doctype html><html><head><meta charset="utf-8"><title>NSE VSA Daily</title>""" + STYLE + """</head><body>
 <h2>NSE VSA Daily</h2>
-<nav><a href="/">Daily</a><a href="/weekly?symbol={{symbol}}&week={{week}}">Weekly</a></nav>
+<nav><a href="/market-story">Market Story</a><a href="/">Daily</a><a href="/weekly?symbol={{symbol}}&week={{week}}">Weekly</a></nav>
 {% for m in messages %}<p class="err">{{m}}</p>{% endfor %}
 {% if reconcile_info %}
 <form method="post" action="/reconcile">
@@ -911,7 +925,7 @@ Date: <select name="date">
 WEEKLY_PAGE = """
 <!doctype html><html><head><meta charset="utf-8"><title>NSE VSA Weekly</title>""" + STYLE + """</head><body>
 <h2>NSE VSA Weekly</h2>
-<nav><a href="/?symbol={{symbol}}">Daily</a><a href="/weekly">Weekly</a></nav>
+<nav><a href="/market-story?view=weekly&symbol={{symbol}}">Market Story</a><a href="/?symbol={{symbol}}">Daily</a><a href="/weekly">Weekly</a></nav>
 {% for m in messages %}<p class="err">{{m}}</p>{% endfor %}
 {% if reconcile_info %}
 <form method="post" action="/reconcile">
@@ -1160,6 +1174,10 @@ def holiday():
             c.execute("INSERT OR IGNORE INTO holidays VALUES (?)", (d,))
         flash(f"Marked {d} as a holiday.")
     return redirect(url_for("index"))
+
+from market_story_reader import reader as grounded_story_reader
+app.register_blueprint(grounded_story_reader)
+app.extensions["grounded_capture"] = (lambda: DB, capture_story_on)
 
 if __name__ == "__main__":
     init_db()
