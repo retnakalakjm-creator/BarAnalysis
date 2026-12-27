@@ -30,7 +30,7 @@ From that isolated directory, run the application with the project Python and an
 python app.py
 ```
 
-Open [Market Story](http://127.0.0.1:5055/market-story). Daily and Weekly application routes are also available from the navigation.
+Open [Market Story](http://127.0.0.1:5000/market-story). Daily and Weekly application routes are also available from the navigation.
 
 ## Verification
 
