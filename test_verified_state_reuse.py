@@ -1,4 +1,5 @@
 """Opt-in cache parity and invalidation tests using disposable synthetic data."""
+from contextlib import closing
 import hashlib
 from pathlib import Path
 import sqlite3
@@ -41,7 +42,7 @@ class VerifiedStateReuse(unittest.TestCase):
 
     def test_correction_invalidates(self):
         self.get()
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("UPDATE bars SET close=96 WHERE symbol='T' AND date=?", (self.cutoff,))
         _, events, hit, _ = self.get()
         self.assertFalse(hit)
@@ -56,7 +57,7 @@ class VerifiedStateReuse(unittest.TestCase):
 
     def test_corrupt_cache_recomputes(self):
         state, events, _, _ = self.get()
-        with sqlite3.connect(self.cache) as c:
+        with closing(sqlite3.connect(self.cache)) as c, c:
             c.execute("UPDATE verified_state_cache SET payload='broken'")
         s, e, hit, _ = self.get()
         self.assertFalse(hit)
@@ -70,7 +71,7 @@ class VerifiedStateReuse(unittest.TestCase):
 
     def test_refuses_unrelated_database_as_cache(self):
         other = Path(self.tmp.name) / "other.db"
-        with sqlite3.connect(other) as c:
+        with closing(sqlite3.connect(other)) as c, c:
             c.execute("CREATE TABLE unrelated (x INTEGER)")
         before = other.read_bytes()
         with self.assertRaisesRegex(ValueError, "dedicated"):
@@ -79,7 +80,7 @@ class VerifiedStateReuse(unittest.TestCase):
 
     def test_calendar_change_invalidates(self):
         self.get()
-        with sqlite3.connect(self.db) as c:
+        with closing(sqlite3.connect(self.db)) as c, c:
             c.execute("CREATE TABLE holidays (date TEXT PRIMARY KEY)")
             c.execute("INSERT INTO holidays VALUES ('2026-12-25')")
         self.assertFalse(self.get()[2])
