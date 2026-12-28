@@ -39,3 +39,19 @@ Review the narrative against the underlying evidence, particularly historical
 cutoffs, unavailable comparisons and dated lifecycle transitions. Real-data
 quality acceptance and performance measurement remain open. No provider calls
 or RAG retrieval are involved.
+
+## Real SBIN lifecycle check
+
+Use the original SBIN EQ CSV. The validator builds and removes a disposable
+SQLite database, using the existing COMBINED importer on a derived file.
+Original record numbers, tokens and the original file SHA-256 are retained
+in the derived records. This checks replay against that supplied file and
+does not independently authenticate the exchange source.
+
+```powershell
+python -B validate_mp03_sbin.py --csv "$sbinCsv"
+python -B validate_mp03_sbin.py --csv "$sbinCsv" --stories
+```
+
+The check covers May 8, 11 and 12, including candidate identity, level,
+dated transitions, journal parity, repeat writes and both story views.
