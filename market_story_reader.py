@@ -14,8 +14,8 @@ nav,main{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}
 p{line-height:1.55}a{margin-right:1rem}select,button{padding:.4rem}</style>
 <h1>Market Story</h1>
 <nav><a href="/">Daily application</a><a href="/weekly">Weekly application</a>
-<a href="{{url_for('grounded_reader.story',view='daily',symbol=symbol)}}">Daily Story</a>
-<a href="{{url_for('grounded_reader.story',view='weekly',symbol=symbol)}}">Weekly Story</a></nav>
+<a href="{{url_for('grounded_reader.story',view='daily',symbol=symbol,cutoff=cutoff)}}">Daily Story</a>
+<a href="{{url_for('grounded_reader.story',view='weekly',symbol=symbol,cutoff=cutoff)}}">Weekly Story</a></nav>
 <form method="get"><input type="hidden" name="view" value="{{view}}">
 <label>Symbol <select name="symbol">{% for s in symbols %}<option {% if s==symbol %}selected{% endif %}>{{s}}</option>{% endfor %}</select></label><button>Choose symbol</button></form>
 <form method="get"><input type="hidden" name="view" value="{{view}}"><input type="hidden" name="symbol" value="{{symbol}}">
@@ -27,6 +27,27 @@ p{line-height:1.55}a{margin-right:1rem}select,button{padding:.4rem}</style>
 {% for e in events %}<p>{{e.event_date}} · {{e.status}} · {{e.level}}<br>{{e.candidate_id}}<br>{{e.evidence}}</p>
 {% else %}<p>No events through this cutoff.</p>{% endfor %}</details>
 <p>Reader version {{version}}</p>{% else %}<p>{{message}}</p>{% endif %}</main></html>"""
+
+def story_sections(text):
+    """Parse named sections without treating narrative paragraphs as headings."""
+    first = "Where the story stands\n"
+    second = "\n\nWhat remains open\n"
+    third = "\n\nWhat to watch\n"
+    if not isinstance(text, str) or not text.startswith(first):
+        raise ValueError("invalid story sections")
+    stands, sep, remainder = text[len(first):].partition(second)
+    opened, sep2, watch = remainder.partition(third)
+    if not sep or not sep2 or third in watch:
+        raise ValueError("invalid story sections")
+    sections = []
+    for title, body in (("Where the story stands", stands),
+                        ("What remains open", opened), ("What to watch", watch)):
+        lines = [line for line in body.splitlines() if line.strip()]
+        if not lines:
+            raise ValueError("empty story section")
+        sections.append((title, lines))
+    return sections
+
 
 @reader.get("/market-story")
 def story():
@@ -49,8 +70,11 @@ def story():
             abort(404)
         try:
             facts = capture(c, symbol, cutoff)
-            text = render(facts, view)
-            validate(text, facts, view)
+            renderer, validator, version = current_app.extensions.get(
+                "story_presentation", (render, validate, VERSION))
+            text = renderer(facts, view)
+            validator(text, facts, view)
+            sections = story_sections(text)
         except Exception:
             # Fail closed if replay, schema or evidence cannot be verified.
             current_app.logger.exception("Market Story evidence unavailable")
@@ -58,6 +82,5 @@ def story():
                 cutoff=cutoff, view=view, sections=[], message="Story withheld. Evidence could not be verified."), 409
         finally:
             c.rollback()
-    sections = [(part.split("\n",1)[0], part.split("\n",1)[1].splitlines()) for part in text.split("\n\n")]
     return render_template_string(PAGE, symbols=symbols, symbol=symbol, dates=dates, cutoff=cutoff,
-        view=view, sections=sections, events=facts["story_evidence"]["lifecycle_events"], version=VERSION)
+        view=view, sections=sections, events=facts["story_evidence"]["lifecycle_events"], version=version)
