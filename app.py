@@ -1186,6 +1186,11 @@ if os.environ.get("BARANALYSIS_VERIFIED_STATE_CACHE"):
     from market_story_cached import install_verified_reader
     install_verified_reader(app, os.environ["BARANALYSIS_VERIFIED_STATE_CACHE"])
 
+# Optional interpretive presentation. Capture and verified state reuse are independent.
+if os.environ.get("BARANALYSIS_INTERPRETIVE_STORY") == "1":
+    from market_story_interpretive_reader import install_interpretive_reader
+    install_interpretive_reader(app)
+
 if __name__ == "__main__":
     init_db()
     app.run(debug=False)
