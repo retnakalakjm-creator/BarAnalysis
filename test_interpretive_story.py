@@ -34,17 +34,17 @@ class Interpretive(unittest.TestCase):
     def test_daily_relationships_and_validation(self):
         f = sample()
         text = I.render(f, "daily")
-        self.assertIn("above-reference participation", text)
-        self.assertIn("fell below the reported low of 97.00", text)
+        self.assertIn("decline came on 1.50x", text)
+        self.assertIn("fell below the recorded 2026-12-14 low of 97.00", text)
         self.assertIn("remain below the 2026-12-14 low of 97.00", text)
-        self.assertIn("latest decline followed the gain", text)
+        self.assertIn("2.00% on 2026-12-14", text)
         self.assertTrue(I.validate(text, f, "daily"))
         with self.assertRaises(ValueError):
             I.validate(text + " invented", f, "daily")
 
     def test_weekly_path_and_withholding(self):
         text = I.render(sample(), "weekly")
-        self.assertIn("gave way to a 5.00% decline", text)
+        self.assertIn("5.00% on 2026-12-15", text)
         self.assertNotIn("The final reported gain followed", text)
         self.assertIn("comparisons are withheld", text)
         self.assertNotIn("fell below the prior week's low", text)
@@ -70,8 +70,8 @@ class Interpretive(unittest.TestCase):
               "status": "FAILED", "level": 99., "rules_version": "3g"}
         f["story_evidence"]["lifecycle_events"] = [ev]
         text = I.render(f, "daily")
-        self.assertIn("FAILED on 2026-12-11", text)
-        self.assertIn("recover above or remain below the recorded level of 99.00", text)
+        self.assertIn("On 2026-12-11 it failed", text)
+        self.assertNotIn("recover above or remain below the recorded level of 99.00", text)
         ev["event_date"] = "2026-12-16"
         with self.assertRaises(ValueError):
             I.render(f, "daily")
@@ -105,6 +105,40 @@ class Interpretive(unittest.TestCase):
                     self.assertIn("What to watch", text)
                 c.rollback()
             self.assertEqual(before, hashlib.sha256(db.read_bytes()).digest())
+
+    def test_replayed_lifecycle_chronology_and_cutoff(self):
+        import app
+        import milestone1 as M
+        import test_metrics_v2 as T
+        days = T.trading_days("2026-06-01", 26)
+        rows = T.flat_rows(days[:24], dq=990)
+        rows += [T.bar(days[24], 100, 100, 100.5, 90, 91, 3000, 990),
+                 T.bar(days[25], 91, 91, 98, 90.5, 97, 1000, 990)]
+        with tempfile.TemporaryDirectory() as root:
+            db = Path(root) / "source.db"
+            Path(T.make_db(rows)).replace(db)
+            M.migrate_schema(db)
+            with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as c:
+                c.row_factory = sqlite3.Row
+                c.execute("BEGIN")
+                early = app.capture_story_on(c, "T", days[24])
+                later = app.capture_story_on(c, "T", days[25])
+                early_events = early["story_evidence"]["lifecycle_events"]
+                late_events = later["story_evidence"]["lifecycle_events"]
+                self.assertEqual([e["status"] for e in early_events], ["CANDIDATE"])
+                self.assertEqual([e["status"] for e in late_events], ["CANDIDATE", "CONFIRMED"])
+                self.assertEqual(early_events[0]["candidate_id"], late_events[1]["candidate_id"])
+                self.assertEqual(early_events[0]["level"], late_events[1]["level"])
+                for view in ("daily", "weekly"):
+                    first = I.render(early, view)
+                    final = I.render(later, view)
+                    self.assertNotIn(days[25], first)
+                    self.assertNotIn("was confirmed", first)
+                    self.assertIn("opened as a candidate", final)
+                    self.assertIn("was confirmed", final)
+                    self.assertIn(late_events[1]["evidence"].split(": ", 1)[1], final)
+                    self.assertTrue(I.validate(final, later, view))
+                c.rollback()
 
 
 if __name__ == "__main__":

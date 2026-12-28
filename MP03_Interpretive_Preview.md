@@ -5,9 +5,14 @@ Daily and Weekly remain separate. The existing grounded renderer checks the
 evidence and cutoff before interpretation. No analytical engine, Flask route,
 database schema or default reader is changed.
 
-Version 2 condenses repeated facts and uses a dated prior-session boundary for
-the watch point when the close has moved outside that range. Weekly previews
-identify an incomplete week explicitly.
+Version 3 presents connected paragraphs for the candle, recorded price path,
+participation and delivery. It retains dated lifecycle transitions and their
+recorded evidence. A dated prior-session boundary is used when the daily close
+exits that range. Weekly previews identify an incomplete week explicitly.
+
+A disposable synthetic replay tests CANDIDATE to CONFIRMED, stable identity and
+level, and the absence of later evidence in the earlier story. This does not
+establish real-market lifecycle acceptance.
 
 The preview relates recorded returns, range position, relative participation,
 delivery and lifecycle evidence when available. It preserves withheld comparisons.
