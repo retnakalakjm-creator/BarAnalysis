@@ -5,6 +5,10 @@ Daily and Weekly remain separate. The existing grounded renderer checks the
 evidence and cutoff before interpretation. No analytical engine, Flask route,
 database schema or default reader is changed.
 
+Version 2 condenses repeated facts and uses a dated prior-session boundary for
+the watch point when the close has moved outside that range. Weekly previews
+identify an incomplete week explicitly.
+
 The preview relates recorded returns, range position, relative participation,
 delivery and lifecycle evidence when available. It preserves withheld comparisons.
 A volume observation cannot identify institutional activity. A level comparison

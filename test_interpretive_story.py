@@ -34,9 +34,10 @@ class Interpretive(unittest.TestCase):
     def test_daily_relationships_and_validation(self):
         f = sample()
         text = I.render(f, "daily")
-        self.assertIn("above-reference volume", text)
+        self.assertIn("above-reference participation", text)
         self.assertIn("fell below the reported low of 97.00", text)
-        self.assertIn("reversed the direction", text)
+        self.assertIn("remain below the 2026-12-14 low of 97.00", text)
+        self.assertIn("latest decline followed the gain", text)
         self.assertTrue(I.validate(text, f, "daily"))
         with self.assertRaises(ValueError):
             I.validate(text + " invented", f, "daily")
@@ -44,6 +45,7 @@ class Interpretive(unittest.TestCase):
     def test_weekly_path_and_withholding(self):
         text = I.render(sample(), "weekly")
         self.assertIn("gave way to a 5.00% decline", text)
+        self.assertNotIn("The final reported gain followed", text)
         self.assertIn("comparisons are withheld", text)
         self.assertNotIn("fell below the prior week's low", text)
 
@@ -69,7 +71,7 @@ class Interpretive(unittest.TestCase):
         f["story_evidence"]["lifecycle_events"] = [ev]
         text = I.render(f, "daily")
         self.assertIn("FAILED on 2026-12-11", text)
-        self.assertIn("cutoff close was below the recorded level of 99.00", text)
+        self.assertIn("recover above or remain below the recorded level of 99.00", text)
         ev["event_date"] = "2026-12-16"
         with self.assertRaises(ValueError):
             I.render(f, "daily")
