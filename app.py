@@ -267,7 +267,7 @@ def compute(symbol, day, db=None):
     }
 
 
-def story_evidence(symbol, day, facts, db=None):
+def story_evidence(symbol, day, facts, db=None, *, lifecycle_events=None):
     """Gated story evidence and replay references for this effective cutoff."""
     import metrics_v2 as M
     import state_engine as S
@@ -278,7 +278,10 @@ def story_evidence(symbol, day, facts, db=None):
         raise ValueError(availability["gates"][0]["reason"])
     frame = M.load_bars(symbol, day, db, primary_scope="EQ")
     dates = frame.loc[(frame["date"] < day) & (frame["session_type"] == "normal"), "date"].tail(3).tolist()[::-1]
-    _, events = S.replay(db, symbol, day, primary_scope="EQ")
+    if lifecycle_events is None:
+        _, events = S.replay(db, symbol, day, primary_scope="EQ")
+    else:
+        events = lifecycle_events
     S.verify_active_replay(db, symbol, day, events)
     if any(e["symbol"] != symbol or e["event_date"] > day for e in events):
         raise RuntimeError("lifecycle replay contains an event outside the story cutoff")
@@ -1178,6 +1181,10 @@ def holiday():
 from market_story_reader import reader as grounded_story_reader
 app.register_blueprint(grounded_story_reader)
 app.extensions["grounded_capture"] = (lambda: DB, capture_story_on)
+# Opt-in experiment. The source remains read-only; this path is a separate sidecar.
+if os.environ.get("BARANALYSIS_VERIFIED_STATE_CACHE"):
+    from market_story_cached import install_verified_reader
+    install_verified_reader(app, os.environ["BARANALYSIS_VERIFIED_STATE_CACHE"])
 
 if __name__ == "__main__":
     init_db()
