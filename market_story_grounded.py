@@ -3,7 +3,20 @@ import math
 import re
 from datetime import date
 
-VERSION = "g3-grounded-preview-v5"
+VERSION = "g3-grounded-preview-v5.1"
+
+
+def daily_comparisons(f):
+    """Use the publication gate for gap and intraday observations."""
+    e = f["story_evidence"]
+    if not e["availability"].get("gap_and_intraday_available"):
+        return None
+    gap = f.get("gap_pct")
+    intraday = e.get("metrics", {}).get("open_to_close_pct")
+    if not number(gap) or not number(intraday):
+        raise ValueError("gap/intraday marked available without values")
+    return (f"The opening gap versus the previous close was {fmt(gap, '%', True)}. "
+            f"The open-to-close move was {fmt(intraday, '%', True)}.")
 
 def number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
@@ -110,6 +123,11 @@ def render(f, view):
                 stands.append("The close lay in the upper half of the session range.")
         if a.get("close_comparison_available") is not True:
             open_items.append("The previous-close comparison is unavailable at this cutoff.")
+        comparison = daily_comparisons(f)
+        if comparison:
+            stands.append(comparison)
+        else:
+            open_items.append("Gap and intraday comparisons are withheld at this cutoff.")
         if a.get("baseline_reliable"):
             if number(f.get("volume_ratio")):
                 relation = "below" if f["volume_ratio"] < 1 else "above" if f["volume_ratio"] > 1 else "equal to"
