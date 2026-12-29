@@ -26,6 +26,9 @@ p{line-height:1.55}a{margin-right:1rem}select,button{padding:.4rem}</style>
 <details><summary>Full dated lifecycle evidence ({{events|length}})</summary>
 {% for e in events %}<p>{{e.event_date}} · {{e.status}} · {{e.level}}<br>{{e.candidate_id}}<br>{{e.evidence}}</p>
 {% else %}<p>No events through this cutoff.</p>{% endfor %}</details>
+{% if interpretation %}<details><summary>Structured interpretation</summary>
+{% for key, value in interpretation.items() %}<p><strong>{{key.replace('_',' ')|title}}</strong>
+({{value.basis}})<br>{{value.text}}</p>{% endfor %}</details>{% endif %}
 <p>Reader version {{version}}</p>{% else %}<p>{{message}}</p>{% endif %}</main></html>"""
 
 def story_sections(text):
@@ -75,6 +78,8 @@ def story():
             text = renderer(facts, view)
             validator(text, facts, view)
             sections = story_sections(text)
+            projector = current_app.extensions.get("story_interpretation")
+            interpretation = projector(facts, view) if projector else None
         except Exception:
             # Fail closed if replay, schema or evidence cannot be verified.
             current_app.logger.exception("Market Story evidence unavailable")
@@ -83,4 +88,5 @@ def story():
         finally:
             c.rollback()
     return render_template_string(PAGE, symbols=symbols, symbol=symbol, dates=dates, cutoff=cutoff,
-        view=view, sections=sections, events=facts["story_evidence"]["lifecycle_events"], version=version)
+        view=view, sections=sections, events=facts["story_evidence"]["lifecycle_events"], version=version,
+        interpretation=interpretation)

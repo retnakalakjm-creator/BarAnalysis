@@ -1191,6 +1191,11 @@ if os.environ.get("BARANALYSIS_INTERPRETIVE_STORY") == "1":
     from market_story_interpretive_reader import install_interpretive_reader
     install_interpretive_reader(app)
 
+# MP-05 is separately opt-in and takes precedence when both flags are set.
+if os.environ.get("BARANALYSIS_STRUCTURED_STORY") == "1":
+    from market_story_structured_reader import install_structured_reader
+    install_structured_reader(app)
+
 if __name__ == "__main__":
     init_db()
     app.run(debug=False)

@@ -8,7 +8,7 @@ import re
 
 import market_story_grounded as G
 
-VERSION = "mp03-interpretive-preview-v3"
+VERSION = "mp03-interpretive-preview-v3.1"
 _NUM = r"[+-]?(?:\d[\d,]*)(?:\.\d+)?"
 _PCT = rf"(?:{_NUM}%|Unavailable)"
 _RATIO = rf"(?:{_NUM}x|Unavailable)"
@@ -141,6 +141,9 @@ def _daily(f, a):
     pos = _position(loc)
     if pos:
         lead.append(f"The close was {pos}.")
+    comparison = G.daily_comparisons(f) if "metrics" in f["story_evidence"] else None
+    if comparison:
+        lead.append(comparison)
     paragraphs.append(" ".join(lead))
     context = []
     path_text = _path_sentence(path)
